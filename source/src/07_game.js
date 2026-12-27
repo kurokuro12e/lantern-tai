@@ -1,0 +1,357 @@
+// ===== game core (simulation; runs without a DOM too) =====
+const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' } };
+const WAVES = [
+  { title: 'WAVE 1', sub: 'モヤッチの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
+  { title: 'WAVE 2', sub: 'ヒトツメの火の玉に注意', spawns: [['kemurin', 5], ['hitotsume', 3, 1.5], ['kemurin', 4, 8]] },
+  { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 5, 1.5], ['hitotsume', 3, 6], ['dossun', 1, 12]] },
+  { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
+];
+const TIME_LIMIT = 420;
+
+class Game {
+  constructor(opts = {}) {
+    this.world = new World();
+    this.ui = opts.ui || null;
+    this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
+    this.time = 0; this.diff = DIFFS.normal; this.state = 'menu'; this.hitstopT = 0; this.shakeV = 0; this.players = []; this.netLog = null; this.netSeq = 0; this.uid = 0;
+    this.waveIdx = -1; this.waveT = 0; this.pending = []; this.clock = 0;
+    this.projGeo = new THREE.SphereGeometry(1, 10, 8);
+  }
+  get player() { return this.players[0] || null; }
+  set player(v) { this.players[0] = v; }
+  rec(...a) { if (this.netLog) { this.netLog.push([++this.netSeq, this.time, ...a]); if (this.netLog.length > 60) this.netLog.splice(0, 20); } }
+  sfx(n) { Sound.play(n); this.rec('s', n); }
+  shake(v) { this.shakeV = Math.max(this.shakeV, v); if (v >= 0.3) this.rec('k', Math.round(v * 10)); }
+  hitstop(t) { this.hitstopT = Math.max(this.hitstopT, t); }
+  banner(text, kind) { this.ui && this.ui.banner(text, kind); this.rec('n', text, kind || ''); }
+  floatText(a, text, kind) { this.ui && this.ui.floatText(a.pos.x, a.heightY + 0.3, a.pos.z, text, kind); this.rec('d', r1(a.pos.x), r1(a.heightY + 0.3), r1(a.pos.z), text, kind || 'buff'); }
+  swapTo(h, slot = 0) {
+    const p = this.players[slot];
+    if (!h || h === p || !h.active || this.state !== 'play' || this.players.includes(h)) return false;
+    if ((this.swapCds[slot] || 0) > 0 && p && p.active) return false;
+    if (p) { p.isPlayer = false; p.ai = new HeroAI(p); p.input.attack = false; p.slot = -1; }
+    h.isPlayer = true; h.ai = null; h.input.mx = h.input.mz = 0; h.input.attack = false; h.slot = slot;
+    this.players[slot] = h; this.swapCds[slot] = 1.2;
+    h.gauge = Math.min(100, h.gauge + 4); h.invuln = Math.max(h.invuln, 0.3);
+    this.world.fx.ring(h.pos, new THREE.Color(h.def.color).getHex(), 0.4, 2.4, 0.4); this.world.fx.rise(h.pos, 0xffffff, 8, 0.5, 0.6);
+    this.sfx('revive'); if (slot === 0) this.ui && this.ui.onSwap(h);
+    return true;
+  }
+  get swapCd() { return this.swapCds ? this.swapCds[0] || 0 : 0; }
+  swapNext(slot = 0) {
+    const i = this.heroes.indexOf(this.players[slot]);
+    for (let k = 1; k < this.heroes.length; k++) { const h = this.heroes[(i + k) % this.heroes.length]; if (h.active && !this.players.includes(h)) return this.swapTo(h, slot); }
+    return false;
+  }
+  onSpecial(a) {
+    this.sfx('special');
+    this.world.fx.ring(a.pos, new THREE.Color(a.def.color).getHex(), 0.5, 4, 0.5);
+    this.world.fx.rise(a.pos, 0xffffff, 14, 0.7, 0.9);
+    if (a === this.players[0] && !this.netLog) this.hitstop(0.35);
+    this.ui && this.ui.cutIn(a); this.rec('c', a.id);
+  }
+  later(delay, evs) { for (const [t, fn] of evs) this.timers.push({ t: delay + t, fn }); }
+
+  clear() {
+    for (const a of this.actors) a.dispose();
+    for (const p of this.projectiles) this.world.scene.remove(p.mesh);
+    for (const t of this.telegraphs) t.remove();
+    for (const z of this.zones) this.world.scene.remove(z.mesh);
+    this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
+  }
+  start(cfg, diffKey = 'normal', opts = {}) {
+    this.clear();
+    if (typeof cfg === 'string') cfg = { leader: cfg, party: DEFAULT_PARTY.includes(cfg) ? DEFAULT_PARTY : [cfg, ...DEFAULT_PARTY.slice(1)] };
+    const party = cfg.party.slice(0, 4), heroKind = cfg.leader || party[0];
+    this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
+    this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
+    this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
+    party.forEach((k, i) => {
+      const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
+      a.ai = new HeroAI(a);
+      if (k === heroKind) { a.isPlayer = true; a.slot = 0; this.players[0] = a; if (!opts.autopilot) a.ai = null; }
+      if (opts.guestHero && k === opts.guestHero) { a.isPlayer = true; a.slot = 1; a.remote = true; this.players[1] = a; a.ai = null; }
+      this.actors.push(a); this.heroes.push(a);
+    });
+    this.state = 'play';
+    this.stats = { waveTimes: [] };
+    this.banner('出動！ よるのまち広場', 'big');
+  }
+  spawnEnemy(kind, x, z) {
+    const a = new Actor(this, kind, 1, x, z);
+    a.ai = ENEMIES[kind].boss ? new BossAI(a) : new EnemyAI(a);
+    if (ENEMIES[kind].boss) { a.breakMax = a.maxHp * 0.08; this.boss = a; }
+    a.facing = angTo(a.pos, { x: 0, z: 0 });
+    this.actors.push(a);
+    this.world.fx.burst(new THREE.Vector3(x, 0.8, z), 0x9a70ff, 14, 3, 2, 0.6, true);
+    this.world.fx.ring(a.pos, 0x9a70ff, 0.4, 1.8 * (a.def.boss ? 3 : 1), 0.5);
+    return a;
+  }
+  nextWave() {
+    this.waveIdx++;
+    if (this.waveIdx > 0) this.stats.waveTimes.push(Math.round(this.clock));
+    if (this.waveIdx >= WAVES.length) { this.finish(true); return; }
+    const w = WAVES[this.waveIdx];
+    this.banner(w.title + '\n' + w.sub, w.boss ? 'boss' : 'big');
+    this.sfx(w.boss ? 'roar' : 'wave');
+    if (w.boss) { Sound.music('boss'); }
+    // revive downed heroes between waves
+    for (const h of this.heroes) if (h.downed) this.reviveHero(h, 0.35, null);
+    for (const s of w.spawns) this.pending.push({ kind: s[0], n: s[1], t: s[2] || 0.6 });
+  }
+  spawnGroup(kind, n) {
+    const base = rnd() * TAU;
+    for (let i = 0; i < n; i++) {
+      const ang = base + (i / n) * 1.4 - 0.7, r = kind === 'kurayami' ? 0 : ARENA_R - 3 - rnd() * 3;
+      const x = kind === 'kurayami' ? 0 : Math.sin(ang) * r, z = kind === 'kurayami' ? -6 : Math.cos(ang) * r;
+      this.spawnEnemy(kind, x, z);
+    }
+  }
+  finish(win) {
+    if (this.state !== 'play') return;
+    this.state = 'result';
+    const t = Math.round(this.clock);
+    const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
+    const downs = party.reduce((s, p) => s + p.downs, 0);
+    let score = 0;
+    if (win) score = 100 - Math.max(0, (t - 180) / 4) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
+    const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
+    const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
+    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0 };
+    if (win) {
+      const hard = this.diffKey === 'hard';
+      loot.crystal = (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
+      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) ? 1 : 0);
+      loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
+    } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
+    this.result = { loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
+    this.sfx(win ? 'win' : 'lose');
+    Sound.music('calm');
+    this.ui && this.ui.showResult(this.result);
+  }
+
+  // ---------- combat ----------
+  foesOf(a) { return this.actors.filter(o => o.team !== a.team && o.active); }
+  melee(a, range, arc, mult, o = {}) {
+    let n = 0;
+    for (const t of this.foesOf(a)) {
+      if (o.hitSet && o.hitSet.has(t)) continue;
+      const d = dist(a.pos, t.pos) - t.radius;
+      if (d > range) continue;
+      if (!o.noFace && arc < TAU && Math.abs(angWrap(angTo(a.pos, t.pos) - a.facing)) > arc / 2 && d > 0.4) continue;
+      o.hitSet && o.hitSet.add(t);
+      this.damage(t, a.atk * mult, a, o); n++;
+    }
+    return n;
+  }
+  aoe(a, c, r, mult, o = {}) {
+    let n = 0;
+    for (const t of this.foesOf(a)) {
+      if (dist(c, t.pos) - t.radius > r) continue;
+      this.damage(t, a.atk * mult, a, Object.assign({ from: c }, o)); n++;
+    }
+    return n;
+  }
+  teleHit(tl, a, mult, o = {}) {
+    for (const h of this.actors) {
+      if (h.team === a.team || !h.active) continue;
+      if (tl.contains(h)) this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
+    }
+  }
+  damage(t, amt, src, o = {}) {
+    if (!t.active || this.state !== 'play') return 0;
+    if (t.invuln > 0) { this.floatText(t, 'MISS', 'miss'); return 0; }
+    let crit = false;
+    if (src && src.isHero) { crit = o.crit || rnd() < 0.12 + src.mods.crit; if (crit) amt *= 1.6; if (t.def.boss) amt *= src.mods.boss; }
+    amt *= 0.9 + rnd() * 0.2;
+    if (t.breakStun > 0) amt *= 1.5;
+    amt *= 1 - t.dr; if (t.isHero) amt *= 1 - t.mods.dr;
+    if (o.slow) t.slowT = Math.max(t.slowT, o.slow);
+    amt = Math.max(1, Math.round(amt));
+    let absorbed = 0;
+    if (t.shield > 0) { absorbed = Math.min(t.shield, amt); t.shield -= absorbed; }
+    const real = amt - absorbed;
+    t.hp -= real; t.flash = 0.08;
+    t.stats.taken += real;
+    if (src) {
+      src.stats.dmg += amt;
+      if (src.isHero) src.gauge = Math.min(100, src.gauge + (amt / src.atk) * 0.75 * (o.gaugeMul || 1) * src.mods.gauge);
+    }
+    if (t.isHero) t.gauge = Math.min(100, t.gauge + (amt / t.maxHp) * 45);
+    // feedback
+    const hp = new THREE.Vector3(t.pos.x, t.heightY * 0.6, t.pos.z);
+    this.world.fx.burst(hp, t.isHero ? 0xff5a5a : (crit ? 0xffe14a : 0xffffff), crit ? 10 : 6, 4, 2, 0.35);
+    const nk = t.isHero ? 'hurt' : crit ? 'crit' : (src && src.isPlayer ? 'normal' : 'ally');
+    this.ui && this.ui.dmgNumber(t.pos.x, t.heightY + 0.2, t.pos.z, amt, nk); this.rec('d', r1(t.pos.x), r1(t.heightY + 0.2), r1(t.pos.z), amt, nk);
+    if (t === this.players[0]) { this.shake(0.25); this.ui && this.ui.hurtFlash(); }
+    if (crit) this.sfx('crit'); else this.sfx('hit');
+    // knockback / stagger
+    const armored = t.def.armor && !(t.def.boss ? false : t.lock <= 0);
+    if (o.knock && !(t.def.boss)) {
+      const from = o.from || src.pos; const ang = Math.atan2(t.pos.x - from.x, t.pos.z - from.z);
+      const k = o.knock * (t.def.armor ? 0.25 : 1) * (t.isHero ? 0.6 : 1);
+      t.vx += Math.sin(ang) * k; t.vz += Math.cos(ang) * k;
+    }
+    if (o.stagger && !t.isHero && !t.def.armor && t.lock > 0 && t.state === 'windup' && o.heavy) {
+      t.cancelAction(); t.anim.play('hit'); t.cd.atk = Math.max(t.cd.atk, 0.8);
+    } else if (o.stagger && !t.isHero && !t.def.armor && t.lock <= 0) t.anim.play('hit');
+    if (t.isHero && real > t.maxHp * 0.08 && t.lock <= 0) t.anim.play('hit');
+    if (o.stun && !t.def.boss && t.hp > 0) { t.cancelAction(); t.stun = o.stun; t.anim.setLoop('stun'); this.floatText(t, 'ピヨリ', 'buff'); }
+    // boss break
+    if (t.def.boss && src && src.isHero && t.breakStun <= 0) {
+      t.breakVal += amt * (o.breakMul || 1); t.breakT = 3;
+      if (t.breakVal >= t.breakMax) {
+        t.breakVal = 0; t.breakStun = 5.5; t.cancelAction(); t.stun = 5.5; t.anim.setLoop('stun');
+        this.banner('ブレイク！ 大チャンス', 'break'); this.sfx('break'); this.shake(0.6); this.hitstop(0.12);
+        this.world.fx.burst(new THREE.Vector3(t.pos.x, 4, t.pos.z), 0xffe14a, 40, 10, 5, 0.8, true);
+        setTimeout0(this, 5.5, () => { t.breakStun = 0; });
+      }
+    }
+    if (t.hp <= 0) this.kill(t, src);
+    return amt;
+  }
+  heal(t, amt, src, quiet) {
+    if (!t.active) return;
+    if (src && src.mods && !quiet) amt *= src.mods.heal;
+    const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + amt);
+    const real = t.hp - before;
+    if (src) { src.stats.heal += real; if (src.isHero && src !== t) src.gauge = Math.min(100, src.gauge + real / t.maxHp * 30); }
+    if (!quiet && real > 1) { this.ui && this.ui.dmgNumber(t.pos.x, t.heightY + 0.2, t.pos.z, Math.round(real), 'heal'); this.rec('d', r1(t.pos.x), r1(t.heightY + 0.2), r1(t.pos.z), Math.round(real), 'heal'); this.world.fx.rise(t.pos, 0x8dffb5, 5, 0.5, 0.8); }
+  }
+  lowestAlly(a, range) {
+    let best = null, bf = 1.01;
+    for (const h of this.heroes) { if (!h.active || dist(h.pos, a.pos) > range) continue; const f = h.hp / h.maxHp; if (f < bf) { bf = f; best = h; } }
+    return bf < 0.98 ? best : null;
+  }
+  kill(t, src) {
+    if (t.isHero) {
+      t.hp = 0; t.downed = true; t.revive = 0; t.stats.downs++; t.cancelAction(); t.stun = 0; t.taunt = 0; t.shield = 0; t.regenT = 0;
+      t.anim.setLoop(null); t.anim.play('down'); this.sfx('down');
+      this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ 近くで助けよう', 'warn');
+      if (this.heroes.every(h => !h.active)) this.later(1.2, [[0, () => this.finish(false)]]);
+      return;
+    }
+    t.alive = false; t.hp = 0; t.removeT = 1.6; t.cancelAction(); t.stun = 0; t.anim.setLoop(null); t.anim.play('down');
+    this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
+    this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
+    if (src && src.isHero) src.gauge = Math.min(100, src.gauge + t.def.gauge);
+    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4) this.loot.cloth++; }
+    for (const h of this.heroes) if (h.active && h !== src) h.gauge = Math.min(100, h.gauge + t.def.gauge * 0.3);
+    if (t.def.boss) {
+      this.hitstop(0.35); this.shake(1);
+      for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
+      this.banner('クラヤミ大王をたおした！', 'big');
+    }
+  }
+  reviveHero(h, frac, src) {
+    h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.anim.action = null; h.anim.play('victory');
+    h.anim.action = null;
+    if (src) { src.stats.revives++; }
+    this.world.fx.pillar(h.pos, 0xffe8a0, 5, 0.8, 0.7); this.world.fx.rise(h.pos, 0xffe8a0, 12, 0.6, 1);
+    this.sfx('revive'); this.floatText(h, '復活！', 'heal');
+  }
+  projectile(o) {
+    const mesh = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color: o.color }));
+    mesh.scale.setScalar(o.size || 0.25); mesh.position.copy(o.pos);
+    this.world.scene.add(mesh);
+    const p = Object.assign({ id: ++this.uid, team: o.owner.team, mesh, traveled: 0, hit: new Set() }, o);
+    p.pos = o.pos.clone();
+    this.projectiles.push(p);
+  }
+  telegraph(o) { const t = new Telegraph(this, o); t.id = ++this.uid; this.telegraphs.push(t); if (o.hurts === 0) this.sfx('warn'); return t; }
+  addZone(z) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(z.r, 40), new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2; m.position.set(z.x, 0.05, z.z); this.world.scene.add(m);
+    z.mesh = m; z.acc = 0; z.max = z.t; z.id = ++this.uid; this.zones.push(z);
+  }
+
+  // ---------- main step ----------
+  step(dt) {
+    if (this.hitstopT > 0) { this.hitstopT -= dt; dt *= 0.05; }
+    this.time += dt;
+    if (this.state === 'play') this.clock += dt;
+    if (this.swapCds) for (let i = 0; i < 2; i++) if (this.swapCds[i] > 0) this.swapCds[i] -= dt;
+    // timers
+    for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
+    for (const a of this.actors) a.update(dt);
+    this.separate();
+    // revive by proximity
+    if (this.state === 'play') for (const h of this.heroes) if (h.downed) {
+      let helpers = 0;
+      for (const o of this.heroes) if (o.active && dist(o.pos, h.pos) < 1.9) helpers += (this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 2 : 1) * o.mods.revive;
+      if (helpers) { h.revive += dt * helpers / 2.4; if (h.revive >= 1) { const helper = this.heroes.find(o => o.active && dist(o.pos, h.pos) < 1.9); this.reviveHero(h, 0.4, helper); } }
+      else h.revive = Math.max(0, h.revive - dt * 0.2);
+    }
+    // projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      if (p.homing && p.homing.active) { const want = Math.atan2(p.homing.pos.x - p.pos.x, p.homing.pos.z - p.pos.z); p.ang = angLerp(p.ang, want, Math.min(1, dt * 8)); }
+      const step = p.speed * dt;
+      p.pos.x += Math.sin(p.ang) * step; p.pos.z += Math.cos(p.ang) * step; p.traveled += step;
+      p.mesh.position.copy(p.pos);
+      if (rnd() < 0.7) this.world.fx.small.emit(p.pos.x, p.pos.y, p.pos.z, 0, 0.3, 0, p.color, 0.3);
+      let dead = p.traveled > p.range;
+      for (const t of this.actors) {
+        if (t.team === p.team || !t.active || p.hit.has(t)) continue;
+        if (dist2(t.pos, p.pos) < (t.radius + p.radius) ** 2) {
+          p.hit.add(t);
+          this.damage(t, p.owner.atk * p.mult, p.owner.alive ? p.owner : null, { knock: p.knock || 1, from: p.pos, stagger: true, breakMul: p.breakMul });
+          this.world.fx.burst(p.pos, p.color, 8, 3, 1.5, 0.35);
+          p.onHit && p.onHit(t, p);
+          if (!p.pierce) { dead = true; break; }
+        }
+      }
+      if (dead) { this.world.scene.remove(p.mesh); p.mesh.material.dispose(); this.projectiles.splice(i, 1); }
+    }
+    // telegraphs
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      const t = this.telegraphs[i];
+      if (t.owner && (!t.owner.alive || t.owner.stun > 0) && !t.done) t.remove();
+      if (!t.done) t.update(dt);
+      if (t.done) this.telegraphs.splice(i, 1);
+    }
+    // zones
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i]; z.t -= dt; z.acc += dt;
+      z.mesh.material.opacity = 0.18 + 0.08 * Math.sin(this.time * 6);
+      if (rnd() < 0.5) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; this.world.fx.small.emit(z.x + Math.sin(a) * r, 0.1, z.z + Math.cos(a) * r, 0, 1.6, 0, z.color, 0.8); }
+      if (z.acc >= z.tick) { z.acc -= z.tick;
+        if (z.heal) for (const h of this.heroes) if (h.active && dist(h.pos, z) < z.r) this.heal(h, h.maxHp * z.heal * (z.owner.mods ? z.owner.mods.heal : 1), z.owner, true);
+        if (z.dmg) for (const e of this.actors) if (e.active && e.team !== z.owner.team && dist(e.pos, z) < z.r + e.radius * 0.5) {
+          this.damage(e, z.owner.atk * z.dmg, z.owner.alive ? z.owner : null, { slow: z.slow, breakMul: z.breakMul, gaugeMul: 0.5 });
+        }
+        if (z.storm) for (let k = 0; k < 6; k++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; this.world.fx.small.emit(z.x + Math.sin(a) * r, 4, z.z + Math.cos(a) * r, rr(-2, 2), -6, rr(-2, 2), 0xffffff, 0.7); }
+      }
+      if (z.t <= 0) { this.world.scene.remove(z.mesh); z.mesh.geometry.dispose(); this.zones.splice(i, 1); }
+    }
+    // remove dead enemies
+    for (let i = this.actors.length - 1; i >= 0; i--) { const a = this.actors[i]; if (!a.alive && a.removeT <= 0) { a.dispose(); this.actors.splice(i, 1); } }
+    // waves
+    if (this.state === 'play') {
+      for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; p.t -= dt; if (p.t <= 0) { this.pending.splice(i, 1); this.spawnGroup(p.kind, p.n); } }
+      const enemiesLeft = this.actors.some(a => a.team === 1 && a.alive) || this.pending.length;
+      if (!enemiesLeft) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 3.0; this.nextWave(); } }
+      if (this.clock > TIME_LIMIT) { this.banner('時間切れ…', 'warn'); this.finish(false); }
+    }
+    this.world.update(dt, this.time);
+    if (this.shakeV > 0) this.shakeV = Math.max(0, this.shakeV - dt * 2.5);
+  }
+  separate() {
+    const A = this.actors;
+    for (let i = 0; i < A.length; i++) {
+      const a = A[i]; if (!a.alive || a.downed) continue;
+      for (let j = i + 1; j < A.length; j++) {
+        const b = A[j]; if (!b.alive || b.downed) continue;
+        const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, r = (a.radius + b.radius) * 0.85, d2 = dx * dx + dz * dz;
+        if (d2 < r * r && d2 > 1e-6) {
+          const d = Math.sqrt(d2), push = (r - d) * 0.5, nx = dx / d, nz = dz / d;
+          const wa = a.def.boss ? 0.1 : b.def.boss ? 1.9 : 1, wb = 2 - wa;
+          a.pos.x -= nx * push * wa; a.pos.z -= nz * push * wa; b.pos.x += nx * push * wb; b.pos.z += nz * push * wb;
+        }
+      }
+    }
+  }
+}
+function setTimeout0(game, t, fn) { game.timers.push({ t, fn }); }
+function r1(v) { return Math.round(v * 10) / 10; }

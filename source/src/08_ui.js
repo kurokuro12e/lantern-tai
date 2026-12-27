@@ -1,0 +1,323 @@
+// ===== browser UI: HUD, touch controls, menus =====
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lantern_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lantern_' + k, JSON.stringify(v)); } catch (e) {} },
+};
+
+class UI {
+  constructor(app) {
+    this.app = app;
+    this.numPool = []; this.nums = []; this.tags = {};
+    this.v3 = new THREE.Vector3();
+    this.bannerT = 0; this.cutT = 0; this.hurtT = 0;
+    this.buildCards(); this.bindMenus(); this.bindControls();
+  }
+  // ---------- menus ----------
+  buildCards() {
+    const best = store.get('best', {});
+    $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k];
+      return `<button class="card" data-k="${k}" style="--c:${h.color}"><b>${h.name}</b><i>${h.role}</i>${b ? `<span class="best">${b}</span>` : ''}<p>${h.desc}</p><div class="mv">スキル: ${h.skill}<br>必殺: ${h.special}</div><span class="ord"></span></button>`; }).join('');
+    $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
+    if (this.app.party) this.markCard();
+  }
+  markCard() {
+    const A = this.app;
+    $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? 'リーダー' : 'メンバー'); });
+    const slots = [0, 1, 2, 3].map(i => { const k = A.party[i]; if (!k) return `<button class="slot" disabled>あき</button>`; const h = HEROES[k];
+      return `<button class="slot f ${i === 0 ? 'lead' : ''}" data-k="${k}" style="--c:${h.color}">${h.name}</button>`; }).join('');
+    $('slots').innerHTML = slots;
+    $('slots').querySelectorAll('.slot.f').forEach(s => s.addEventListener('click', () => { Sound.play('ui'); A.setLeader(s.dataset.k); }));
+    const n = A.party.length, go = $('goPlay');
+    go.disabled = n < 4; go.textContent = n < 4 ? `あと${4 - n}人` : '出発する';
+  }
+  // ---------- craft & equip ----------
+  openCraft() { this.renderCraft(); $('craft').classList.remove('hide'); }
+  renderCraft() {
+    const mats = store.get('mats', {}), items = store.get('items', []);
+    $('mats').innerHTML = MAT_ORDER.map(m => `<span class="mat" title="${MATS[m].desc}">${MATS[m].name}<b>${mats[m] || 0}</b></span>`).join('');
+    $('recipes').innerHTML = Object.keys(GEAR).map(id => { const g = GEAR[id], own = items.includes(id);
+      const ok = Object.entries(g.cost).every(([m, n]) => (mats[m] || 0) >= n);
+      const cost = Object.entries(g.cost).map(([m, n]) => `<span class="${(mats[m] || 0) >= n ? '' : 'no'}">${MATS[m].name} ${mats[m] || 0}/${n}</span>`).join('、');
+      return `<div class="rc"><b>${g.name}<span class="s">${g.slot === 'w' ? '武器' : 'お守り'}</span></b><p>${g.text}</p><div class="cost">${cost}</div><button data-id="${id}" ${own || !ok ? 'disabled' : ''}>${own ? '作成ずみ' : '作る'}</button></div>`; }).join('');
+    $('recipes').querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', () => this.craft(b.dataset.id)));
+  }
+  craft(id) {
+    const mats = store.get('mats', {}), items = store.get('items', []), g = GEAR[id];
+    if (items.includes(id) || !Object.entries(g.cost).every(([m, n]) => (mats[m] || 0) >= n)) return;
+    for (const [m, n] of Object.entries(g.cost)) mats[m] -= n;
+    items.push(id); store.set('mats', mats); store.set('items', items);
+    // equip it right away on the focused hero if that slot is empty
+    const eq = store.get('equip', {}), k = this.app.focus || this.app.party[0];
+    if (k && !(eq[k] && eq[k][g.slot]) && !Object.values(eq).some(e => e && e[g.slot] === id)) { eq[k] = eq[k] || {}; eq[k][g.slot] = id; store.set('equip', eq); }
+    Sound.play('win'); this.renderCraft();
+    this.banner(g.name + ' を作った！', 'small');
+  }
+  openEquip(k) { this.eqHero = k || this.app.focus || this.app.party[0] || 'akari'; this.renderEquip(); $('equip').classList.remove('hide'); }
+  renderEquip() {
+    const eq = store.get('equip', {}), items = store.get('items', []), k = this.eqHero;
+    const order = [...this.app.party, ...HERO_ORDER.filter(x => !this.app.party.includes(x))];
+    $('eqTabs').innerHTML = order.map(h => `<button data-k="${h}" style="--c:${HEROES[h].color}" class="${h === k ? 'on' : ''}">${HEROES[h].name}</button>`).join('');
+    $('eqTabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.eqHero = b.dataset.k; this.renderEquip(); }));
+    const owner = id => Object.keys(eq).find(h => eq[h] && (eq[h].w === id || eq[h].c === id));
+    const m = gearMods([eq[k]?.w, eq[k]?.c]);
+    const sum = `体力 ${Math.round(HEROES[k].hp * m.hp)} ・ 攻撃 ${Math.round(HEROES[k].atk * m.atk)}`;
+    let html = `<p class="note" style="text-align:left;margin:0 0 6px">${HEROES[k].name}（${HEROES[k].role}）: ${sum}</p>`;
+    for (const slot of ['w', 'c']) {
+      const list = items.filter(id => GEAR[id].slot === slot);
+      html += `<div class="eqslot">${slot === 'w' ? '武器' : 'お守り'}</div><div class="eqlist">`;
+      if (!list.length) html += `<p class="note" style="text-align:left;margin:0">まだありません。工房で作れます。</p>`;
+      for (const id of list) { const g = GEAR[id], o = owner(id), on = eq[k] && eq[k][slot] === id;
+        html += `<button class="eqi ${on ? 'on' : ''}" data-id="${id}" data-s="${slot}"><b>${g.name}</b><small>${g.text}</small><i>${on ? 'はずす' : o ? HEROES[o].name + 'から移す' : 'つける'}</i></button>`; }
+      html += '</div>';
+    }
+    $('eqBody').innerHTML = html;
+    $('eqBody').querySelectorAll('.eqi').forEach(b => b.addEventListener('click', () => {
+      const eq = store.get('equip', {}), id = b.dataset.id, slot = b.dataset.s;
+      for (const h in eq) if (eq[h] && eq[h][slot] === id) delete eq[h][slot];
+      if (!(b.classList.contains('on'))) { eq[k] = eq[k] || {}; eq[k][slot] = id; }
+      store.set('equip', eq); Sound.play('ui'); this.renderEquip();
+    }));
+  }
+  gearFor() { const eq = store.get('equip', {}); const out = {}; for (const k in eq) out[k] = [eq[k].w, eq[k].c].filter(Boolean); return out; }
+  markPlayers(game) { for (const h of game.heroes) { const p = this.pm && this.pm[h.kind]; if (!p) continue; p.el.classList.toggle('me', h === game.player); p.el.classList.toggle('p2', h !== game.player && !!h.isPlayer); } }
+  onSwap(h, quiet) {
+    this.markPlayers(this.app.game);
+    $('skName').textContent = h.def.skill.length > 5 ? h.def.skill.slice(0, 5) : h.def.skill;
+    this.spReady = null; this.held.attack = false;
+    if (!quiet) this.banner(h.def.name + ' に交代！', 'small');
+  }
+  markDiff(d) { $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === d)); }
+  show(screen) {
+    for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
+    for (const id of ['pause', 'result']) $(id).classList.add('hide');
+    if (screen === 'title') $('title').classList.remove('hide');
+    if (screen === 'select') $('select').classList.remove('hide');
+    if (screen === 'play') { $('hud').classList.remove('hide'); $('ctl').classList.remove('hide'); }
+  }
+  bindMenus() {
+    const A = this.app, tap = (id, fn) => $(id).addEventListener('click', e => { Sound.resume(); Sound.play('ui'); fn(e); });
+    tap('goSelect', () => A.toSelect());
+    for (const id of ['craftBtn', 'craftBtn2', 'craftBtn3']) tap(id, () => this.openCraft());
+    tap('craftClose', () => { $('craft').classList.add('hide'); });
+    tap('equipBtn', () => this.openEquip());
+    tap('equipClose', () => { $('equip').classList.add('hide'); });
+    tap('howBtn', () => $('howto').classList.remove('hide'));
+    tap('howBtn2', () => $('howto').classList.remove('hide'));
+    tap('howOk', () => { $('howto').classList.add('hide'); store.set('howto', 1); if (A.pendingStart) { A.pendingStart = false; A.beginPlay(); } });
+    tap('backTitle', () => A.toTitle());
+    tap('goPlay', () => A.startPlay());
+    $('diff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); A.setDiff(b.dataset.d); }));
+    tap('pauseBtn', () => A.pause(true));
+    tap('goOnline', () => A.online.open());
+    tap('leaveRoom', () => A.online.leave());
+    tap('resume', () => A.pause(false));
+    tap('retry', () => A.startPlay(true));
+    tap('toTitle', () => { if (A.online.active) A.online.leave(); A.toTitle(); });
+    tap('again', () => { if (A.online.active && A.online.role === 'host') A.online.startHostGame(); else A.startPlay(true); });
+    tap('change', () => { if (A.online.active && A.online.role === 'host') A.online.backToLobby(); else A.toSelect(); });
+    tap('muteBtn', () => A.setMuted(!Sound.muted));
+    const fs = $('fsBtn');
+    if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) fs.classList.add('hide');
+    fs.addEventListener('click', () => {
+      const el = document.documentElement;
+      try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); r && r.catch && r.catch(() => {}); } catch (e) {}
+    });
+  }
+  setMuteLabel(m) { $('muteBtn').textContent = m ? '消音' : '音'; $('muteBtn').style.opacity = m ? 0.6 : 1; }
+
+  // ---------- controls ----------
+  bindControls() {
+    const ctl = $('ctl'), stick = $('stick'), knob = $('knob');
+    this.joy = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
+    this.held = { attack: false };
+    const placeIdle = () => { const r = innerHeight; stick.style.left = (90 + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal') || 0)) + 'px'; stick.style.top = (r - 110) + 'px'; };
+    placeIdle(); addEventListener('resize', placeIdle);
+    const R = 56;
+    ctl.addEventListener('pointerdown', e => {
+      if (e.target.closest('.ab')) return;
+      if (this.joy.id !== null) return;
+      e.preventDefault();
+      this.joy.id = e.pointerId; this.joy.ox = e.clientX; this.joy.oy = e.clientY; this.joy.x = this.joy.y = 0;
+      stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.classList.add('on'); knob.style.transform = '';
+      try { ctl.setPointerCapture(e.pointerId); } catch (_) {}
+      Sound.resume();
+    });
+    ctl.addEventListener('pointermove', e => {
+      if (e.pointerId !== this.joy.id) return;
+      let dx = e.clientX - this.joy.ox, dy = e.clientY - this.joy.oy; const l = Math.hypot(dx, dy);
+      if (l > R) { // let the stick follow the thumb
+        this.joy.ox += dx * (1 - R / l); this.joy.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l;
+        stick.style.left = this.joy.ox + 'px'; stick.style.top = this.joy.oy + 'px';
+      }
+      this.joy.x = dx / R; this.joy.y = dy / R;
+      knob.style.transform = `translate(${dx}px,${dy}px)`;
+    });
+    const end = e => { if (e.pointerId !== this.joy.id) return; this.joy.id = null; this.joy.x = this.joy.y = 0; knob.style.transform = ''; stick.classList.remove('on'); placeIdle(); };
+    ctl.addEventListener('pointerup', end); ctl.addEventListener('pointercancel', end);
+    const btn = (id, down, up) => {
+      const el = $(id); const ids = new Set();
+      el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ids.add(e.pointerId); el.classList.add('press'); try { el.setPointerCapture(e.pointerId); } catch (_) {} Sound.resume(); down(); });
+      const u = e => { if (!ids.has(e.pointerId)) return; ids.delete(e.pointerId); if (!ids.size) { el.classList.remove('press'); up && up(); } };
+      el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); el.addEventListener('lostpointercapture', u);
+    };
+    const P = () => this.app.game.player;
+    btn('bAtk', () => this.held.attack = true, () => this.held.attack = false);
+    btn('bSk', () => { if (P()) P().input.skill = true; });
+    btn('bSp', () => { if (P()) P().input.special = true; });
+    btn('bRoll', () => { if (P()) P().input.roll = true; });
+    btn('bSwap', () => this.app.game.swapNext());
+    $('party').addEventListener('pointerdown', e => { const el = e.target.closest('.pm'); if (!el || this.app.mode !== 'play') return; e.preventDefault();
+      const h = this.app.game.heroes.find(x => x.kind === el.id.slice(3)); if (h) this.app.game.swapTo(h); });
+    // keyboard
+    this.keys = {};
+    addEventListener('keydown', e => {
+      if (e.repeat) { this.keys[e.code] = true; return; }
+      this.keys[e.code] = true; const p = P(); Sound.resume();
+      if (e.code === 'Escape' || e.code === 'KeyP') { if (this.app.mode === 'play') this.app.pause(!this.app.paused); }
+      if (!p || this.app.mode !== 'play') return;
+      if (e.code === 'KeyK' || e.code === 'KeyX') p.input.skill = true;
+      if (e.code === 'KeyL' || e.code === 'KeyC') p.input.special = true;
+      if (e.code === 'Space' || e.code === 'ShiftLeft') { p.input.roll = true; e.preventDefault(); }
+      if (e.code === 'KeyQ' || e.code === 'Tab') { this.app.game.swapNext(); e.preventDefault(); }
+    });
+    addEventListener('keyup', e => { this.keys[e.code] = false; });
+    addEventListener('blur', () => { this.keys = {}; this.held.attack = false; });
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    document.addEventListener('dblclick', e => e.preventDefault());
+  }
+  readInput(p) {
+    const K = this.keys;
+    let x = this.joy.x, y = this.joy.y;
+    const kx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), ky = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0);
+    if (kx || ky) { const l = Math.hypot(kx, ky); x = kx / l; y = ky / l; }
+    const l = Math.hypot(x, y); if (l < 0.18) { x = 0; y = 0; }
+    // screen space -> world (camera looks toward -z)
+    p.input.mx = x; p.input.mz = y;
+    p.input.attack = this.held.attack || !!K.KeyJ || !!K.KeyZ;
+  }
+
+  // ---------- HUD ----------
+  setupHUD(game) {
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}</span></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp i'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
+    $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
+    $('bossbar').classList.add('hide');
+    this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
+    for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
+    this.nums.forEach(n => { n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
+  }
+  updateHUD(game, cam, dt) {
+    for (const h of game.heroes) {
+      const p = this.pm[h.kind]; if (!p) continue;
+      const w = Math.round(h.hp / h.maxHp * 100), gg = Math.round(h.gauge);
+      if (w !== p.lw) { p.hp.style.width = w + '%'; p.lw = w; const low = w < 30; if (low !== p.low) { p.hp.classList.toggle('low', low); p.low = low; } }
+      if (gg !== p.lg) { p.g.style.width = gg + '%'; p.lg = gg; }
+      if (h.downed !== p.down) { p.el.classList.toggle('down', h.downed); p.down = h.downed; }
+      // downed tag with revive progress
+      if (h.downed && game.state === 'play') {
+        let tg = this.tags[h.kind];
+        if (!tg) { tg = this.tags[h.kind] = document.createElement('div'); tg.className = 'tag'; tg.innerHTML = `${h.def.name} たすけて！<i><b></b></i>`; $('nums').appendChild(tg); }
+        tg.querySelector('b').style.width = Math.round(h.revive * 100) + '%';
+        this.place(tg, h.pos.x, 1.4, h.pos.z, cam);
+      } else if (this.tags[h.kind]) { this.tags[h.kind].remove(); delete this.tags[h.kind]; }
+    }
+    const p = game.player;
+    if (p) {
+      const sp = $('bSp'); const ready = p.gauge >= 100;
+      if (ready !== this.spReady) { sp.classList.toggle('ready', ready); this.spReady = ready; }
+      sp.style.setProperty('--g', (p.gauge / 100).toFixed(3));
+      $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.def.skillCd).toFixed(3));
+      $('bRoll').style.setProperty('--p', Math.max(0, p.cd.roll / 1.0).toFixed(3));
+      $('bSwap').style.setProperty('--p', Math.max(0, game.swapCd / 1.2).toFixed(3));
+      $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
+    }
+    const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+    if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
+    const wv = game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
+    if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
+    const b = game.boss && game.boss.alive ? game.boss : null;
+    if (b) {
+      if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
+      const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
+      $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
+    } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
+    // floating numbers
+    for (let i = this.nums.length - 1; i >= 0; i--) {
+      const n = this.nums[i]; n.t += dt;
+      const f = n.t / n.life;
+      if (f >= 1) { n.el.style.opacity = 0; this.nums.splice(i, 1); this.numPool.push(n); continue; }
+      this.v3.set(n.x, n.y + f * 1.2, n.z).project(cam);
+      if (this.v3.z > 1) { n.el.style.opacity = 0; continue; }
+      const sx = (this.v3.x * 0.5 + 0.5) * innerWidth + n.dx, sy = (-this.v3.y * 0.5 + 0.5) * innerHeight;
+      const sc = f < 0.15 ? 0.6 + f / 0.15 * 0.6 : 1.2 - Math.min(0.2, (f - 0.15));
+      n.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`;
+      n.el.style.opacity = f > 0.7 ? (1 - f) / 0.3 : 1;
+    }
+    // banner / cutin / hurt timers
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').classList.remove('on'); }
+    if (this.cutT > 0) { this.cutT -= dt; if (this.cutT <= 0) $('cutin').classList.remove('on'); }
+    if (this.hurtT > 0) { this.hurtT -= dt; if (this.hurtT <= 0) $('hurt').classList.remove('on'); }
+  }
+  place(el, x, y, z, cam) {
+    this.v3.set(x, y, z).project(cam);
+    el.style.transform = `translate(${((this.v3.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-this.v3.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  dmgNumber(x, y, z, v, kind) {
+    if (this.nums.length > 45) { const o = this.nums.shift(); o.el.style.opacity = 0; this.numPool.push(o); }
+    let n = this.numPool.pop();
+    if (!n) { const el = document.createElement('div'); $('nums').appendChild(el); n = { el }; }
+    n.el.className = 'num ' + kind; n.el.textContent = v;
+    n.x = x; n.y = y; n.z = z; n.t = 0; n.life = kind === 'crit' ? 0.9 : 0.75; n.dx = (Math.random() - 0.5) * 30;
+    this.nums.push(n);
+  }
+  floatText(x, y, z, text, kind) { this.dmgNumber(x, y, z, text, kind || 'buff'); }
+  banner(text, kind) {
+    const b = $('banner'); b.textContent = text;
+    b.className = 'on ' + (kind === 'warn' ? 'warn small' : kind === 'big' ? '' : kind || '');
+    this.bannerT = kind === 'warn' ? 1.6 : 2.0;
+  }
+  cutIn(a) {
+    const c = $('cutin'); c.style.setProperty('--c', a.def.color);
+    $('cutWho').textContent = a.def.name + (a.isPlayer ? ' の必殺わざ' : ' の必殺');
+    $('cutMove').textContent = a.def.special + '！';
+    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); this.cutT = a.isPlayer ? 1.2 : 0.9;
+  }
+  hurtFlash() { $('hurt').classList.add('on'); this.hurtT = 0.12; }
+  showResult(r, mirror) {
+    if (mirror) r = sanitizeResult(r);
+    const on = this.app.online && this.app.online.active, guest = on && this.app.online.role === 'guest';
+    $('again').classList.toggle('hide', guest); $('change').classList.toggle('hide', guest); $('resWait').classList.toggle('hide', !guest);
+    $('leaveRoom').classList.toggle('hide', !on); $('craftBtn3').classList.toggle('hide', on);
+    $('change').textContent = on ? 'ロビーへ' : 'チームを変える';
+    setTimeout(() => {
+      if (this.app.game.state !== 'result') return;
+      $('resTitle').textContent = r.win ? 'おばけ退治 成功！' : (r.time >= TIME_LIMIT ? '時間切れ…' : '全滅してしまった…');
+      $('resRank').textContent = r.win ? r.rank : 'ざんねん';
+      $('resRank').style.fontSize = r.win ? '' : '40px';
+      const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
+      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>到達</span>${r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
+      const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
+      $('resBars').innerHTML = r.party.map(p => `<div class="bar" style="--c:${p.color}"><span>${p.name}${p.kind === r.mvp ? '<span class="mvp">MVP</span>' : ''}</span><div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><span class="v">${p.dmg.toLocaleString()}${p.heal ? '<br>回復 ' + p.heal.toLocaleString() : ''}</span></div>`).join('');
+      const lt = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => `<span class="mat">${MATS[m].name}<b>+${r.loot[m]}</b></span>`).join('');
+      $('resLoot').innerHTML = lt ? lt : '';
+      $('result').classList.remove('hide');
+      $('hud').classList.add('hide'); $('ctl').classList.add('hide');
+    }, r.win ? 2200 : 1400);
+    if (r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
+    if (r.win) {
+      const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
+      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (this.app.diff === 'hard' ? '+' : '');
+      const old = best[k]; const score = s => s ? order.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1;
+      if (score(tag) > score(old)) { best[k] = tag; store.set('best', best); this.buildCards(); }
+    }
+  }
+}
+
+function sanitizeResult(r) {
+  const n = v => Math.max(0, Math.min(1e7, Math.round(+v || 0)));
+  const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
+    .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
+  const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
+  return { win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
+}

@@ -1,0 +1,242 @@
+// ===== link-only version: the same room interface over WebRTC (PeerJS) =====
+// Used only by the self-hosted build, where pages may reach the public PeerJS
+// signalling server. The host takes the id "lantern-tai-<code>", the friend connects to it.
+const STANDALONE = false;
+class PeerRoom {
+  constructor(PeerCls) { this.Peer = PeerCls; }
+  join(name, role) {
+    const Peer = this.Peer;
+    return new Promise((resolve, reject) => {
+      const id = 'lantern-tai-' + name.replace(/[^a-z0-9-]/g, '');
+      const subs = new Set(); let mine = Object.freeze({}), theirs = null, conn = null, closed = false, retry = null;
+      const notify = () => { for (const fn of subs) setTimeout(() => { try { fn({}); } catch (e) {} }, 0); };
+      const send = () => { if (conn && conn.open) { try { conn.send({ t: 'p', d: mine }); } catch (e) {} } };
+      const attach = c => {
+        if (conn && conn.open && c !== conn) { try { c.close(); } catch (e) {} return; } // one friend per room
+        conn = c;
+        c.on('open', () => { send(); notify(); });
+        c.on('data', m => { if (m && m.t === 'p' && m.d && typeof m.d === 'object') { theirs = Object.freeze(m.d); notify(); } });
+        c.on('close', () => { if (conn === c) { conn = null; theirs = null; notify(); if (role === 'guest' && !closed) schedule(); } });
+        c.on('error', () => {});
+      };
+      const peer = role === 'host' ? new Peer(id, { debug: 0 }) : new Peer({ debug: 0 });
+      const connect = () => { if (closed || (conn && conn.open)) return; try { attach(peer.connect(id, { reliable: true, serialization: 'json' })); } catch (e) { schedule(); } };
+      const schedule = () => { clearTimeout(retry); retry = setTimeout(connect, 2500); };
+      let opened = false;
+      peer.on('open', () => {
+        opened = true;
+        if (role === 'guest') connect();
+        resolve({
+          name,
+          presence(patch) { const m = Object.assign({}, mine); for (const k in patch) { if (patch[k] === null) delete m[k]; else m[k] = patch[k]; } mine = Object.freeze(m); send(); return Promise.resolve(); },
+          peers() {
+            const out = [{ peer: 'me', isMe: true, sameTab: true, kind: 'viewer', guest: false, by: null, presence: mine, updatedAt: Date.now() }];
+            if (conn && conn.open && theirs) out.push({ peer: 'friend', isMe: false, sameTab: false, kind: 'viewer', guest: false, by: null, presence: theirs, updatedAt: Date.now() });
+            return out;
+          },
+          onPeers(fn) { subs.add(fn); return () => subs.delete(fn); },
+          connected() { return !peer.disconnected; },
+          leave() { closed = true; clearTimeout(retry); try { conn && conn.close(); } catch (e) {} try { peer.destroy(); } catch (e) {} subs.clear(); return Promise.resolve(); },
+        });
+      });
+      if (role === 'host') peer.on('connection', attach);
+      peer.on('error', err => {
+        const type = err && err.type;
+        if (!opened) { try { peer.destroy(); } catch (e) {} reject({ code: type === 'unavailable-id' ? 'code_in_use' : 'network' }); return; }
+        if (type === 'peer-unavailable' && role === 'guest') schedule();
+      });
+      peer.on('disconnected', () => { if (!closed) { try { peer.reconnect(); } catch (e) {} } });
+    });
+  }
+}
+// ===== two-phone lobby and connection (browser only) =====
+class Online {
+  constructor(app) {
+    this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
+    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
+    this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
+    this.ready = (async () => {
+      try {
+        if (STANDALONE) this.room = window.Peer ? new PeerRoom(window.Peer) : null;
+        else this.room = window.claude && window.claude.use ? await window.claude.use('room') : null;
+      } catch (e) { this.room = null; }
+      return this.room;
+    })();
+    this.bind();
+  }
+  get active() { return !!this.named; }
+  bind() {
+    const tap = (id, fn) => $(id).addEventListener('click', e => { Sound.resume(); Sound.play('ui'); fn(e); });
+    tap('onHost', () => this.host());
+    tap('onJoin', () => this.join($('onCode').value));
+    $('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') this.join($('onCode').value); });
+    tap('onGo', () => this.startHostGame());
+    tap('onLeave', () => this.leave());
+    tap('onClose', () => { $('online').classList.add('hide'); });
+    tap('onShare', () => this.shareLink());
+    $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
+  }
+  open() {
+    $('online').classList.remove('hide');
+    if (this.named) this.showLobby(); else this.showStart();
+    this.ready.then(r => { if (!r && !this.named) this.msg(STANDALONE ? '通信の部品を読みこめませんでした。電波のよい所でページを開き直してください。' : 'このページでは2台プレイの接続が使えません。共有されたページを、Claudeにログインした状態で開いてください。'); });
+  }
+  msg(t) { $('onMsg').textContent = t || ''; }
+  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); }
+  showLobby() { $('onStart').classList.add('hide'); $('onLobby').classList.remove('hide'); this.renderLobby(); }
+  async enter(code, role) {
+    const room = await this.ready;
+    if (!room) { this.msg('接続できませんでした。ページを開き直してみてください。'); return false; }
+    try { this.named = await room.join('lantern-' + code, role); }
+    catch (e) {
+      const c = String(e && e.code || 'error').replace(/[^a-z_]/g, '');
+      this.msg(c === 'code_in_use' ? 'そのコードは使われていました。もう一度「ルームを作る」を押してください。' : c === 'network' ? 'つなぎ役のサーバーに届きませんでした。電波のよい所で、少し待ってためしてください。' : 'ルームに入れませんでした（' + c + '）。少し待ってもう一度ためしてください。');
+      return false;
+    }
+    this.role = role; this.code = code; this.hostSeenAt = this.guestSeenAt = performance.now();
+    this.unsub = this.named.onPeers(() => this.onPeers());
+    this.sendLobby();
+    this.showLobby();
+    return true;
+  }
+  async host() {
+    this.msg('ルームを作っています…');
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    await this.enter(code, 'host');
+  }
+  async join(raw) {
+    const code = String(raw || '').replace(/\D/g, '').slice(0, 4);
+    if (code.length !== 4) { this.msg('4けたの数字を入れてください。'); return; }
+    this.msg('参加しています…');
+    await this.enter(code, 'guest');
+  }
+  async leave() {
+    const n = this.named; this.named = null; this.role = null;
+    try { this.unsub && this.unsub(); } catch (e) {}
+    try { n && await n.leave(); } catch (e) {}
+    if (this.app.mode === 'mirror' || (this.app.mode === 'play' && this.app.game.netLog)) { this.app.game.disableNet && this.app.game.disableNet(); this.app.toTitle(); }
+    this.showStart(); this.msg('');
+  }
+  // ---------- presence ----------
+  sendLobby() {
+    if (!this.named) return;
+    const gear = this.app.ui.gearFor()[this.hero] || [];
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, in: null };
+    this.named.presence(p).catch(() => {});
+  }
+  others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
+  hostPeer() { return this.others().find(p => p.presence && p.presence.r === 'host'); }
+  guestPeer() { return this.others().find(p => p.presence && p.presence.r === 'guest'); }
+  onPeers() { if (!$('online').classList.contains('hide')) this.renderLobby(); }
+  inviteUrl() { return location.origin + location.pathname + '?room=' + this.code; }
+  shareLink() {
+    const url = this.inviteUrl();
+    const done = t => { $('onShareMsg').textContent = t; };
+    if (navigator.share) navigator.share({ title: 'ランタン隊', text: 'ランタン隊でいっしょに遊ぼう', url }).then(() => done('送りました'), () => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => done('リンクをコピーしました'), () => done(url));
+    else done(url);
+  }
+  renderLobby() {
+    if (!this.named) return;
+    $('onCodeShow').textContent = this.code;
+    $('onShare').classList.toggle('hide', !(STANDALONE && this.role === 'host'));
+    const other = this.role === 'host' ? this.guestPeer() : this.hostPeer();
+    const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
+    $('onMembers').innerHTML = `<div class="mem you">あなた（${this.role === 'host' ? 'ホスト' : 'なかま'}）: <b>${HEROES[this.hero].name}</b></div>` +
+      `<div class="mem">${other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: <b>${oh || 'えらび中'}</b>` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+    $('onHeroes').innerHTML = HERO_ORDER.map(k => `<button data-k="${k}" style="--c:${HEROES[k].color}" class="${k === this.hero ? 'on' : ''}">${HEROES[k].name}</button>`).join('');
+    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.renderLobby(); this.sendLobby(); }));
+    $('onHostOnly').classList.toggle('hide', this.role !== 'host');
+    $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
+    const go = $('onGo'); go.classList.toggle('hide', this.role !== 'host');
+    let status = '';
+    if (this.role === 'host') {
+      if (!other) status = '友だちのスマホで同じページを開き、「ふたりで遊ぶ」からこのコードを入れてもらってください。';
+      else if (other.presence.hero === this.hero) status = 'なかまと同じキャラです。どちらかが別のキャラをえらんでください。';
+      else status = '準備OK。出発すると、残り2人はAIの仲間になります。';
+      go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero];
+    } else {
+      const hp = other && other.presence;
+      status = !other ? 'コードが合っているか確認してください。ホストがルームを作ると表示されます。' : hp.hero === this.hero ? 'ホストと同じキャラです。別のキャラをえらんでください。' :
+        `ホストが出発するのを待っています（むずかしさ: ${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
+    }
+    $('onStatus').textContent = status;
+  }
+  // ---------- host: start and run ----------
+  startHostGame() {
+    const g = this.guestPeer(); if (!g) return;
+    const gh = g.presence.hero; if (!HEROES[gh] || gh === this.hero) return;
+    const gearIn = Array.isArray(g.presence.gear) ? g.presence.gear.filter(id => GEAR[id]).slice(0, 2) : [];
+    const party = [this.hero, gh];
+    for (const k of [...this.app.party, ...HERO_ORDER]) if (party.length < 4 && !party.includes(k)) party.push(k);
+    const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
+    this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
+    $('online').classList.add('hide');
+    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh });
+    this.app.game.enableNet();
+    this.guestSeenAt = performance.now();
+  }
+  hostTick(now) {
+    const game = this.app.game; if (!this.named || this.role !== 'host' || !game.netLog) return;
+    const gp = this.guestPeer();
+    if (gp) {
+      this.guestSeenAt = now;
+      if (game.state === 'play') {
+        // friend came back after a drop: hand their hero back to them
+        if (!game.players[1] && gp.presence.hero === this.guestKind) { const h = game.heroes.find(x => x.kind === this.guestKind && x.active && !game.players.includes(x)); if (h) { h.ai = null; h.isPlayer = true; h.slot = 1; h.remote = true; game.players[1] = h; game._remoteLast = null; game.banner('なかまがもどってきた！', 'small'); this.app.ui.markPlayers(game); } }
+        const inp = gp.presence.in;
+        if (inp && typeof inp === 'object' && !game._remoteLast) game.applyRemoteInput(inp);
+        else if (inp && typeof inp === 'object') {
+          if (inp.wt && game.players[1] && (inp.w | 0) > ((game._remoteLast && game._remoteLast.w) || 0)) { const h = game.heroes.find(x => x.id === inp.wt); if (h && game.swapTo(h, 1)) { game._remoteLast.w = inp.w | 0; } }
+          game.applyRemoteInput(inp);
+        }
+      }
+    } else if (game.players[1] && now - this.guestSeenAt > 4000 && game.state === 'play') {
+      const a = game.players[1]; a.isPlayer = false; a.remote = false; a.slot = -1; a.ai = new HeroAI(a); game.players[1] = null;
+      game.banner('なかまの接続が切れました。AIが代わりに戦います', 'warn'); this.app.ui.markPlayers(game);
+    }
+    if (now - this.lastSend > 80) {
+      this.lastSend = now;
+      const s = game.snapshot(this.gid);
+      this.named.presence({ r: 'host', st: game.state === 'play' ? 'play' : 'result', hero: this.hero, diff: this.diff, s }).catch(() => {});
+    }
+  }
+  backToLobby() { // host after a result
+    this.app.game.disableNet(); this.app.toTitle(); this.sendLobby(); this.open();
+  }
+  // ---------- guest: follow and send input ----------
+  guestTick(now) {
+    if (!this.named || this.role !== 'guest') return;
+    const hp = this.hostPeer();
+    if (hp) {
+      this.hostSeenAt = now;
+      const pr = hp.presence;
+      if (pr !== this.lastHostPresence) {
+        this.lastHostPresence = pr;
+        if ((pr.st === 'play' || pr.st === 'result') && pr.s && typeof pr.s === 'object') {
+          if (this.app.mode !== 'mirror') { if (pr.st === 'play') this.app.beginMirror(); else return; }
+          const m = this.app.game;
+          const newGame = pr.s.g !== m.gid;
+          m.apply(pr.s, now);
+          if (newGame) { this.app.ui.setupHUD(m); this.app.ui.show('play'); $('result').classList.add('hide'); $('online').classList.add('hide'); }
+        } else if (pr.st === 'lobby' && this.app.mode === 'mirror') { this.app.toTitle(); this.open(); }
+        else if (!$('online').classList.contains('hide')) this.renderLobby();
+      }
+    } else if (now - this.hostSeenAt > 6000 && this.app.mode === 'mirror') {
+      this.app.ui.banner('ホストとの接続が切れました', 'warn');
+      this.app.toTitle(); this.open();
+    }
+    if (this.app.mode === 'mirror' && now - this.lastIn > 60) {
+      this.lastIn = now;
+      const p = this.app.game.player, c = this.cnt;
+      if (p) {
+        if (p.input.skill) { c.s++; p.input.skill = false; } if (p.input.special) { c.p++; p.input.special = false; } if (p.input.roll) { c.r++; p.input.roll = false; }
+        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt } }).catch(() => {});
+      }
+    }
+  }
+  requestSwap(target) { this.cnt.w++; this.cnt.wt = target ? target.netId || 0 : 0; }
+}
+// a friend's swap request goes to the host
+MirrorGame.prototype.swapNext = function () { const o = this.ui && this.ui.app.online; if (o) o.requestSwap(null); return true; };
+MirrorGame.prototype.swapTo = function (h) { const o = this.ui && this.ui.app.online; if (o && h && h !== this.player) o.requestSwap(h); return true; };
