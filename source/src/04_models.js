@@ -132,6 +132,8 @@ const MODELS = {
   },
 };
 
+for (const k in MODELS) MODELS[k].id = k;
+
 // how a weapon or charm looks when it is equipped: weapons replace what the hero holds, charms hang at the belt
 function heroModelDef(k, ids) {
   const base = MODELS[k], gs = (ids || []).map(id => GEAR[id]).filter(Boolean);

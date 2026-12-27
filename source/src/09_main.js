@@ -23,7 +23,7 @@ class Preview {
     if (key !== this.key) { this.key = key; this.show(k, ids); }
   }
   show(k, ids) {
-    if (this.model) { this.scene.remove(this.model.group); this.model.mesh.geometry.dispose(); }
+    if (this.model) { this.scene.remove(this.model.group); if (!this.model.mesh.geometry.userData.shared) this.model.mesh.geometry.dispose(); }
     const def = HEROES[k] ? heroModelDef(k, ids) : MODELS[k]; if (!def) return;
     this.kind = k; this.model = buildModel(def); this.anim = new Animator(this.model, def.style);
     if (HEROES[k]) { this.anim.setLoop('wave'); this.anim.play('victory'); } else { this.anim.setLoop('windup'); this.anim.play('roar'); }
@@ -43,7 +43,7 @@ class Preview {
       cam.position.set(0.25, H * 0.78, H * 1.25); cam.lookAt(0, H * 0.7, 0);
       this.r.setSize(96, 96, false); this.r.render(this.scene, cam);
       this.thumbs[k] = this.cv.toDataURL('image/png');
-      this.scene.remove(m.group); m.mesh.geometry.dispose(); if (keepModel) keepModel.group.visible = true;
+      this.scene.remove(m.group); if (!m.mesh.geometry.userData.shared) m.mesh.geometry.dispose(); if (keepModel) keepModel.group.visible = true;
       this.w = this.h = 0;
     } catch (e) { this.thumbs[k] = ''; }
     return this.thumbs[k];
@@ -124,6 +124,13 @@ class App {
     this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
     if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
     if (this.friends && this.friends.available()) this.friends.listen(); // each record has its own friend code
+  }
+  // once the smoothed bodies arrive, rebuild what is on screen in the menus
+  refreshModels() {
+    this.pv.thumbs = {}; this.pv.key = null;
+    if (this.mode === 'title' || this.mode === 'select') { this.menuScene(); if (this.mode === 'select') this.focusHero(this.focus, true); }
+    this.ui.buildCards();
+    if (this.mode === 'select') this.ui.renderInfo(this.focus); else if (this.online.named) this.ui.renderInfo(this.online.hero, 'onInfo');
   }
   setMuted(m, quiet) { Sound.setMuted(m); this.ui.setMuteLabel(m); store.set('muted', m); }
   onResize() {
@@ -291,8 +298,55 @@ class App {
   applyQuality() {
     this.renderer.setPixelRatio(this.pr); this.onResize();
     // at the lowest setting the outlines on characters are dropped as well
+    if (this.pr <= 0.71) store.set('lowdev', true); else if (this.pr >= this.prMax) store.set('lowdev', false);
     const lite = this.pr <= 0.75; if (lite !== this.lite) { this.lite = lite; for (const a of this.game.actors) if (a.model.outline) a.model.outline.visible = !lite; }
   }
+}
+
+// ---------- smoothed bodies (made in Blender, stored as .glb) ----------
+// Loaded after the game starts; until then, and on slower phones, the procedural bodies are used.
+async function loadBodies(app) {
+  // a phone that had to drop to the lowest picture quality last time keeps the lighter procedural bodies
+  if (!GLB_KINDS.length || store.get('lowdev', false)) return 0;
+  const { GLTFLoader, MeshoptDecoder } = GLTF_VENDOR;
+  try { await MeshoptDecoder.ready; } catch (e) { return 0; }
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  const getBuf = async k => {
+    if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+    const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
+  };
+  let n = 0;
+  await Promise.all(GLB_KINDS.filter(k => MODELS[k]).map(async k => {
+    try {
+      const gltf = await loader.parseAsync(await getBuf(k), '');
+      gltf.scene.updateMatrixWorld(true);
+      let sm = null; gltf.scene.traverse(o => { if (o.isSkinnedMesh && !sm) sm = o; }); if (!sm) return;
+      const g = sm.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, cnt = pos.count;
+      // bake the quantization transform into model-space positions, and map the file's joints to the game's bones by name
+      // at rest, (bone world matrix x inverse bind matrix) is the same for every joint: it is the transform that turns the
+      // stored (quantized) positions back into model space, whether the file keeps it on the node or in the bind matrices
+      const sk = sm.skeleton, M = new THREE.Matrix4().multiplyMatrices(sk.bones[0].matrixWorld, sk.boneInverses[0]).multiply(sm.bindMatrix);
+      const rootInv = new THREE.Matrix4().copy(gltf.scene.matrixWorld).invert(); M.premultiply(rootInv);
+      const nm = new THREE.Matrix3().getNormalMatrix(M), v = new THREE.Vector3();
+      const P = new Float32Array(cnt * 3), N = new Float32Array(cnt * 3), C = new Float32Array(cnt * 3), J = new Uint16Array(cnt * 4), W = new Float32Array(cnt * 4);
+      const map = sm.skeleton.bones.map(b => Math.max(0, BI[b.name] ?? 0));
+      for (let i = 0; i < cnt; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(M); P.set([v.x, v.y, v.z], i * 3);
+        v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); N.set([v.x, v.y, v.z], i * 3);
+        if (col) C.set([col.getX(i), col.getY(i), col.getZ(i)], i * 3); else C.fill(1, i * 3, i * 3 + 3);
+        let ws = 0; for (let k2 = 0; k2 < 4; k2++) { J[i * 4 + k2] = map[si.getComponent(i, k2)] || 0; W[i * 4 + k2] = sw.getComponent(i, k2); ws += W[i * 4 + k2]; }
+        if (ws > 0) for (let k2 = 0; k2 < 4; k2++) W[i * 4 + k2] /= ws;
+      }
+      const ng = new THREE.BufferGeometry();
+      ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('normal', new THREE.BufferAttribute(N, 3)); ng.setAttribute('color', new THREE.BufferAttribute(C, 3));
+      ng.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4)); ng.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+      if (g.index) ng.setIndex(new THREE.BufferAttribute(Uint32Array.from(g.index.array), 1));
+      ng.computeBoundingSphere(); ng.userData.shared = true;
+      GLB_BODIES[k] = ng; n++;
+    } catch (e) { /* keep the procedural body */ }
+  }));
+  if (n && app) app.refreshModels();
+  return n;
 }
 
 // ---------- boot ----------
@@ -301,6 +355,7 @@ try {
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});
+  setTimeout(() => loadBodies(app), 50);
 } catch (err) {
   const b = document.getElementById('boot');
   b.classList.remove('hide');

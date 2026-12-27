@@ -114,13 +114,14 @@ function outlineMaterial(width) {
 }
 
 // smoother shapes: every curved part of a character gets more segments (fewer on slow phones)
-const MODEL_DETAIL = (() => { try { const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 8, mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return cores <= 4 || mem <= 2 ? 1.25 : 1.75; } catch (e) { return 1.5; } })();
+const MODEL_DETAIL = (() => { if (typeof globalThis !== 'undefined' && globalThis.__MODEL_DETAIL) return globalThis.__MODEL_DETAIL; try { const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 8, mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return cores <= 4 || mem <= 2 ? 1.25 : 1.75; } catch (e) { return 1.5; } })();
 const _seg = (n, min) => Math.max(min, Math.round((n === undefined ? 12 : n) * MODEL_DETAIL));
 class SphereG extends THREE.SphereGeometry { constructor(r, w, h, ...a) { super(r, _seg(w ?? 32, 4), _seg(h ?? 16, 3), ...a); } }
 class CylinderG extends THREE.CylinderGeometry { constructor(rt, rb, h, rs, hs, ...a) { super(rt, rb, h, _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
 class ConeG extends THREE.ConeGeometry { constructor(r, h, rs, hs, ...a) { super(r, h, rs !== undefined && rs <= 6 ? rs : _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
 class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) { super(r, l, _seg(cs ?? 4, 2), _seg(rs ?? 8, 4), ...a); } }
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
+const GLB_BODIES = {};
 function buildModel(def) {
   const P = Object.assign({}, BASE_P, def.P || {});
   const offs = bonePositions(P);
@@ -302,7 +303,8 @@ function buildModel(def) {
       trs([0, sp.y - 0.03, P.bodyD * 0.55], null, [1, 1.1, 0.5]));
   });
 
-  const geo = mergeGeos(parts);
+  // a smoothed body made in Blender replaces the procedural one when it has been loaded (same bones and weights)
+  const geo = (def.id && GLB_BODIES[def.id] && !def.noGlb) ? GLB_BODIES[def.id] : mergeGeos(parts);
   // bones
   const bones = BONES.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
   BONES.forEach(([, parent], i) => { bones[i].position.set(...offs[i]); if (parent >= 0) bones[parent].add(bones[i]); });
