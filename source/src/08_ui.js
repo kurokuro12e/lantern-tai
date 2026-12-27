@@ -3,11 +3,24 @@ const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
 const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss'];
+const SAVE_VER = 3;
+// merge two saves without losing progress: the higher experience and best rank win, items are combined
+function mergeSave(a, b) {
+  const o = Object.assign({}, a);
+  if (b.xp) { o.xp = Object.assign({}, a.xp || {}); for (const k in b.xp) o.xp[k] = Math.max(o.xp[k] | 0, b.xp[k] | 0); }
+  if (Array.isArray(b.items)) o.items = [...new Set([...(a.items || []), ...b.items])].filter(id => GEAR[id]);
+  if (b.mats && !a.mats) o.mats = b.mats;
+  if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
+  for (const k of ['equip', 'party', 'boss']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  return o;
+}
 const store = {
   acct: null,
   key(k) { return 'lantern_' + (this.acct && ACCT_KEYS.includes(k) ? 'u' + this.acct + '_' : '') + k; },
   get(k, d) { try { const v = localStorage.getItem(this.key(k)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) {} },
+  set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) {} if (this.acct && ACCT_KEYS.includes(k)) this.backup(); },
+  // a second copy of the whole account in one key, written after every change and checked at start
+  backup() { if (!this.acct) return; try { const o = { t: Date.now(), v: SAVE_VER }; for (const k of ACCT_KEYS) { const r = localStorage.getItem(this.key(k)); if (r !== null) o[k] = JSON.parse(r); } localStorage.setItem('lantern_bk_u' + this.acct, JSON.stringify(o)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(this.key(k)); } catch (e) {} },
 };
 const Accounts = {
@@ -15,15 +28,45 @@ const Accounts = {
   save(l) { store.set('accounts', l); },
   current() { return this.list().find(a => a.id === store.acct) || null; },
   // the first time: move the old single save into the first account
+  read(id) { const keep = store.acct; store.acct = id; const o = {}; for (const k of ACCT_KEYS) { const v = store.get(k, undefined); if (v !== undefined) o[k] = v; } store.acct = keep; return o; },
+  write(id, o) { const keep = store.acct; store.acct = id; for (const k of ACCT_KEYS) if (o[k] !== undefined) { try { localStorage.setItem(store.key(k), JSON.stringify(o[k])); } catch (e) {} } store.backup(); store.acct = keep; },
   init() {
     let l = this.list();
-    if (!l.length) {
-      const a = { id: 1, name: 'プレイヤー1', at: Date.now() }; l = [a]; this.save(l);
-      for (const k of ACCT_KEYS) { try { const v = localStorage.getItem('lantern_' + k); if (v !== null) localStorage.setItem('lantern_u1_' + k, v); } catch (e) {} }
-    }
+    if (!l.length) { l = [{ id: 1, name: 'プレイヤー1', at: Date.now() }]; this.save(l); }
+    // progress written under the old single-save keys (by the version before accounts, or by an old copy of the page
+    // still open or cached) is merged into the first record and the old keys are retired, so nothing is lost
+    try {
+      const legacy = {}; for (const k of ACCT_KEYS) { const v = localStorage.getItem('lantern_' + k); if (v !== null) legacy[k] = JSON.parse(v); }
+      if (Object.keys(legacy).length) {
+        const first = l[0].id; this.write(first, mergeSave(this.read(first), legacy));
+        for (const k of ACCT_KEYS) { const v = localStorage.getItem('lantern_' + k); if (v !== null) { localStorage.setItem('lantern_old_' + k, v); localStorage.removeItem('lantern_' + k); } }
+      }
+    } catch (e) {}
+    // check every record against its backup copy
+    for (const a of l) { try { const bk = JSON.parse(localStorage.getItem('lantern_bk_u' + a.id) || 'null'); if (bk) this.write(a.id, mergeSave(this.read(a.id), bk)); } catch (e) {} }
+    store.set('savever', SAVE_VER);
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
     const last = store.get('acct', 0);
     store.acct = (l.find(a => a.id === last) || l[0]).id;
     return l;
+  },
+  // a text code with everything in one record, to keep somewhere safe or move to another phone
+  exportCode(id) { const a = this.list().find(x => x.id === id); const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, name: a ? a.name : '', data: this.read(id) });
+    return 'LTN1:' + btoa(unescape(encodeURIComponent(json))); },
+  importCode(code) {
+    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
+    if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
+    const d = {}; // keep only known, well-formed parts
+    if (o.data.xp && typeof o.data.xp === 'object') { d.xp = {}; for (const k of HERO_ORDER) if (+o.data.xp[k] > 0) d.xp[k] = Math.min(1e6, +o.data.xp[k] | 0); }
+    if (o.data.mats && typeof o.data.mats === 'object') { d.mats = {}; for (const k of MAT_ORDER) if (+o.data.mats[k] > 0) d.mats[k] = Math.min(9999, +o.data.mats[k] | 0); }
+    if (Array.isArray(o.data.items)) d.items = o.data.items.filter(id => GEAR[id]);
+    if (o.data.equip && typeof o.data.equip === 'object') { d.equip = {}; for (const k of HERO_ORDER) { const e = o.data.equip[k]; if (e && typeof e === 'object') d.equip[k] = { w: GEAR[e.w] ? e.w : undefined, c: GEAR[e.c] ? e.c : undefined }; } }
+    if (Array.isArray(o.data.party)) d.party = o.data.party.filter(k => HEROES[k]).slice(0, 4);
+    if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
+    if (BOSSES[o.data.boss]) d.boss = o.data.boss;
+    if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
+    const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
   use(id) { if (!this.list().some(a => a.id === id)) return false; store.acct = id; store.set('acct', id); return true; },
   create(name) { const l = this.list(); const id = l.reduce((m, a) => Math.max(m, a.id), 0) + 1; l.push({ id, name: cleanName(name) || 'プレイヤー' + id, at: Date.now() }); this.save(l); return id; },
@@ -73,6 +116,17 @@ class UI {
       if (this.acctDel !== id) { this.acctDel = id; $('acctMsg').textContent = 'もう一度押すと、この名前の記録がすべて消えます。'; this.renderAcct(); return; }
       Accounts.remove(id); this.acctDel = null; $('acctMsg').textContent = '記録を消しました。'; this.app.loadAccount(); this.renderAcct(); }));
   }
+  // ---------- control settings ----------
+  openCtl() { this.renderCtl(); $('ctlSet').classList.remove('hide');
+    // show the controls behind the settings so changes can be seen
+    if (this.app.mode !== 'play' && this.app.mode !== 'mirror') { $('ctl').classList.remove('hide'); $('ctl').classList.add('demo'); $('ctlDemo').classList.remove('hide'); } }
+  saveCtl() { store.set('ctl', this.cs); this.applyCtl(); this.renderCtl(); }
+  renderCtl() { const c = this.cs;
+    $('ctlMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === c.mode));
+    $('ctlSize').value = c.size; $('ctlX').value = c.x; $('ctlY').value = c.y; $('ctlBtnSize').value = c.btn;
+    $('ctlSizeV').textContent = Math.round(c.size * 100) + '%'; $('ctlBtnSizeV').textContent = Math.round(c.btn * 100) + '%';
+    $('ctlPos').classList.toggle('dim', c.mode !== 'fixed');
+    $('ctlHelp').textContent = c.mode === 'fixed' ? '固定式: スティックはいつも同じ場所。画面の左側を触ると動かせます。' : '移動式: 画面の左側の触った場所にスティックが出ます。'; }
   // ---------- bosses ----------
   bossLabel(k) { const b = BOSSES[k] || BOSSES.kurayami; return `相手<b>${'★'.repeat(b.stars)}</b>`; }
   markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
@@ -82,7 +136,7 @@ class UI {
     $('bossList').innerHTML = BOSS_ORDER.map(x => `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i>${'★'.repeat(BOSSES[x].stars)}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
     const diff = ['', 'やさしい', 'ふつう', 'むずかしい', 'とてもむずかしい', 'さいきょう'][b.stars];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">落とす素材: ${MATS[b.mat].name}</p>`;
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
   }
   closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
@@ -100,13 +154,14 @@ class UI {
   renderInfo(k, target = 'heroInfo') {
     const h = HEROES[k]; if (!h) return;
     const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
-    const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
+    const st = heroStats(k, L.lv, [eq.w, eq.c]);
+    const bar = (label, v, num) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i><em>${num}</em>`;
     const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
     $(target).style.setProperty('--rc', rc);
     const el = $(target);
     el.innerHTML = `<div class="stage"></div><div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
       <p class="desc">${h.desc}</p>
-      <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
+      <div class="stats">${bar('体力', st.hp / 2600, st.hp)}${bar('攻撃', st.atk / 90, st.atk)}${bar('速さ', (h.spd - 4) / 3, h.spd.toFixed(1))}${bar('射程', h.rangeAI / 9.5, h.rangeAI >= 5 ? '遠' : '近')}</div>
       <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
       <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
     // the 3D figure lives in its own frame inside this panel
@@ -151,8 +206,9 @@ class UI {
     $('eqTabs').innerHTML = order.map(h => `<button data-k="${h}" style="--c:${HEROES[h].color}" class="${h === k ? 'on' : ''}">${HEROES[h].name}</button>`).join('');
     $('eqTabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.eqHero = b.dataset.k; this.renderEquip(); }));
     const owner = id => Object.keys(eq).find(h => eq[h] && (eq[h].w === id || eq[h].c === id));
-    const m = gearMods([eq[k]?.w, eq[k]?.c]);
-    const sum = `体力 ${Math.round(HEROES[k].hp * m.hp)} ・ 攻撃 ${Math.round(HEROES[k].atk * m.atk)}`;
+    const lv = levelOf(k).lv, base = heroStats(k, lv, []), now = heroStats(k, lv, [eq[k]?.w, eq[k]?.c]);
+    const diff = (a, b) => b > a ? `${a}→<b>${b}</b>` : String(b);
+    const sum = `Lv${lv}・体力 ${diff(base.hp, now.hp)}・攻撃 ${diff(base.atk, now.atk)}${now.crit ? `・会心 ${now.crit}%` : ''}${now.dr ? `・守り ${now.dr}%` : ''}`;
     let html = `<p class="note" style="text-align:left;margin:0 0 6px">${HEROES[k].name}（${HEROES[k].role}）: ${sum}</p>`;
     for (const slot of ['w', 'c']) {
       const list = items.filter(id => GEAR[id].slot === slot);
@@ -196,6 +252,19 @@ class UI {
     tap('equipBtn', () => this.openEquip());
     tap('equipClose', () => { $('equip').classList.add('hide'); this.closeModalStage(); if (A.mode === 'select') this.markCard(); });
     tap('acctBtn', () => this.openAcct());
+    for (const id of ['ctlBtn', 'ctlBtn2']) tap(id, () => this.openCtl());
+    tap('ctlClose', () => { $('ctlSet').classList.add('hide'); $('ctlDemo').classList.add('hide'); $('ctl').classList.remove('demo'); if (A.mode !== 'play' && A.mode !== 'mirror') { $('ctl').classList.add('hide'); } });
+    tap('ctlReset', () => { this.cs = { mode: 'float', size: 1, x: 90, y: 110, btn: 1 }; store.set('ctl', this.cs); this.applyCtl(); this.renderCtl(); });
+    $('ctlMode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.cs.mode = b.dataset.m; this.saveCtl(); }));
+    for (const [id, key] of [['ctlSize', 'size'], ['ctlX', 'x'], ['ctlY', 'y'], ['ctlBtnSize', 'btn']]) $(id).addEventListener('input', e => { this.cs[key] = +e.target.value; this.saveCtl(); });
+    tap('acctExport', () => { const c = Accounts.exportCode(store.acct); $('acctBk').classList.remove('hide'); $('acctImport').classList.add('hide'); $('acctCopy').classList.remove('hide');
+      $('acctCode').value = c; $('acctBkNote').textContent = `「${(Accounts.current() || {}).name}」の記録コードです。メモアプリなどに保存しておくと、消えたときや別のスマホで読みこめます。`; });
+    tap('acctCopy', () => { const c = $('acctCode').value; const ok = () => { $('acctBkNote').textContent = 'コピーしました。メモなどに貼って保存してください。'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => { $('acctCode').select(); }); else $('acctCode').select(); });
+    tap('acctImportOpen', () => { $('acctBk').classList.remove('hide'); $('acctImport').classList.remove('hide'); $('acctCopy').classList.add('hide'); $('acctCode').value = '';
+      $('acctBkNote').textContent = '書き出した記録コードを貼って「読みこむ」を押すと、新しい名前の記録として追加されます。'; $('acctCode').focus(); });
+    tap('acctImport', () => { const r = Accounts.importCode($('acctCode').value); if (r.err) { $('acctBkNote').textContent = r.err; return; }
+      $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
     tap('acctMake', () => { const v = $('acctNew').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください（10文字まで）。'; return; }
       if (Accounts.list().length >= 8) { $('acctMsg').textContent = '記録は8つまでです。使わない記録を消してください。'; return; }
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
@@ -233,24 +302,35 @@ class UI {
     const ctl = $('ctl'), stick = $('stick'), knob = $('knob');
     this.joy = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
     this.held = { attack: false };
-    const placeIdle = () => { const r = innerHeight; stick.style.left = (90 + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal') || 0)) + 'px'; stick.style.top = (r - 110) + 'px'; };
-    placeIdle(); addEventListener('resize', placeIdle);
-    const R = 56;
+    // stick settings: 'float' appears where the thumb lands, 'fixed' stays in one place
+    this.cs = Object.assign({ mode: 'float', size: 1, x: 90, y: 110, btn: 1 }, store.get('ctl', {}));
+    const home = () => { const sal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal')) || 0; return { x: this.cs.x + sal, y: innerHeight - this.cs.y }; };
+    const placeIdle = () => { const h = home(); stick.style.left = h.x + 'px'; stick.style.top = h.y + 'px'; };
+    this.applyCtl = () => { document.documentElement.style.setProperty('--st', this.cs.size); document.documentElement.style.setProperty('--bs', this.cs.btn); stick.classList.toggle('fixed', this.cs.mode === 'fixed'); placeIdle(); };
+    this.applyCtl(); addEventListener('resize', placeIdle);
+    const radius = () => 56 * this.cs.size;
     ctl.addEventListener('pointerdown', e => {
       if (e.target.closest('.ab')) return;
       if (this.joy.id !== null) return;
+      const fixed = this.cs.mode === 'fixed', h = home();
+      if (fixed && e.clientX > innerWidth * 0.55) return; // fixed stick: only the left side of the screen moves
       e.preventDefault();
-      this.joy.id = e.pointerId; this.joy.ox = e.clientX; this.joy.oy = e.clientY; this.joy.x = this.joy.y = 0;
-      stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.classList.add('on'); knob.style.transform = '';
+      this.joy.id = e.pointerId; this.joy.x = this.joy.y = 0;
+      if (fixed) { this.joy.ox = h.x; this.joy.oy = h.y; } else { this.joy.ox = e.clientX; this.joy.oy = e.clientY; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; }
+      stick.classList.add('on'); knob.style.transform = '';
       try { ctl.setPointerCapture(e.pointerId); } catch (_) {}
       Sound.resume();
+      if (fixed) ctl.dispatchEvent(new PointerEvent('pointermove', { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY }));
     });
     ctl.addEventListener('pointermove', e => {
       if (e.pointerId !== this.joy.id) return;
+      const R = radius();
       let dx = e.clientX - this.joy.ox, dy = e.clientY - this.joy.oy; const l = Math.hypot(dx, dy);
-      if (l > R) { // let the stick follow the thumb
-        this.joy.ox += dx * (1 - R / l); this.joy.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l;
-        stick.style.left = this.joy.ox + 'px'; stick.style.top = this.joy.oy + 'px';
+      if (l > R) {
+        if (this.cs.mode === 'fixed') { dx *= R / l; dy *= R / l; }
+        else { // let the stick follow the thumb
+          this.joy.ox += dx * (1 - R / l); this.joy.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l;
+          stick.style.left = this.joy.ox + 'px'; stick.style.top = this.joy.oy + 'px'; }
       }
       this.joy.x = dx / R; this.joy.y = dy / R;
       knob.style.transform = `translate(${dx}px,${dy}px)`;
@@ -270,6 +350,7 @@ class UI {
     btn('bRoll', () => { if (P()) P().input.roll = true; });
     btn('bSwap', () => this.app.game.swapNext());
     btn('bRev', () => { if (P()) P().input.taps++; });
+    btn('bDash', () => this.held.dash = true, () => this.held.dash = false);
     $('party').addEventListener('pointerdown', e => { const el = e.target.closest('.pm'); if (!el || this.app.mode !== 'play') return; e.preventDefault();
       const h = this.app.game.heroes.find(x => x.kind === el.id.slice(3)); if (h) this.app.game.swapTo(h); });
     // keyboard
@@ -286,7 +367,7 @@ class UI {
       if (e.code === 'KeyE') p.input.taps++;
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
-    addEventListener('blur', () => { this.keys = {}; this.held.attack = false; });
+    addEventListener('blur', () => { this.keys = {}; this.held.attack = false; this.held.dash = false; });
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('dblclick', e => e.preventDefault());
   }
@@ -299,6 +380,7 @@ class UI {
     // screen space -> world (camera looks toward -z)
     p.input.mx = x; p.input.mz = y;
     p.input.attack = this.held.attack || !!K.KeyJ || !!K.KeyZ;
+    p.input.dash = !!this.held.dash || !!K.KeyF || !!K.ShiftRight;
   }
 
   // ---------- HUD ----------
@@ -417,8 +499,12 @@ class UI {
     const lvLines = [];
     if (r.xp > 0 && Array.isArray(r.party)) {
       const xp = store.get('xp', {});
+      const eqAll = store.get('equip', {});
       for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + Math.min(400, r.xp | 0); const after = levelFromXp(xp[p.kind]).lv;
-        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${after > before ? ` <b>Lv${before}→Lv${after}</b>` : ''}</span>`); }
+        let up = '';
+        if (after > before) { const e = eqAll[p.kind] || {}, s0 = heroStats(p.kind, before, [e.w, e.c]), s1 = heroStats(p.kind, after, [e.w, e.c]);
+          up = ` <b>Lv${before}→Lv${after}</b><small>体力 ${s0.hp}→${s1.hp}（+${s1.hp - s0.hp}）・攻撃 ${s0.atk}→${s1.atk}（+${s1.atk - s0.atk}）</small>`; }
+        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${up}</span>`); }
       store.set('xp', xp); this.buildCards();
     }
     setTimeout(() => { $('resLv').innerHTML = lvLines.join(''); }, 0);
@@ -440,5 +526,8 @@ function sanitizeResult(r) {
   return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
 }
 
+// the numbers a hero really fights with: base stats grown by level, then by gear
+function heroStats(k, lv, ids) { const h = HEROES[k], m = gearMods((ids || []).filter(Boolean));
+  return { hp: Math.round(h.hp * m.hp * levelHp(lv)), atk: Math.round(h.atk * m.atk * levelAtk(lv)), crit: Math.round(m.crit * 100), dr: Math.round(m.dr * 100) }; }
 function levelOf(kind) { const xp = store.get('xp', {}); return levelFromXp(xp[kind] || 0); }
 function levelsMap() { const m = {}; for (const k of HERO_ORDER) m[k] = levelOf(k).lv; return m; }

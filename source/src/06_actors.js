@@ -84,13 +84,17 @@ class Actor {
       if (buf.roll > 0 && this.cd.roll <= 0 && this.lock > 0 && this.state === 'attack' && this.actT > 0.12) { this.cancelAction(); }
       if (this.lock <= 0) {
         if (buf.roll > 0 && this.cd.roll <= 0) { buf.roll = 0; HeroKit.roll(this); }
-        else if (buf.special > 0 && this.gauge >= 100) { buf.special = 0; HeroKit[this.kind].special(this); }
+        else if (buf.special > 0 && this.gauge >= 100) { buf.special = 0; HeroKit[this.kind].special(this); this.invuln = Math.max(this.invuln, this.lock + 0.25); this.specialGuard = true; }
         else if (buf.skill > 0 && this.cd.skill <= 0) { buf.skill = 0; HeroKit[this.kind].skill(this); }
         else if (inp.attack && this.cd.atk <= 0) HeroKit[this.kind].attack(this);
       }
     }
-    // movement
-    const spd = this.def.spd * (this.slowMul || 1);
+    // no damage while a special move plays out
+    if (this.specialGuard) { if (this.lock > 0 && this.state === 'special') this.invuln = Math.max(this.invuln, 0.1); else this.specialGuard = false; }
+    // movement (holding dash runs faster when not attacking)
+    const dashing = this.isHero && inp.dash && this.lock <= 0;
+    const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
+    if (dashing && Math.hypot(inp.mx, inp.mz) > 0.3 && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); }
     let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
     const mm = this.lock > 0 ? this.moveMul : 1;

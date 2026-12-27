@@ -53,7 +53,7 @@ class PeerRoom {
 class Online {
   constructor(app) {
     this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
-    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
+    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.ai = []; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
     this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
     this.ready = (async () => {
       try {
@@ -128,8 +128,15 @@ class Online {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
     const nm = (Accounts.current() || {}).name || '';
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, ai: this.aiPicks(), nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
     this.named.presence(p).catch(() => {});
+  }
+  // the two AI allies the host picks: never the host's or the friend's own character, filled in if left empty
+  aiPicks(mate) {
+    mate = mate || (this.guestPeer() && this.guestPeer().presence.hero);
+    const out = this.ai.filter(k => HEROES[k] && k !== this.hero && k !== mate).slice(0, 2);
+    for (const k of [...this.app.party, ...HERO_ORDER]) if (out.length < 2 && !out.includes(k) && k !== this.hero && k !== mate) out.push(k);
+    return out;
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
   hostPeer() { return this.others().find(p => p.presence && p.presence.r === 'host'); }
@@ -153,10 +160,21 @@ class Online {
     const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
     const myName = esc((Accounts.current() || {}).name || 'あなた'), otherName = other ? esc(cleanName(other.presence.nm) || (this.role === 'host' ? 'なかま' : 'ホスト')) : '';
+    const aiNow = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
     $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName, levelOf(this.hero).lv)}</div>` +
-      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>` +
+      aiNow.map((k, i) => `<button class="mem ai" data-ai="1" ${this.role === 'host' ? '' : 'disabled'}>${memo(k, 'AI' + (i + 1), levelOf(k).lv)}${this.role === 'host' ? '<i>変える</i>' : ''}</button>`).join('');
+    $('onMembers').querySelectorAll('[data-ai]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.aiOpen = !this.aiOpen; this.renderLobby(); }));
     const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
     $('onBoss').innerHTML = this.app.ui.bossLabel(this.boss);
+    const ai = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
+    $('onAiHead').textContent = 'AIの仲間をえらぶ（2人まで・タップで入れかえ）';
+    $('onAiHead').classList.toggle('hide', !(this.aiOpen && this.role === 'host')); $('onAi').classList.toggle('hide', !(this.aiOpen && this.role === 'host'));
+    $('onAi').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role], used = k === this.hero || k === mate, on = ai.includes(k);
+      return `<button class="aichip ${on ? 'on' : ''}" data-k="${k}" style="--rc:${rc}" ${used || this.role !== 'host' ? 'disabled' : ''}><span class="rs">${seal}</span>${h.name}${used ? '<small>' + (k === this.hero ? 'あなた' : 'なかま') + '</small>' : ''}</button>`; }).join('');
+    if (this.role === 'host') $('onAi').querySelectorAll('.aichip:not([disabled])').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); const k = b.dataset.k;
+      let cur = this.aiPicks(mate); if (cur.includes(k)) cur = cur.filter(x => x !== k); else cur = [cur[1], k].filter(Boolean);
+      this.ai = cur; this.renderLobby(); this.sendLobby(); }));
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
@@ -184,8 +202,8 @@ class Online {
     const g = this.guestPeer(); if (!g) return;
     const gh = g.presence.hero; if (!HEROES[gh] || gh === this.hero) return;
     const gearIn = Array.isArray(g.presence.gear) ? g.presence.gear.filter(id => GEAR[id]).slice(0, 2) : [];
-    const party = [this.hero, gh];
-    for (const k of [...this.app.party, ...HERO_ORDER]) if (party.length < 4 && !party.includes(k)) party.push(k);
+    const party = [this.hero, gh, ...this.aiPicks(gh)];
+    for (const k of HERO_ORDER) if (party.length < 4 && !party.includes(k)) party.push(k);
     const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
     const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
@@ -251,7 +269,7 @@ class Online {
       if (p) {
         if (p.input.taps) { c.v = (c.v || 0) + Math.min(6, p.input.taps); p.input.taps = 0; }
         if (p.input.skill) { c.s++; p.input.skill = false; } if (p.input.special) { c.p++; p.input.special = false; } if (p.input.roll) { c.r++; p.input.roll = false; }
-        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
+        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, d: p.input.dash ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
       }
     }
   }

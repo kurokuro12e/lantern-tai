@@ -71,7 +71,9 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .rseal{flex:none;display:grid;place-items:center;width:46px;height:46px;background:var(--rc,var(--shu));color:#fff3dc;font:400 28px/1 var(--brush);border-radius:3px;box-shadow:inset 0 0 0 2px #fff3dc,inset 0 0 0 4px var(--rc,var(--shu))}
 .info h3{margin:0;font:400 28px/1.1 var(--brush)}.info .role{font-weight:700;font-size:13px;color:var(--rc)}
 .info p{margin:6px 0;font-size:13.5px;line-height:1.45}
-.stats{display:grid;grid-template-columns:3em minmax(0,1fr);gap:3px 8px;align-items:center;font-size:12px;font-weight:700;margin:6px 0}
+.stats{display:grid;grid-template-columns:2.6em minmax(0,1fr) 3em;gap:3px 6px;align-items:center;font-size:12px;font-weight:700;margin:6px 0}
+.stats em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}
+.lvups span small{display:block;font-size:11px;font-weight:500;opacity:.9}.lvups span{text-align:center}
 .stats i{display:block;height:7px;background:rgba(28,23,18,.15)}.stats i b{display:block;height:100%;background:var(--ink)}
 .moves{display:grid;gap:3px;font-size:12.5px}.moves b{font:400 15px var(--brush);margin-right:6px;color:var(--shu2)}
 .lvbar{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin-top:6px}.lvbar i{flex:1;height:6px;background:rgba(28,23,18,.15)}.lvbar i b{display:block;height:100%;background:var(--shu)}
@@ -128,6 +130,13 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
   #bossSel .box>h2{grid-area:h}#bossSel .bosspv{grid-area:pv;margin:0}#bossSel .bosslist{grid-area:list;grid-template-columns:1fr}#bossSel .btns{grid-area:b;margin-top:8px}
 }
 @media (max-height:430px) and (orientation:landscape){ .bosspv .stage{min-height:160px}#bossSel .box>h2,#craft .box>h2,#equip .box>h2{font-size:22px;margin-bottom:4px} }
+.bkrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}.bkrow .ghost{font-size:15px}
+#acctCode{width:100%;border:2px solid var(--ink);border-radius:2px;background:#fffaf0;color:var(--ink);font:12px/1.4 monospace;padding:6px;user-select:text;-webkit-user-select:text;touch-action:auto}
+.aichips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.aichip{display:flex;align-items:center;gap:4px;min-height:32px;padding:2px 5px;border-radius:2px;border:2px solid rgba(28,23,18,.45);color:var(--ink);font:400 14px/1.1 var(--brush);white-space:nowrap;overflow:hidden}
+.aichip .rs{flex:none;width:18px;height:18px;display:grid;place-items:center;background:var(--rc);color:#fff;font-size:12px;border-radius:2px}
+.aichip.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}.aichip small{font:700 9px var(--body);opacity:.7;margin-left:auto}
+.aichip:disabled{opacity:.5}.aichip.on:disabled{opacity:1}
 /* result */
 #result .rank{font:400 92px/1 var(--brush);color:var(--shu);text-align:center;text-shadow:2px 3px 0 rgba(0,0,0,.15)}
 #result .sum{display:flex;justify-content:center;gap:18px;margin:8px 0 12px;font-weight:700}
@@ -166,10 +175,19 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .ic .pz{display:flex;gap:5px}.ic .pz i{width:5px;height:16px;background:var(--cream)}
 /* controls: round crests with brushed kanji */
 #ctl{position:fixed;inset:0;z-index:9;touch-action:none}
-#stick{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:3px solid rgba(246,234,208,.35);background:radial-gradient(circle,rgba(28,23,18,.25),rgba(28,23,18,.05));pointer-events:none;opacity:.6;transition:opacity .15s}
+#stick{position:absolute;width:calc(132px * var(--st,1));height:calc(132px * var(--st,1));margin:calc(-66px * var(--st,1)) 0 0 calc(-66px * var(--st,1));border-radius:50%;border:3px solid rgba(246,234,208,.35);background:radial-gradient(circle,rgba(28,23,18,.25),rgba(28,23,18,.05));pointer-events:none;opacity:.6;transition:opacity .15s}
 #stick.on{opacity:1}
-#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--washi) var(--paper);border:3px solid var(--ink);box-shadow:0 4px 10px rgba(0,0,0,.45)}
-#btns{position:absolute;right:calc(12px + var(--sar));bottom:calc(14px + var(--sab));width:230px;height:220px}
+#knob{position:absolute;left:50%;top:50%;width:calc(56px * var(--st,1));height:calc(56px * var(--st,1));margin:calc(-28px * var(--st,1)) 0 0 calc(-28px * var(--st,1));border-radius:50%;background:var(--washi) var(--paper);border:3px solid var(--ink);box-shadow:0 4px 10px rgba(0,0,0,.45)}
+#btns{position:absolute;right:calc(12px + var(--sar));bottom:calc(14px + var(--sab));width:270px;height:220px;transform:scale(var(--bs,1));transform-origin:right bottom}
+#stick.fixed{opacity:.85}
+#bDash{right:198px;bottom:70px;width:58px;height:58px;--ab:#8a6a2a}#bDash span{font-size:22px}
+#ctlDemo{position:fixed;left:16px;top:calc(16px + var(--sat));z-index:31;font:400 18px var(--brush);color:var(--cream);text-shadow:0 2px 0 #000;pointer-events:none}
+#ctlSet{z-index:32;background:rgba(8,8,18,.35);align-items:start}
+#ctlSet .box{width:min(460px,100%)}
+.setrow{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;margin:6px 0;font-weight:700;font-size:14px}
+.setrow .seg{grid-column:2/4;justify-self:start}.setrow b{text-align:right;font-size:13px}
+.setrow input[type=range]{width:100%;accent-color:var(--shu);touch-action:auto}
+#ctlPos.dim{opacity:.45}
 .ab{position:absolute;border-radius:50%;display:grid;place-items:center;color:var(--cream);background:var(--ink);border:3px solid var(--cream);
 box-shadow:0 0 0 3px var(--ab,var(--ink)),0 6px 14px rgba(0,0,0,.5);overflow:hidden;touch-action:none}
 .ab span{position:relative;z-index:2;font:400 26px/1 var(--brush);text-align:center}
@@ -245,7 +263,9 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 .mate .rseal{width:32px;height:32px;font-size:19px}
 #onHostOnly{flex:none}#onHostOnly.hide{display:none!important}
 .onrow{display:flex;align-items:center;gap:8px;margin-top:6px}#onStatus{font-size:12px;flex:1}
-#onMembers{display:grid;grid-template-columns:1fr 1fr;gap:6px}#onMembers .mem{margin:0;font-size:12.5px;padding:4px 8px}
+#onMembers{display:grid;grid-template-columns:1fr 1fr;gap:5px}#onMembers .mem{margin:0;font-size:12.5px;padding:3px 8px}
+#onMembers .mem.ai{text-align:left;color:var(--ink);border-style:dashed;position:relative}#onMembers .mem.ai i{position:absolute;right:6px;top:4px;font:700 10px var(--body);font-style:normal;color:var(--shu2)}
+#onMembers .mem.ai:disabled{opacity:1}
 .oninfo{width:100%;padding:8px 10px;margin:6px 0;border:2px solid rgba(28,23,18,.3);border-radius:2px;background:rgba(255,255,255,.2)}
 .oninfo .stage{min-height:128px}.oninfo h3{color:var(--ink)}.oninfo p.desc{display:none}
 #onLobby .eqslot{margin:4px 0 3px;font-size:15px}
@@ -257,7 +277,9 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 }
 .mate{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.45}.mate:empty{display:none}
 .mate b{font:400 18px var(--brush)}
-#onHeroes .card{min-height:52px}#onHeroes .card i{display:none}
+#onHeroes .card{min-height:52px}#onHeroes .card i{display:none}#onHeroes .card .rs{position:static;width:20px;height:20px;font-size:13px}
+#ctl.demo{z-index:31;pointer-events:auto}
+.onrow{flex-wrap:wrap}#onStatus{flex-basis:100%}
 @media (orientation:portrait){
   #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(auto,1fr) auto;gap:8px;overflow-y:auto;justify-content:stretch;align-content:stretch}
   .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.slot{min-width:0;padding:2px 4px 0;font-size:14px;min-height:36px;white-space:nowrap;overflow:hidden}
@@ -265,13 +287,13 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   .roster h2 small{display:none}
   .roster .big{min-width:0;flex:1;max-width:240px}
   .info{padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
-  .info .stage{min-height:122px}
+  .info .stage{min-height:110px}
   .roster{max-height:none;padding:10px;gap:6px}.roster h2{font-size:21px}.roster h2 small{font-size:11px}
   .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-height:50px}.card b{font-size:16px}.card i{display:none}
   .roster .big{min-height:48px;font-size:21px}
   #online.lobby .box{padding:12px}
-  .oninfo .stage{min-height:118px}
-  #btns{transform:scale(.88);transform-origin:right bottom}
+  .oninfo .stage{min-height:108px}#onLobby .eqslot{font-size:13px;margin:3px 0 2px}#onMembers .mem small{display:none}#onMembers .mem .rseal{width:24px;height:24px;font-size:15px}
+  #btns{transform:scale(calc(.88 * var(--bs,1)));transform-origin:right bottom}
   #bossbar{left:auto;right:calc(8px + var(--sar));transform:none;top:calc(58px + var(--sat));width:calc(62vw - 24px)}
   #wavebox{padding:2px 10px 3px}#wavebox .tm{font-size:15px}
 }
@@ -281,7 +303,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   .roster .big{min-height:44px;font-size:20px}.slot{min-height:34px}.seg button,.ghost{min-height:38px}
   #select{padding-top:calc(8px + var(--sat));padding-bottom:calc(8px + var(--sab))}
   #online.lobby .box{padding:10px}.oninfo .stage{min-height:110px}#onLobby .card{min-height:44px}
-  #party{width:min(176px,26vw)}#btns{transform:scale(.85);transform-origin:right bottom}
+  #party{width:min(176px,26vw)}#btns{transform:scale(calc(.85 * var(--bs,1)));transform-origin:right bottom}
 }
 @media (prefers-reduced-motion:reduce){#bSp.ready,#bRev{animation:none}#cutin,#banner{transition:none}}
 </style>
@@ -296,7 +318,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="craftBtn">工房</button><button class="ghost" id="howBtn">あそびかた</button><button class="ghost" id="fsBtn">全画面</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="craftBtn">工房</button><button class="ghost" id="howBtn">あそびかた</button><button class="ghost" id="ctlBtn">操作設定</button><button class="ghost" id="fsBtn">全画面</button></div>
     <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
   </div>
 </div>
@@ -328,6 +350,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="ab" id="bSp"><div class="gauge"></div><span>奥義<small>ひっさつ</small></span></div>
     <div class="ab" id="bRoll"><div class="cd"></div><span>避<small>かいひ</small></span></div>
     <div class="ab" id="bSwap"><div class="cd"></div><span>替<small>こうたい</small></span></div>
+    <div class="ab" id="bDash"><span>走<small>ダッシュ</small></span></div>
     <div class="ab hide" id="bRev"><span>蘇<small>連打で起こす</small></span></div>
     <div class="ab" id="bSk"><div class="cd"></div><span>技<small id="skName">わざ</small></span></div>
     <div class="ab" id="bAtk"><span>攻<small>こうげき</small></span></div>
@@ -344,12 +367,13 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <span class="k">左手</span><p>画面の左側をなぞると移動。どこを触ってもスティックが出ます。</p>
     <span class="k">攻</span><p>押しっぱなしで連続攻撃。近くの敵へ自動で向きます。</p>
     <span class="k">技</span><p>キャラごとの技。使うとしばらく待ち時間があります。</p>
-    <span class="k">奥義</span><p>まわりの輪がたまると光ります。強力な大技。</p>
+    <span class="k">奥義</span><p>まわりの輪がたまると光ります。強力な大技で、出している間は無敵です。</p>
     <span class="k">避</span><p>短い間むてきになってころがります。赤い円や扇形は敵の攻撃予告です。</p>
+    <span class="k">走</span><p>押している間、速く走れます（攻撃中は使えません）。</p>
     <span class="k">替</span><p>交代ボタンか、左上の仲間の名札をタップすると操作するキャラを切りかえ。倒れたときも仲間に切りかえられます。</p>
     <span class="k">蘇</span><p>倒れた仲間のそばに行くと「蘇」ボタンが出ます。連打してゲージをためると起き上がります。</p>
     <span class="k">工房</span><p>おばけやボスが落とす素材で装備を作り、チーム画面の「装備」でつけられます。</p>
-    <span class="k">PC</span><p>WASD・矢印で移動、J 攻撃、K スキル、L 必殺、スペース 回避、Q 交代、E 蘇生（連打）、Esc 一時停止。</p>
+    <span class="k">PC</span><p>WASD・矢印で移動、J 攻撃、K スキル、L 必殺、スペース 回避、F ダッシュ、Q 交代、E 蘇生（連打）、Esc 一時停止。</p>
   </div>
   <p class="note" style="margin-top:10px">ボスは攻撃を当て続けると「ブレイク」して大きなすきができます。遊ぶたびに経験値が入り、レベルが上がると体力と攻撃が伸びます。全滅か時間切れで失敗です。</p>
   <div class="btns"><button class="big" id="howOk">わかった</button></div>
@@ -385,6 +409,8 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div id="onMembers"></div>
     <div class="eqslot">あなたのキャラ（札をタップ）</div>
     <div class="cards" id="onHeroes"></div>
+    <div class="eqslot" id="onAiHead">AIの仲間2人</div>
+    <div class="aichips" id="onAi"></div>
     <div class="eqslot" id="onMateHead">なかまのキャラ</div>
     <div class="mate" id="onMate"></div>
     <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div><button class="ghost bossbtn" id="onBoss">相手</button></div><p class="note" id="onStatus" style="text-align:left"></p></div>
@@ -393,12 +419,27 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   <div class="btns"><button class="ghost" id="onClose">とじる</button></div>
 </div></div>
 
+<div id="ctlDemo" class="hide">ためしに左側をさわってみよう</div>
+<div id="ctlSet" class="modal hide"><div class="box">
+  <h2>操作設定</h2>
+  <div class="setrow"><span>スティック</span><div class="seg" id="ctlMode"><button data-m="float">移動式</button><button data-m="fixed">固定式</button></div></div>
+  <p class="note" id="ctlHelp" style="text-align:left;margin:2px 0 8px"></p>
+  <div class="setrow"><span>スティックの大きさ</span><input type="range" id="ctlSize" min="0.7" max="1.5" step="0.05"><b id="ctlSizeV"></b></div>
+  <div id="ctlPos"><div class="setrow"><span>位置（横）</span><input type="range" id="ctlX" min="60" max="260" step="5"><b></b></div>
+    <div class="setrow"><span>位置（縦）</span><input type="range" id="ctlY" min="80" max="300" step="5"><b></b></div></div>
+  <div class="setrow"><span>ボタンの大きさ</span><input type="range" id="ctlBtnSize" min="0.75" max="1.3" step="0.05"><b id="ctlBtnSizeV"></b></div>
+  <div class="btns"><button class="ghost" id="ctlReset">元にもどす</button><button class="big" id="ctlClose">決定</button></div>
+</div></div>
+
 <div id="acct" class="modal hide"><div class="box">
   <h2>だれの記録で遊ぶ？</h2>
   <p class="note" style="text-align:left;margin:0 0 8px">レベル・装備・素材は、名前ごとにこのスマホの中に保存されます。友だちは自分のスマホで自分の記録を使います。</p>
   <div class="acctlist" id="acctList"></div>
   <div class="joinrow"><input id="acctNew" maxlength="10" autocomplete="off" placeholder="新しい名前" aria-label="新しい名前"><button class="ghost" id="acctMake">作る</button></div>
   <p class="note" id="acctMsg"></p>
+  <div class="bkrow"><button class="ghost" id="acctExport">記録を書き出す</button><button class="ghost" id="acctImportOpen">コードから読みこむ</button></div>
+  <div id="acctBk" class="hide"><p class="note" id="acctBkNote" style="text-align:left;margin:6px 0 4px"></p><textarea id="acctCode" rows="3" spellcheck="false" aria-label="記録コード"></textarea>
+    <div class="bkrow"><button class="ghost" id="acctCopy">コピー</button><button class="ghost hide" id="acctImport">読みこむ</button></div></div>
 </div></div>
 
 <div id="bossSel" class="modal hide"><div class="box wide">
@@ -414,6 +455,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   <div class="btns" style="flex-direction:column;align-items:center">
     <button class="big" id="resume">つづける</button>
     <button class="ghost" id="howBtn2">あそびかた</button>
+    <button class="ghost" id="ctlBtn2">操作設定</button>
     <button class="ghost" id="retry">さいしょから</button>
     <button class="ghost" id="toTitle">タイトルへ</button>
   </div>
@@ -1309,15 +1351,15 @@ const ENEMIES = {
 };
 // bosses you can choose to fight, with how hard they are and what they do
 const BOSSES = {
-  kurayami: { stars: 2, title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
+  kurayami: { stars: 2, stage: 'town', title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
     moves: ['爪のなぎはらい', 'やみの流れ星', '回転ビーム', 'カゲ武者よび'], mat: 'crystal', mat2: 'horn',
     patterns: { 1: ['sweep', 'slam', 'ring', 'orbs', 'charge'], 2: ['sweep', 'slam', 'ring', 'orbs', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp'],
       3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'] } },
-  raigou: { stars: 3, title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
+  raigou: { stars: 3, stage: 'peak', title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
     moves: ['落雷', '太鼓の衝撃波', '金槌の突進', '雷の嵐'], mat: 'bolt', mat2: 'horn',
     patterns: { 1: ['sweep', 'thunder', 'drumring', 'charge', 'slam'], 2: ['sweep', 'thunder', 'drumring', 'charge', 'slam', 'cross', 'orbs', 'warp', 'thunderAll'],
       3: ['thunder', 'drumring', 'charge', 'cross', 'storm', 'thunderAll', 'beam', 'combo', 'warp'] } },
-  yasha: { stars: 5, title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
+  yasha: { stars: 5, stage: 'keep', title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
     moves: ['居合い一閃', '三連居合い', '刃の雨', '紅蓮の波', '影分身'], mat: 'blade', mat2: 'horn',
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
@@ -1388,20 +1430,41 @@ function glowTex() {
   return GLOW_TEX;
 }
 
+// the battlefields: sky, fog and light colours for each
+const STAGES = {
+  town: { name: 'よるのまち広場', sky: 0x141a33, fog: 0x161c36, hemi: [0xa8b0ff, 0x3a2a2a, 1.35], sun: [0xdfe4ff, 1.5], warm: [0xffb36b, 0.55] },
+  peak: { name: '雷雲の山頂', sky: 0x1a1c34, fog: 0x2a2c48, fogNear: 30, fogFar: 70, hemi: [0xb8c0ff, 0x2a2a3a, 1.25], sun: [0xe8ecff, 1.3], warm: [0xfff06a, 0.45] },
+  keep: { name: '紅蓮の天守', sky: 0x2a0c0c, fog: 0x3a1210, fogNear: 28, fogFar: 64, hemi: [0xffb0a0, 0x3a1a10, 1.2], sun: [0xffd0b0, 1.1], warm: [0xff6a2a, 1.1] },
+};
 class World {
   constructor() {
     const s = this.scene = new THREE.Scene();
     s.background = new THREE.Color(0x141a33);
     s.fog = new THREE.Fog(0x161c36, 26, 62);
-    s.add(new THREE.HemisphereLight(0xa8b0ff, 0x3a2a2a, 1.35));
+    s.add(this.hemi = new THREE.HemisphereLight(0xa8b0ff, 0x3a2a2a, 1.35));
     const moon = this.sun = new THREE.DirectionalLight(0xdfe4ff, 1.5); moon.position.set(-12, 22, 10); s.add(moon);
-    const warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
-    this.buildArena();
-    this.mergeStatic();
+    const warm = this.warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
+    this.stage = null; this.setStage('town');
     this.fx = new FX(s);
   }
+  // each boss can bring its own battlefield; the same plaza is used for the waves before it unless told otherwise
+  setStage(name) {
+    if (!STAGES[name]) name = 'town';
+    if (name === this.stage) return;
+    this.stage = name;
+    if (this.arena) { this.scene.remove(this.arena); this.arena.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    this.arena = new THREE.Group(); this.scene.add(this.arena);
+    this.lanterns = []; this.flicker = null;
+    const st = STAGES[name];
+    this.scene.background.setHex(st.sky); this.scene.fog.color.setHex(st.fog); this.scene.fog.near = st.fogNear || 26; this.scene.fog.far = st.fogFar || 62;
+    this.hemi.color.setHex(st.hemi[0]); this.hemi.groundColor.setHex(st.hemi[1]); this.hemi.intensity = st.hemi[2];
+    this.sun.color.setHex(st.sun[0]); this.sun.intensity = st.sun[1]; this.warm.color.setHex(st.warm[0]); this.warm.intensity = st.warm[1];
+    this.baseSun = st.sun[1];
+    if (name === 'town') this.buildArena(); else if (name === 'peak') this.buildPeak(); else this.buildKeep();
+    this.mergeStatic(this.arena);
+  }
   buildArena() {
-    const s = this.scene;
+    const s = this.arena;
     const tileTex = canvasTex(512, 512, (g, w, h) => { // worn stone paving
       g.fillStyle = '#2c2a33'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -1457,7 +1520,6 @@ class World {
       t.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); t.scale.setScalar(1 + (i % 3) * 0.2); s.add(t);
     }
     // stone lanterns around the edge and strings of red paper lanterns overhead
-    this.lanterns = [];
     const stone = new THREE.MeshLambertMaterial({ color: 0x77737a }), lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
     const redLamp = new THREE.MeshBasicMaterial({ color: 0xe0442a }), capMat = new THREE.MeshLambertMaterial({ color: 0x1b1612 });
     const glow = (parent, y, color, size) => { if (!glowTex()) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -1491,8 +1553,8 @@ class World {
     s.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xe9e4ff, size: 0.45, fog: false })));
   }
   // lighter scene: bake every static, untextured, opaque piece of the town into one mesh per material
-  mergeStatic() {
-    const s = this.scene, groups = new Map(), drop = [];
+  mergeStatic(root) {
+    const s = root || this.scene, groups = new Map(), drop = [];
     s.updateMatrixWorld(true);
     s.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || o.material.map || o.material.transparent || o.userData.keep) return;
@@ -1513,8 +1575,87 @@ class World {
     // empty groups left behind
     const empty = []; s.traverse(o => { if (o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent && o.parent.remove(o);
   }
+  // ---------- 雷雲の山頂: a rocky summit above the storm clouds ----------
+  buildPeak() {
+    const s = this.arena;
+    const tex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#2a2d3a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 140; i++) { const x = (i * 97) % w, y = (i * 61) % h, r = 18 + (i * 13) % 34; g.fillStyle = `hsl(${225 + (i % 4) * 6},10%,${22 + (i * 7) % 14}%)`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, i, 0, TAU); g.fill(); }
+      g.strokeStyle = 'rgba(255,230,120,.18)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo((i * 83) % w, 0); for (let k = 1; k < 6; k++) g.lineTo((i * 83 + k * 37 * (k % 2 ? 1 : -1)) % w, k * h / 5); g.stroke(); } });
+    if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 6); }
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 40), new THREE.MeshLambertMaterial({ color: tex ? 0xffffff : 0x3a3d4a, map: tex }));
+    ground.rotation.x = -Math.PI / 2; s.add(ground);
+    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R + 1.5, ARENA_R - 4, 14, 32, 1, true), new THREE.MeshLambertMaterial({ color: 0x23252f }));
+    cliff.position.y = -7; s.add(cliff);
+    const rock = new THREE.MeshLambertMaterial({ color: 0x4a4d5c }), rock2 = new THREE.MeshLambertMaterial({ color: 0x3a3c48 }), rope = new THREE.MeshLambertMaterial({ color: 0xd8c08a });
+    const paper = new THREE.MeshBasicMaterial({ color: 0xf6f1e6 }), gold = new THREE.MeshLambertMaterial({ color: 0xd9b44a });
+    for (let i = 0; i < 18; i++) { // jagged rocks around the edge
+      const a = (i / 18) * TAU + 0.15, r = ARENA_R + 1.6 + (i % 3) * 1.2, hgt = 2 + (i * 5 % 4) * 1.4;
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + (i % 3) * 0.5, 0), i % 2 ? rock : rock2); m.scale.set(1, hgt / 2, 1.1); m.position.set(Math.sin(a) * r, hgt / 2 - 0.4, Math.cos(a) * r); m.rotation.set(i * 0.7, i, 0); s.add(m);
+    }
+    // a great sacred boulder bound with a rope and paper streamers, and a small gilded shrine behind the plaza
+    { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(4, 1), rock); b.scale.set(1.3, 1.1, 1); b.position.set(0, 3.6, -(ARENA_R + 6)); s.add(b);
+      const r = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.28, 6, 28), rope); r.position.set(0, 4.1, -(ARENA_R + 6)); r.rotation.x = Math.PI / 2 - 0.2; s.add(r);
+      for (let i = 0; i < 5; i++) { const z = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.1, 0.04), paper); z.position.set(-3 + i * 1.5, 2.9, -(ARENA_R + 6) + 4.6); s.add(z); }
+      for (const x of [-6, 6]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 5, 8), gold); p.position.set(x, 2.5, -(ARENA_R + 3)); s.add(p); } }
+    // storm clouds drifting below the summit
+    const cloud = new THREE.MeshLambertMaterial({ color: 0x5a5e78 }), cloudD = new THREE.MeshLambertMaterial({ color: 0x3e4258 });
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, r = ARENA_R + 9 + (i % 4) * 4;
+      const c = new THREE.Mesh(new THREE.SphereGeometry(3 + (i % 3), 8, 6), i % 3 ? cloud : cloudD); c.scale.set(1.8, 0.5, 1.2); c.position.set(Math.sin(a) * r, -2 - (i % 3) * 1.5, Math.cos(a) * r); s.add(c); }
+    // glowing thunder orbs on poles
+    const glowM = new THREE.MeshBasicMaterial({ color: 0xfff06a });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.4, r = ARENA_R + 1.0, g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.6, 6), rock2); pole.position.y = 1.3; g.add(pole);
+      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 0), glowM); orb.position.y = 2.8; g.add(orb);
+      this.addGlow(g, 2.8, 0xfff06a, 2.4); g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); s.add(g); }
+    this.stars(0xc8d0ff, 160);
+    this.flicker = 'thunder';
+  }
+  // ---------- 紅蓮の天守: the burning top floor of a castle keep ----------
+  buildKeep() {
+    const s = this.arena;
+    const tex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#2a1812'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < 16; y++) { const off = (y % 2) * 90; for (let x = -1; x < 4; x++) { g.fillStyle = `hsl(${18 + ((x + y) % 3) * 4},38%,${17 + ((x * 3 + y) % 4) * 2}%)`; g.fillRect(x * 180 + off + 2, y * 32 + 2, 176, 28); } } });
+    if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 5); }
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 40), new THREE.MeshLambertMaterial({ color: tex ? 0xffffff : 0x4a2a1e, map: tex }));
+    ground.rotation.x = -Math.PI / 2; s.add(ground);
+    const emb = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.9, 6), new THREE.MeshBasicMaterial({ color: 0xd9b44a, transparent: true, opacity: 0.5 }));
+    emb.rotation.x = -Math.PI / 2; emb.position.y = 0.02; s.add(emb);
+    const black = new THREE.MeshLambertMaterial({ color: 0x1a1418 }), plaster = new THREE.MeshLambertMaterial({ color: 0xe4dccb }), gold = new THREE.MeshLambertMaterial({ color: 0xd9b44a });
+    const red = new THREE.MeshLambertMaterial({ color: 0x8a1e14 }), roof = new THREE.MeshLambertMaterial({ color: 0x2a2a34 }), ember = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
+    // a ring of pillars and lacquered rails around the floor
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, r = ARENA_R + 1.4;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 7, 8), i % 2 ? red : black); p.position.set(Math.sin(a) * r, 3.5, Math.cos(a) * r); s.add(p); }
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.4, 0.18, 5, 48), gold); rail.rotation.x = Math.PI / 2; rail.position.y = 1.1; s.add(rail);
+    const beam = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.4, 0.4, 5, 48), black); beam.rotation.x = Math.PI / 2; beam.position.y = 7; s.add(beam);
+    // castle roofs and walls in the distance, lit from below by fire
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.3, r = ARENA_R + 14 + (i % 3) * 4, g = new THREE.Group(), w = 7 + (i % 3) * 2;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 4, 5), plaster); wall.position.y = -1; g.add(wall);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1, 5.6), black); base.position.y = -3.2; g.add(base);
+      const rf = new THREE.Mesh(new THREE.CylinderGeometry(0.3, w * 0.8, 2.4, 4), roof); rf.rotation.y = Math.PI / 4; rf.position.y = 2.2; g.add(rf);
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.5), gold); ridge.position.y = 3.5; g.add(ridge);
+      g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.rotation.y = a; s.add(g); }
+    // braziers with flames
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2, r = ARENA_R - 0.2, g = new THREE.Group();
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.35, 0.5, 8), black); bowl.position.y = 1.2; g.add(bowl);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 1.0, 6), black); leg.position.y = 0.5; g.add(leg);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), ember); fl.position.y = 1.9; fl.userData.keep = true; g.add(fl);
+      this.addGlow(g, 1.9, 0xff6a2a, 3.2); g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); s.add(g); }
+    // a blood-red moon
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(3.5, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff5a3a, fog: false })); moon.position.set(28, 30, -50); s.add(moon);
+    if (glowTex()) { const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xff4a2a, transparent: true, opacity: 0.55, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); mg.scale.set(22, 22, 1); mg.position.copy(moon.position); s.add(mg); }
+    this.flicker = 'fire';
+  }
+  addGlow(parent, y, color, size) { if (!glowTex()) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sp.scale.set(size, size, 1); sp.position.y = y; parent.add(sp); this.lanterns.push(sp); }
+  stars(color, n) { const sg = new THREE.BufferGeometry(), sp = [];
+    for (let i = 0; i < n; i++) { const a = rnd() * TAU, e = 0.25 + rnd() * 1.1, r = 90; sp.push(Math.cos(e) * Math.sin(a) * r, Math.sin(e) * r, Math.cos(e) * Math.cos(a) * r); }
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); this.arena.add(new THREE.Points(sg, new THREE.PointsMaterial({ color, size: 0.45, fog: false }))); }
   update(dt, t) {
     this.lanterns.forEach((l, i) => l.material.opacity = 0.6 + Math.sin(t * 3 + i * 1.7) * 0.08 + Math.sin(t * 7.3 + i) * 0.04);
+    // distant lightning on the summit, flickering firelight in the keep
+    if (this.flicker === 'thunder') { this.boltT = (this.boltT || 3) - dt; if (this.boltT <= 0) { this.boltT = 2.5 + Math.random() * 4; this.flash = 0.25; }
+      if (this.flash > 0) this.flash -= dt; this.sun.intensity = this.baseSun + (this.flash > 0 ? 2.2 * (this.flash / 0.25) : 0); }
+    else if (this.flicker === 'fire') this.warm.intensity = 1.1 + Math.sin(t * 9) * 0.15 + Math.sin(t * 23) * 0.08;
     this.fx.update(dt);
   }
 }
@@ -1752,13 +1893,17 @@ class Actor {
       if (buf.roll > 0 && this.cd.roll <= 0 && this.lock > 0 && this.state === 'attack' && this.actT > 0.12) { this.cancelAction(); }
       if (this.lock <= 0) {
         if (buf.roll > 0 && this.cd.roll <= 0) { buf.roll = 0; HeroKit.roll(this); }
-        else if (buf.special > 0 && this.gauge >= 100) { buf.special = 0; HeroKit[this.kind].special(this); }
+        else if (buf.special > 0 && this.gauge >= 100) { buf.special = 0; HeroKit[this.kind].special(this); this.invuln = Math.max(this.invuln, this.lock + 0.25); this.specialGuard = true; }
         else if (buf.skill > 0 && this.cd.skill <= 0) { buf.skill = 0; HeroKit[this.kind].skill(this); }
         else if (inp.attack && this.cd.atk <= 0) HeroKit[this.kind].attack(this);
       }
     }
-    // movement
-    const spd = this.def.spd * (this.slowMul || 1);
+    // no damage while a special move plays out
+    if (this.specialGuard) { if (this.lock > 0 && this.state === 'special') this.invuln = Math.max(this.invuln, 0.1); else this.specialGuard = false; }
+    // movement (holding dash runs faster when not attacking)
+    const dashing = this.isHero && inp.dash && this.lock <= 0;
+    const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
+    if (dashing && Math.hypot(inp.mx, inp.mz) > 0.3 && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); }
     let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
     const mm = this.lock > 0 ? this.moveMul : 1;
@@ -2667,6 +2812,7 @@ class Game {
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
     this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
+    this.world.setStage(BOSSES[this.bossKind].stage);
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
       const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
@@ -2677,7 +2823,7 @@ class Game {
     });
     this.state = 'play';
     this.stats = { waveTimes: [] };
-    this.banner('出動！ よるのまち広場', 'big');
+    this.banner('出動！ ' + STAGES[this.world.stage].name, 'big');
   }
   spawnEnemy(kind, x, z) {
     const a = new Actor(this, kind, 1, x, z);
@@ -2999,7 +3145,7 @@ Game.prototype.disableNet = function () { this.netLog = null; };
 Game.prototype.applyRemoteInput = function (inp) {
   const a = this.players[1]; if (!a || !inp) return;
   const last = this._remoteLast || (this._remoteLast = { s: inp.s || 0, p: inp.p || 0, r: inp.r || 0, w: inp.w || 0, v: inp.v || 0 });
-  a.input.mx = clamp(+inp.mx || 0, -1, 1); a.input.mz = clamp(+inp.mz || 0, -1, 1); a.input.attack = !!inp.a;
+  a.input.mx = clamp(+inp.mx || 0, -1, 1); a.input.mz = clamp(+inp.mz || 0, -1, 1); a.input.attack = !!inp.a; a.input.dash = !!inp.d;
   if ((inp.s | 0) > last.s) a.input.skill = true;
   if ((inp.p | 0) > last.p) a.input.special = true;
   if ((inp.r | 0) > last.r) a.input.roll = true;
@@ -3010,7 +3156,7 @@ Game.prototype.applyRemoteInput = function (inp) {
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];
   const s = { g: gid, st: this.state === 'play' ? 0 : 1, c: q10(this.clock), w: this.waveIdx, me: me ? me.id : 0, hp: this.players[0] ? this.players[0].id : 0,
-    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
+    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
       (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
@@ -3051,6 +3197,7 @@ class MirrorGame extends Game {
     if (s.mu !== this.musicMode) { this.musicMode = s.mu; Sound.music(s.mu ? 'boss' : 'calm'); }
     // what each hero has equipped, so weapons look the same on both phones
     if (Array.isArray(s.pt) && Array.isArray(s.gv)) { this.gear = {}; s.pt.forEach((ki, i) => { const k = KINDS[ki]; if (k && typeof s.gv[i] === 'string') this.gear[k] = s.gv[i].split(',').filter(id => GEAR[id]).slice(0, 2); }); }
+    if (typeof s.sg === 'string' && STAGES[s.sg]) this.world.setStage(s.sg);
     if (Array.isArray(s.nm)) this.names = s.nm.slice(0, 2).map(n => String(n || '').slice(0, 10));
     // actors
     const seen = new Set();
@@ -3217,7 +3364,7 @@ class PeerRoom {
 class Online {
   constructor(app) {
     this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
-    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
+    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.ai = []; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
     this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
     this.ready = (async () => {
       try {
@@ -3292,8 +3439,15 @@ class Online {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
     const nm = (Accounts.current() || {}).name || '';
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, ai: this.aiPicks(), nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
     this.named.presence(p).catch(() => {});
+  }
+  // the two AI allies the host picks: never the host's or the friend's own character, filled in if left empty
+  aiPicks(mate) {
+    mate = mate || (this.guestPeer() && this.guestPeer().presence.hero);
+    const out = this.ai.filter(k => HEROES[k] && k !== this.hero && k !== mate).slice(0, 2);
+    for (const k of [...this.app.party, ...HERO_ORDER]) if (out.length < 2 && !out.includes(k) && k !== this.hero && k !== mate) out.push(k);
+    return out;
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
   hostPeer() { return this.others().find(p => p.presence && p.presence.r === 'host'); }
@@ -3317,10 +3471,21 @@ class Online {
     const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
     const myName = esc((Accounts.current() || {}).name || 'あなた'), otherName = other ? esc(cleanName(other.presence.nm) || (this.role === 'host' ? 'なかま' : 'ホスト')) : '';
+    const aiNow = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
     $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName, levelOf(this.hero).lv)}</div>` +
-      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>` +
+      aiNow.map((k, i) => `<button class="mem ai" data-ai="1" ${this.role === 'host' ? '' : 'disabled'}>${memo(k, 'AI' + (i + 1), levelOf(k).lv)}${this.role === 'host' ? '<i>変える</i>' : ''}</button>`).join('');
+    $('onMembers').querySelectorAll('[data-ai]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.aiOpen = !this.aiOpen; this.renderLobby(); }));
     const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
     $('onBoss').innerHTML = this.app.ui.bossLabel(this.boss);
+    const ai = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
+    $('onAiHead').textContent = 'AIの仲間をえらぶ（2人まで・タップで入れかえ）';
+    $('onAiHead').classList.toggle('hide', !(this.aiOpen && this.role === 'host')); $('onAi').classList.toggle('hide', !(this.aiOpen && this.role === 'host'));
+    $('onAi').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role], used = k === this.hero || k === mate, on = ai.includes(k);
+      return `<button class="aichip ${on ? 'on' : ''}" data-k="${k}" style="--rc:${rc}" ${used || this.role !== 'host' ? 'disabled' : ''}><span class="rs">${seal}</span>${h.name}${used ? '<small>' + (k === this.hero ? 'あなた' : 'なかま') + '</small>' : ''}</button>`; }).join('');
+    if (this.role === 'host') $('onAi').querySelectorAll('.aichip:not([disabled])').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); const k = b.dataset.k;
+      let cur = this.aiPicks(mate); if (cur.includes(k)) cur = cur.filter(x => x !== k); else cur = [cur[1], k].filter(Boolean);
+      this.ai = cur; this.renderLobby(); this.sendLobby(); }));
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
@@ -3348,8 +3513,8 @@ class Online {
     const g = this.guestPeer(); if (!g) return;
     const gh = g.presence.hero; if (!HEROES[gh] || gh === this.hero) return;
     const gearIn = Array.isArray(g.presence.gear) ? g.presence.gear.filter(id => GEAR[id]).slice(0, 2) : [];
-    const party = [this.hero, gh];
-    for (const k of [...this.app.party, ...HERO_ORDER]) if (party.length < 4 && !party.includes(k)) party.push(k);
+    const party = [this.hero, gh, ...this.aiPicks(gh)];
+    for (const k of HERO_ORDER) if (party.length < 4 && !party.includes(k)) party.push(k);
     const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
     const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
@@ -3415,7 +3580,7 @@ class Online {
       if (p) {
         if (p.input.taps) { c.v = (c.v || 0) + Math.min(6, p.input.taps); p.input.taps = 0; }
         if (p.input.skill) { c.s++; p.input.skill = false; } if (p.input.special) { c.p++; p.input.special = false; } if (p.input.roll) { c.r++; p.input.roll = false; }
-        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
+        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, d: p.input.dash ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
       }
     }
   }
@@ -3430,11 +3595,24 @@ const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
 const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss'];
+const SAVE_VER = 3;
+// merge two saves without losing progress: the higher experience and best rank win, items are combined
+function mergeSave(a, b) {
+  const o = Object.assign({}, a);
+  if (b.xp) { o.xp = Object.assign({}, a.xp || {}); for (const k in b.xp) o.xp[k] = Math.max(o.xp[k] | 0, b.xp[k] | 0); }
+  if (Array.isArray(b.items)) o.items = [...new Set([...(a.items || []), ...b.items])].filter(id => GEAR[id]);
+  if (b.mats && !a.mats) o.mats = b.mats;
+  if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
+  for (const k of ['equip', 'party', 'boss']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  return o;
+}
 const store = {
   acct: null,
   key(k) { return 'lantern_' + (this.acct && ACCT_KEYS.includes(k) ? 'u' + this.acct + '_' : '') + k; },
   get(k, d) { try { const v = localStorage.getItem(this.key(k)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) {} },
+  set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) {} if (this.acct && ACCT_KEYS.includes(k)) this.backup(); },
+  // a second copy of the whole account in one key, written after every change and checked at start
+  backup() { if (!this.acct) return; try { const o = { t: Date.now(), v: SAVE_VER }; for (const k of ACCT_KEYS) { const r = localStorage.getItem(this.key(k)); if (r !== null) o[k] = JSON.parse(r); } localStorage.setItem('lantern_bk_u' + this.acct, JSON.stringify(o)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(this.key(k)); } catch (e) {} },
 };
 const Accounts = {
@@ -3442,15 +3620,45 @@ const Accounts = {
   save(l) { store.set('accounts', l); },
   current() { return this.list().find(a => a.id === store.acct) || null; },
   // the first time: move the old single save into the first account
+  read(id) { const keep = store.acct; store.acct = id; const o = {}; for (const k of ACCT_KEYS) { const v = store.get(k, undefined); if (v !== undefined) o[k] = v; } store.acct = keep; return o; },
+  write(id, o) { const keep = store.acct; store.acct = id; for (const k of ACCT_KEYS) if (o[k] !== undefined) { try { localStorage.setItem(store.key(k), JSON.stringify(o[k])); } catch (e) {} } store.backup(); store.acct = keep; },
   init() {
     let l = this.list();
-    if (!l.length) {
-      const a = { id: 1, name: 'プレイヤー1', at: Date.now() }; l = [a]; this.save(l);
-      for (const k of ACCT_KEYS) { try { const v = localStorage.getItem('lantern_' + k); if (v !== null) localStorage.setItem('lantern_u1_' + k, v); } catch (e) {} }
-    }
+    if (!l.length) { l = [{ id: 1, name: 'プレイヤー1', at: Date.now() }]; this.save(l); }
+    // progress written under the old single-save keys (by the version before accounts, or by an old copy of the page
+    // still open or cached) is merged into the first record and the old keys are retired, so nothing is lost
+    try {
+      const legacy = {}; for (const k of ACCT_KEYS) { const v = localStorage.getItem('lantern_' + k); if (v !== null) legacy[k] = JSON.parse(v); }
+      if (Object.keys(legacy).length) {
+        const first = l[0].id; this.write(first, mergeSave(this.read(first), legacy));
+        for (const k of ACCT_KEYS) { const v = localStorage.getItem('lantern_' + k); if (v !== null) { localStorage.setItem('lantern_old_' + k, v); localStorage.removeItem('lantern_' + k); } }
+      }
+    } catch (e) {}
+    // check every record against its backup copy
+    for (const a of l) { try { const bk = JSON.parse(localStorage.getItem('lantern_bk_u' + a.id) || 'null'); if (bk) this.write(a.id, mergeSave(this.read(a.id), bk)); } catch (e) {} }
+    store.set('savever', SAVE_VER);
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
     const last = store.get('acct', 0);
     store.acct = (l.find(a => a.id === last) || l[0]).id;
     return l;
+  },
+  // a text code with everything in one record, to keep somewhere safe or move to another phone
+  exportCode(id) { const a = this.list().find(x => x.id === id); const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, name: a ? a.name : '', data: this.read(id) });
+    return 'LTN1:' + btoa(unescape(encodeURIComponent(json))); },
+  importCode(code) {
+    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
+    if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
+    const d = {}; // keep only known, well-formed parts
+    if (o.data.xp && typeof o.data.xp === 'object') { d.xp = {}; for (const k of HERO_ORDER) if (+o.data.xp[k] > 0) d.xp[k] = Math.min(1e6, +o.data.xp[k] | 0); }
+    if (o.data.mats && typeof o.data.mats === 'object') { d.mats = {}; for (const k of MAT_ORDER) if (+o.data.mats[k] > 0) d.mats[k] = Math.min(9999, +o.data.mats[k] | 0); }
+    if (Array.isArray(o.data.items)) d.items = o.data.items.filter(id => GEAR[id]);
+    if (o.data.equip && typeof o.data.equip === 'object') { d.equip = {}; for (const k of HERO_ORDER) { const e = o.data.equip[k]; if (e && typeof e === 'object') d.equip[k] = { w: GEAR[e.w] ? e.w : undefined, c: GEAR[e.c] ? e.c : undefined }; } }
+    if (Array.isArray(o.data.party)) d.party = o.data.party.filter(k => HEROES[k]).slice(0, 4);
+    if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
+    if (BOSSES[o.data.boss]) d.boss = o.data.boss;
+    if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
+    const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
   use(id) { if (!this.list().some(a => a.id === id)) return false; store.acct = id; store.set('acct', id); return true; },
   create(name) { const l = this.list(); const id = l.reduce((m, a) => Math.max(m, a.id), 0) + 1; l.push({ id, name: cleanName(name) || 'プレイヤー' + id, at: Date.now() }); this.save(l); return id; },
@@ -3500,6 +3708,17 @@ class UI {
       if (this.acctDel !== id) { this.acctDel = id; $('acctMsg').textContent = 'もう一度押すと、この名前の記録がすべて消えます。'; this.renderAcct(); return; }
       Accounts.remove(id); this.acctDel = null; $('acctMsg').textContent = '記録を消しました。'; this.app.loadAccount(); this.renderAcct(); }));
   }
+  // ---------- control settings ----------
+  openCtl() { this.renderCtl(); $('ctlSet').classList.remove('hide');
+    // show the controls behind the settings so changes can be seen
+    if (this.app.mode !== 'play' && this.app.mode !== 'mirror') { $('ctl').classList.remove('hide'); $('ctl').classList.add('demo'); $('ctlDemo').classList.remove('hide'); } }
+  saveCtl() { store.set('ctl', this.cs); this.applyCtl(); this.renderCtl(); }
+  renderCtl() { const c = this.cs;
+    $('ctlMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === c.mode));
+    $('ctlSize').value = c.size; $('ctlX').value = c.x; $('ctlY').value = c.y; $('ctlBtnSize').value = c.btn;
+    $('ctlSizeV').textContent = Math.round(c.size * 100) + '%'; $('ctlBtnSizeV').textContent = Math.round(c.btn * 100) + '%';
+    $('ctlPos').classList.toggle('dim', c.mode !== 'fixed');
+    $('ctlHelp').textContent = c.mode === 'fixed' ? '固定式: スティックはいつも同じ場所。画面の左側を触ると動かせます。' : '移動式: 画面の左側の触った場所にスティックが出ます。'; }
   // ---------- bosses ----------
   bossLabel(k) { const b = BOSSES[k] || BOSSES.kurayami; return `相手<b>${'★'.repeat(b.stars)}</b>`; }
   markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
@@ -3509,7 +3728,7 @@ class UI {
     $('bossList').innerHTML = BOSS_ORDER.map(x => `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i>${'★'.repeat(BOSSES[x].stars)}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
     const diff = ['', 'やさしい', 'ふつう', 'むずかしい', 'とてもむずかしい', 'さいきょう'][b.stars];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">落とす素材: ${MATS[b.mat].name}</p>`;
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
   }
   closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
@@ -3527,13 +3746,14 @@ class UI {
   renderInfo(k, target = 'heroInfo') {
     const h = HEROES[k]; if (!h) return;
     const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
-    const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
+    const st = heroStats(k, L.lv, [eq.w, eq.c]);
+    const bar = (label, v, num) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i><em>${num}</em>`;
     const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
     $(target).style.setProperty('--rc', rc);
     const el = $(target);
     el.innerHTML = `<div class="stage"></div><div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
       <p class="desc">${h.desc}</p>
-      <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
+      <div class="stats">${bar('体力', st.hp / 2600, st.hp)}${bar('攻撃', st.atk / 90, st.atk)}${bar('速さ', (h.spd - 4) / 3, h.spd.toFixed(1))}${bar('射程', h.rangeAI / 9.5, h.rangeAI >= 5 ? '遠' : '近')}</div>
       <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
       <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
     // the 3D figure lives in its own frame inside this panel
@@ -3578,8 +3798,9 @@ class UI {
     $('eqTabs').innerHTML = order.map(h => `<button data-k="${h}" style="--c:${HEROES[h].color}" class="${h === k ? 'on' : ''}">${HEROES[h].name}</button>`).join('');
     $('eqTabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.eqHero = b.dataset.k; this.renderEquip(); }));
     const owner = id => Object.keys(eq).find(h => eq[h] && (eq[h].w === id || eq[h].c === id));
-    const m = gearMods([eq[k]?.w, eq[k]?.c]);
-    const sum = `体力 ${Math.round(HEROES[k].hp * m.hp)} ・ 攻撃 ${Math.round(HEROES[k].atk * m.atk)}`;
+    const lv = levelOf(k).lv, base = heroStats(k, lv, []), now = heroStats(k, lv, [eq[k]?.w, eq[k]?.c]);
+    const diff = (a, b) => b > a ? `${a}→<b>${b}</b>` : String(b);
+    const sum = `Lv${lv}・体力 ${diff(base.hp, now.hp)}・攻撃 ${diff(base.atk, now.atk)}${now.crit ? `・会心 ${now.crit}%` : ''}${now.dr ? `・守り ${now.dr}%` : ''}`;
     let html = `<p class="note" style="text-align:left;margin:0 0 6px">${HEROES[k].name}（${HEROES[k].role}）: ${sum}</p>`;
     for (const slot of ['w', 'c']) {
       const list = items.filter(id => GEAR[id].slot === slot);
@@ -3623,6 +3844,19 @@ class UI {
     tap('equipBtn', () => this.openEquip());
     tap('equipClose', () => { $('equip').classList.add('hide'); this.closeModalStage(); if (A.mode === 'select') this.markCard(); });
     tap('acctBtn', () => this.openAcct());
+    for (const id of ['ctlBtn', 'ctlBtn2']) tap(id, () => this.openCtl());
+    tap('ctlClose', () => { $('ctlSet').classList.add('hide'); $('ctlDemo').classList.add('hide'); $('ctl').classList.remove('demo'); if (A.mode !== 'play' && A.mode !== 'mirror') { $('ctl').classList.add('hide'); } });
+    tap('ctlReset', () => { this.cs = { mode: 'float', size: 1, x: 90, y: 110, btn: 1 }; store.set('ctl', this.cs); this.applyCtl(); this.renderCtl(); });
+    $('ctlMode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.cs.mode = b.dataset.m; this.saveCtl(); }));
+    for (const [id, key] of [['ctlSize', 'size'], ['ctlX', 'x'], ['ctlY', 'y'], ['ctlBtnSize', 'btn']]) $(id).addEventListener('input', e => { this.cs[key] = +e.target.value; this.saveCtl(); });
+    tap('acctExport', () => { const c = Accounts.exportCode(store.acct); $('acctBk').classList.remove('hide'); $('acctImport').classList.add('hide'); $('acctCopy').classList.remove('hide');
+      $('acctCode').value = c; $('acctBkNote').textContent = `「${(Accounts.current() || {}).name}」の記録コードです。メモアプリなどに保存しておくと、消えたときや別のスマホで読みこめます。`; });
+    tap('acctCopy', () => { const c = $('acctCode').value; const ok = () => { $('acctBkNote').textContent = 'コピーしました。メモなどに貼って保存してください。'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => { $('acctCode').select(); }); else $('acctCode').select(); });
+    tap('acctImportOpen', () => { $('acctBk').classList.remove('hide'); $('acctImport').classList.remove('hide'); $('acctCopy').classList.add('hide'); $('acctCode').value = '';
+      $('acctBkNote').textContent = '書き出した記録コードを貼って「読みこむ」を押すと、新しい名前の記録として追加されます。'; $('acctCode').focus(); });
+    tap('acctImport', () => { const r = Accounts.importCode($('acctCode').value); if (r.err) { $('acctBkNote').textContent = r.err; return; }
+      $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
     tap('acctMake', () => { const v = $('acctNew').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください（10文字まで）。'; return; }
       if (Accounts.list().length >= 8) { $('acctMsg').textContent = '記録は8つまでです。使わない記録を消してください。'; return; }
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
@@ -3660,24 +3894,35 @@ class UI {
     const ctl = $('ctl'), stick = $('stick'), knob = $('knob');
     this.joy = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
     this.held = { attack: false };
-    const placeIdle = () => { const r = innerHeight; stick.style.left = (90 + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal') || 0)) + 'px'; stick.style.top = (r - 110) + 'px'; };
-    placeIdle(); addEventListener('resize', placeIdle);
-    const R = 56;
+    // stick settings: 'float' appears where the thumb lands, 'fixed' stays in one place
+    this.cs = Object.assign({ mode: 'float', size: 1, x: 90, y: 110, btn: 1 }, store.get('ctl', {}));
+    const home = () => { const sal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal')) || 0; return { x: this.cs.x + sal, y: innerHeight - this.cs.y }; };
+    const placeIdle = () => { const h = home(); stick.style.left = h.x + 'px'; stick.style.top = h.y + 'px'; };
+    this.applyCtl = () => { document.documentElement.style.setProperty('--st', this.cs.size); document.documentElement.style.setProperty('--bs', this.cs.btn); stick.classList.toggle('fixed', this.cs.mode === 'fixed'); placeIdle(); };
+    this.applyCtl(); addEventListener('resize', placeIdle);
+    const radius = () => 56 * this.cs.size;
     ctl.addEventListener('pointerdown', e => {
       if (e.target.closest('.ab')) return;
       if (this.joy.id !== null) return;
+      const fixed = this.cs.mode === 'fixed', h = home();
+      if (fixed && e.clientX > innerWidth * 0.55) return; // fixed stick: only the left side of the screen moves
       e.preventDefault();
-      this.joy.id = e.pointerId; this.joy.ox = e.clientX; this.joy.oy = e.clientY; this.joy.x = this.joy.y = 0;
-      stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.classList.add('on'); knob.style.transform = '';
+      this.joy.id = e.pointerId; this.joy.x = this.joy.y = 0;
+      if (fixed) { this.joy.ox = h.x; this.joy.oy = h.y; } else { this.joy.ox = e.clientX; this.joy.oy = e.clientY; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; }
+      stick.classList.add('on'); knob.style.transform = '';
       try { ctl.setPointerCapture(e.pointerId); } catch (_) {}
       Sound.resume();
+      if (fixed) ctl.dispatchEvent(new PointerEvent('pointermove', { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY }));
     });
     ctl.addEventListener('pointermove', e => {
       if (e.pointerId !== this.joy.id) return;
+      const R = radius();
       let dx = e.clientX - this.joy.ox, dy = e.clientY - this.joy.oy; const l = Math.hypot(dx, dy);
-      if (l > R) { // let the stick follow the thumb
-        this.joy.ox += dx * (1 - R / l); this.joy.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l;
-        stick.style.left = this.joy.ox + 'px'; stick.style.top = this.joy.oy + 'px';
+      if (l > R) {
+        if (this.cs.mode === 'fixed') { dx *= R / l; dy *= R / l; }
+        else { // let the stick follow the thumb
+          this.joy.ox += dx * (1 - R / l); this.joy.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l;
+          stick.style.left = this.joy.ox + 'px'; stick.style.top = this.joy.oy + 'px'; }
       }
       this.joy.x = dx / R; this.joy.y = dy / R;
       knob.style.transform = `translate(${dx}px,${dy}px)`;
@@ -3697,6 +3942,7 @@ class UI {
     btn('bRoll', () => { if (P()) P().input.roll = true; });
     btn('bSwap', () => this.app.game.swapNext());
     btn('bRev', () => { if (P()) P().input.taps++; });
+    btn('bDash', () => this.held.dash = true, () => this.held.dash = false);
     $('party').addEventListener('pointerdown', e => { const el = e.target.closest('.pm'); if (!el || this.app.mode !== 'play') return; e.preventDefault();
       const h = this.app.game.heroes.find(x => x.kind === el.id.slice(3)); if (h) this.app.game.swapTo(h); });
     // keyboard
@@ -3713,7 +3959,7 @@ class UI {
       if (e.code === 'KeyE') p.input.taps++;
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
-    addEventListener('blur', () => { this.keys = {}; this.held.attack = false; });
+    addEventListener('blur', () => { this.keys = {}; this.held.attack = false; this.held.dash = false; });
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('dblclick', e => e.preventDefault());
   }
@@ -3726,6 +3972,7 @@ class UI {
     // screen space -> world (camera looks toward -z)
     p.input.mx = x; p.input.mz = y;
     p.input.attack = this.held.attack || !!K.KeyJ || !!K.KeyZ;
+    p.input.dash = !!this.held.dash || !!K.KeyF || !!K.ShiftRight;
   }
 
   // ---------- HUD ----------
@@ -3844,8 +4091,12 @@ class UI {
     const lvLines = [];
     if (r.xp > 0 && Array.isArray(r.party)) {
       const xp = store.get('xp', {});
+      const eqAll = store.get('equip', {});
       for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + Math.min(400, r.xp | 0); const after = levelFromXp(xp[p.kind]).lv;
-        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${after > before ? ` <b>Lv${before}→Lv${after}</b>` : ''}</span>`); }
+        let up = '';
+        if (after > before) { const e = eqAll[p.kind] || {}, s0 = heroStats(p.kind, before, [e.w, e.c]), s1 = heroStats(p.kind, after, [e.w, e.c]);
+          up = ` <b>Lv${before}→Lv${after}</b><small>体力 ${s0.hp}→${s1.hp}（+${s1.hp - s0.hp}）・攻撃 ${s0.atk}→${s1.atk}（+${s1.atk - s0.atk}）</small>`; }
+        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${up}</span>`); }
       store.set('xp', xp); this.buildCards();
     }
     setTimeout(() => { $('resLv').innerHTML = lvLines.join(''); }, 0);
@@ -3867,6 +4118,9 @@ function sanitizeResult(r) {
   return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
 }
 
+// the numbers a hero really fights with: base stats grown by level, then by gear
+function heroStats(k, lv, ids) { const h = HEROES[k], m = gearMods((ids || []).filter(Boolean));
+  return { hp: Math.round(h.hp * m.hp * levelHp(lv)), atk: Math.round(h.atk * m.atk * levelAtk(lv)), crit: Math.round(m.crit * 100), dr: Math.round(m.dr * 100) }; }
 function levelOf(kind) { const xp = store.get('xp', {}); return levelFromXp(xp[kind] || 0); }
 function levelsMap() { const m = {}; for (const k of HERO_ORDER) m[k] = levelOf(k).lv; return m; }
 
@@ -4000,7 +4254,7 @@ class App {
   }
   // ---------- menu scenes ----------
   menuScene() {
-    const g = this.game; g.clear(); g.state = 'menu'; g.boss = null;
+    const g = this.game; g.clear(); g.state = 'menu'; g.boss = null; g.world.setStage('town');
     g.gear = this.ui.gearFor();
     HERO_ORDER.forEach((k, i) => {
       const off = i - 3.5;

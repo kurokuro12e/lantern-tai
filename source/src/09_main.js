@@ -128,7 +128,7 @@ class App {
   }
   // ---------- menu scenes ----------
   menuScene() {
-    const g = this.game; g.clear(); g.state = 'menu'; g.boss = null;
+    const g = this.game; g.clear(); g.state = 'menu'; g.boss = null; g.world.setStage('town');
     g.gear = this.ui.gearFor();
     HERO_ORDER.forEach((k, i) => {
       const off = i - 3.5;

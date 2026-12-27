@@ -67,6 +67,7 @@ class Game {
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
     this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
+    this.world.setStage(BOSSES[this.bossKind].stage);
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
       const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
@@ -77,7 +78,7 @@ class Game {
     });
     this.state = 'play';
     this.stats = { waveTimes: [] };
-    this.banner('出動！ よるのまち広場', 'big');
+    this.banner('出動！ ' + STAGES[this.world.stage].name, 'big');
   }
   spawnEnemy(kind, x, z) {
     const a = new Actor(this, kind, 1, x, z);

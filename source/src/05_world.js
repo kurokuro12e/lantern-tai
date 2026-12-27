@@ -18,20 +18,41 @@ function glowTex() {
   return GLOW_TEX;
 }
 
+// the battlefields: sky, fog and light colours for each
+const STAGES = {
+  town: { name: 'よるのまち広場', sky: 0x141a33, fog: 0x161c36, hemi: [0xa8b0ff, 0x3a2a2a, 1.35], sun: [0xdfe4ff, 1.5], warm: [0xffb36b, 0.55] },
+  peak: { name: '雷雲の山頂', sky: 0x1a1c34, fog: 0x2a2c48, fogNear: 30, fogFar: 70, hemi: [0xb8c0ff, 0x2a2a3a, 1.25], sun: [0xe8ecff, 1.3], warm: [0xfff06a, 0.45] },
+  keep: { name: '紅蓮の天守', sky: 0x2a0c0c, fog: 0x3a1210, fogNear: 28, fogFar: 64, hemi: [0xffb0a0, 0x3a1a10, 1.2], sun: [0xffd0b0, 1.1], warm: [0xff6a2a, 1.1] },
+};
 class World {
   constructor() {
     const s = this.scene = new THREE.Scene();
     s.background = new THREE.Color(0x141a33);
     s.fog = new THREE.Fog(0x161c36, 26, 62);
-    s.add(new THREE.HemisphereLight(0xa8b0ff, 0x3a2a2a, 1.35));
+    s.add(this.hemi = new THREE.HemisphereLight(0xa8b0ff, 0x3a2a2a, 1.35));
     const moon = this.sun = new THREE.DirectionalLight(0xdfe4ff, 1.5); moon.position.set(-12, 22, 10); s.add(moon);
-    const warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
-    this.buildArena();
-    this.mergeStatic();
+    const warm = this.warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
+    this.stage = null; this.setStage('town');
     this.fx = new FX(s);
   }
+  // each boss can bring its own battlefield; the same plaza is used for the waves before it unless told otherwise
+  setStage(name) {
+    if (!STAGES[name]) name = 'town';
+    if (name === this.stage) return;
+    this.stage = name;
+    if (this.arena) { this.scene.remove(this.arena); this.arena.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    this.arena = new THREE.Group(); this.scene.add(this.arena);
+    this.lanterns = []; this.flicker = null;
+    const st = STAGES[name];
+    this.scene.background.setHex(st.sky); this.scene.fog.color.setHex(st.fog); this.scene.fog.near = st.fogNear || 26; this.scene.fog.far = st.fogFar || 62;
+    this.hemi.color.setHex(st.hemi[0]); this.hemi.groundColor.setHex(st.hemi[1]); this.hemi.intensity = st.hemi[2];
+    this.sun.color.setHex(st.sun[0]); this.sun.intensity = st.sun[1]; this.warm.color.setHex(st.warm[0]); this.warm.intensity = st.warm[1];
+    this.baseSun = st.sun[1];
+    if (name === 'town') this.buildArena(); else if (name === 'peak') this.buildPeak(); else this.buildKeep();
+    this.mergeStatic(this.arena);
+  }
   buildArena() {
-    const s = this.scene;
+    const s = this.arena;
     const tileTex = canvasTex(512, 512, (g, w, h) => { // worn stone paving
       g.fillStyle = '#2c2a33'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
@@ -87,7 +108,6 @@ class World {
       t.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); t.scale.setScalar(1 + (i % 3) * 0.2); s.add(t);
     }
     // stone lanterns around the edge and strings of red paper lanterns overhead
-    this.lanterns = [];
     const stone = new THREE.MeshLambertMaterial({ color: 0x77737a }), lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
     const redLamp = new THREE.MeshBasicMaterial({ color: 0xe0442a }), capMat = new THREE.MeshLambertMaterial({ color: 0x1b1612 });
     const glow = (parent, y, color, size) => { if (!glowTex()) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -121,8 +141,8 @@ class World {
     s.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xe9e4ff, size: 0.45, fog: false })));
   }
   // lighter scene: bake every static, untextured, opaque piece of the town into one mesh per material
-  mergeStatic() {
-    const s = this.scene, groups = new Map(), drop = [];
+  mergeStatic(root) {
+    const s = root || this.scene, groups = new Map(), drop = [];
     s.updateMatrixWorld(true);
     s.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || o.material.map || o.material.transparent || o.userData.keep) return;
@@ -143,8 +163,87 @@ class World {
     // empty groups left behind
     const empty = []; s.traverse(o => { if (o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent && o.parent.remove(o);
   }
+  // ---------- 雷雲の山頂: a rocky summit above the storm clouds ----------
+  buildPeak() {
+    const s = this.arena;
+    const tex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#2a2d3a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 140; i++) { const x = (i * 97) % w, y = (i * 61) % h, r = 18 + (i * 13) % 34; g.fillStyle = `hsl(${225 + (i % 4) * 6},10%,${22 + (i * 7) % 14}%)`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, i, 0, TAU); g.fill(); }
+      g.strokeStyle = 'rgba(255,230,120,.18)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo((i * 83) % w, 0); for (let k = 1; k < 6; k++) g.lineTo((i * 83 + k * 37 * (k % 2 ? 1 : -1)) % w, k * h / 5); g.stroke(); } });
+    if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 6); }
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 40), new THREE.MeshLambertMaterial({ color: tex ? 0xffffff : 0x3a3d4a, map: tex }));
+    ground.rotation.x = -Math.PI / 2; s.add(ground);
+    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R + 1.5, ARENA_R - 4, 14, 32, 1, true), new THREE.MeshLambertMaterial({ color: 0x23252f }));
+    cliff.position.y = -7; s.add(cliff);
+    const rock = new THREE.MeshLambertMaterial({ color: 0x4a4d5c }), rock2 = new THREE.MeshLambertMaterial({ color: 0x3a3c48 }), rope = new THREE.MeshLambertMaterial({ color: 0xd8c08a });
+    const paper = new THREE.MeshBasicMaterial({ color: 0xf6f1e6 }), gold = new THREE.MeshLambertMaterial({ color: 0xd9b44a });
+    for (let i = 0; i < 18; i++) { // jagged rocks around the edge
+      const a = (i / 18) * TAU + 0.15, r = ARENA_R + 1.6 + (i % 3) * 1.2, hgt = 2 + (i * 5 % 4) * 1.4;
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + (i % 3) * 0.5, 0), i % 2 ? rock : rock2); m.scale.set(1, hgt / 2, 1.1); m.position.set(Math.sin(a) * r, hgt / 2 - 0.4, Math.cos(a) * r); m.rotation.set(i * 0.7, i, 0); s.add(m);
+    }
+    // a great sacred boulder bound with a rope and paper streamers, and a small gilded shrine behind the plaza
+    { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(4, 1), rock); b.scale.set(1.3, 1.1, 1); b.position.set(0, 3.6, -(ARENA_R + 6)); s.add(b);
+      const r = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.28, 6, 28), rope); r.position.set(0, 4.1, -(ARENA_R + 6)); r.rotation.x = Math.PI / 2 - 0.2; s.add(r);
+      for (let i = 0; i < 5; i++) { const z = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.1, 0.04), paper); z.position.set(-3 + i * 1.5, 2.9, -(ARENA_R + 6) + 4.6); s.add(z); }
+      for (const x of [-6, 6]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 5, 8), gold); p.position.set(x, 2.5, -(ARENA_R + 3)); s.add(p); } }
+    // storm clouds drifting below the summit
+    const cloud = new THREE.MeshLambertMaterial({ color: 0x5a5e78 }), cloudD = new THREE.MeshLambertMaterial({ color: 0x3e4258 });
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, r = ARENA_R + 9 + (i % 4) * 4;
+      const c = new THREE.Mesh(new THREE.SphereGeometry(3 + (i % 3), 8, 6), i % 3 ? cloud : cloudD); c.scale.set(1.8, 0.5, 1.2); c.position.set(Math.sin(a) * r, -2 - (i % 3) * 1.5, Math.cos(a) * r); s.add(c); }
+    // glowing thunder orbs on poles
+    const glowM = new THREE.MeshBasicMaterial({ color: 0xfff06a });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.4, r = ARENA_R + 1.0, g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.6, 6), rock2); pole.position.y = 1.3; g.add(pole);
+      const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 0), glowM); orb.position.y = 2.8; g.add(orb);
+      this.addGlow(g, 2.8, 0xfff06a, 2.4); g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); s.add(g); }
+    this.stars(0xc8d0ff, 160);
+    this.flicker = 'thunder';
+  }
+  // ---------- 紅蓮の天守: the burning top floor of a castle keep ----------
+  buildKeep() {
+    const s = this.arena;
+    const tex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#2a1812'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < 16; y++) { const off = (y % 2) * 90; for (let x = -1; x < 4; x++) { g.fillStyle = `hsl(${18 + ((x + y) % 3) * 4},38%,${17 + ((x * 3 + y) % 4) * 2}%)`; g.fillRect(x * 180 + off + 2, y * 32 + 2, 176, 28); } } });
+    if (tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 5); }
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 40), new THREE.MeshLambertMaterial({ color: tex ? 0xffffff : 0x4a2a1e, map: tex }));
+    ground.rotation.x = -Math.PI / 2; s.add(ground);
+    const emb = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.9, 6), new THREE.MeshBasicMaterial({ color: 0xd9b44a, transparent: true, opacity: 0.5 }));
+    emb.rotation.x = -Math.PI / 2; emb.position.y = 0.02; s.add(emb);
+    const black = new THREE.MeshLambertMaterial({ color: 0x1a1418 }), plaster = new THREE.MeshLambertMaterial({ color: 0xe4dccb }), gold = new THREE.MeshLambertMaterial({ color: 0xd9b44a });
+    const red = new THREE.MeshLambertMaterial({ color: 0x8a1e14 }), roof = new THREE.MeshLambertMaterial({ color: 0x2a2a34 }), ember = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
+    // a ring of pillars and lacquered rails around the floor
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, r = ARENA_R + 1.4;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 7, 8), i % 2 ? red : black); p.position.set(Math.sin(a) * r, 3.5, Math.cos(a) * r); s.add(p); }
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.4, 0.18, 5, 48), gold); rail.rotation.x = Math.PI / 2; rail.position.y = 1.1; s.add(rail);
+    const beam = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.4, 0.4, 5, 48), black); beam.rotation.x = Math.PI / 2; beam.position.y = 7; s.add(beam);
+    // castle roofs and walls in the distance, lit from below by fire
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.3, r = ARENA_R + 14 + (i % 3) * 4, g = new THREE.Group(), w = 7 + (i % 3) * 2;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 4, 5), plaster); wall.position.y = -1; g.add(wall);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1, 5.6), black); base.position.y = -3.2; g.add(base);
+      const rf = new THREE.Mesh(new THREE.CylinderGeometry(0.3, w * 0.8, 2.4, 4), roof); rf.rotation.y = Math.PI / 4; rf.position.y = 2.2; g.add(rf);
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.5), gold); ridge.position.y = 3.5; g.add(ridge);
+      g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); g.rotation.y = a; s.add(g); }
+    // braziers with flames
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2, r = ARENA_R - 0.2, g = new THREE.Group();
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.35, 0.5, 8), black); bowl.position.y = 1.2; g.add(bowl);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 1.0, 6), black); leg.position.y = 0.5; g.add(leg);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), ember); fl.position.y = 1.9; fl.userData.keep = true; g.add(fl);
+      this.addGlow(g, 1.9, 0xff6a2a, 3.2); g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); s.add(g); }
+    // a blood-red moon
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(3.5, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff5a3a, fog: false })); moon.position.set(28, 30, -50); s.add(moon);
+    if (glowTex()) { const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xff4a2a, transparent: true, opacity: 0.55, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); mg.scale.set(22, 22, 1); mg.position.copy(moon.position); s.add(mg); }
+    this.flicker = 'fire';
+  }
+  addGlow(parent, y, color, size) { if (!glowTex()) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sp.scale.set(size, size, 1); sp.position.y = y; parent.add(sp); this.lanterns.push(sp); }
+  stars(color, n) { const sg = new THREE.BufferGeometry(), sp = [];
+    for (let i = 0; i < n; i++) { const a = rnd() * TAU, e = 0.25 + rnd() * 1.1, r = 90; sp.push(Math.cos(e) * Math.sin(a) * r, Math.sin(e) * r, Math.cos(e) * Math.cos(a) * r); }
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); this.arena.add(new THREE.Points(sg, new THREE.PointsMaterial({ color, size: 0.45, fog: false }))); }
   update(dt, t) {
     this.lanterns.forEach((l, i) => l.material.opacity = 0.6 + Math.sin(t * 3 + i * 1.7) * 0.08 + Math.sin(t * 7.3 + i) * 0.04);
+    // distant lightning on the summit, flickering firelight in the keep
+    if (this.flicker === 'thunder') { this.boltT = (this.boltT || 3) - dt; if (this.boltT <= 0) { this.boltT = 2.5 + Math.random() * 4; this.flash = 0.25; }
+      if (this.flash > 0) this.flash -= dt; this.sun.intensity = this.baseSun + (this.flash > 0 ? 2.2 * (this.flash / 0.25) : 0); }
+    else if (this.flicker === 'fire') this.warm.intensity = 1.1 + Math.sin(t * 9) * 0.15 + Math.sin(t * 23) * 0.08;
     this.fx.update(dt);
   }
 }

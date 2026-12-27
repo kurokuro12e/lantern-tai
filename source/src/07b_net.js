@@ -24,7 +24,7 @@ Game.prototype.disableNet = function () { this.netLog = null; };
 Game.prototype.applyRemoteInput = function (inp) {
   const a = this.players[1]; if (!a || !inp) return;
   const last = this._remoteLast || (this._remoteLast = { s: inp.s || 0, p: inp.p || 0, r: inp.r || 0, w: inp.w || 0, v: inp.v || 0 });
-  a.input.mx = clamp(+inp.mx || 0, -1, 1); a.input.mz = clamp(+inp.mz || 0, -1, 1); a.input.attack = !!inp.a;
+  a.input.mx = clamp(+inp.mx || 0, -1, 1); a.input.mz = clamp(+inp.mz || 0, -1, 1); a.input.attack = !!inp.a; a.input.dash = !!inp.d;
   if ((inp.s | 0) > last.s) a.input.skill = true;
   if ((inp.p | 0) > last.p) a.input.special = true;
   if ((inp.r | 0) > last.r) a.input.roll = true;
@@ -35,7 +35,7 @@ Game.prototype.applyRemoteInput = function (inp) {
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];
   const s = { g: gid, st: this.state === 'play' ? 0 : 1, c: q10(this.clock), w: this.waveIdx, me: me ? me.id : 0, hp: this.players[0] ? this.players[0].id : 0,
-    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
+    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
       (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
@@ -76,6 +76,7 @@ class MirrorGame extends Game {
     if (s.mu !== this.musicMode) { this.musicMode = s.mu; Sound.music(s.mu ? 'boss' : 'calm'); }
     // what each hero has equipped, so weapons look the same on both phones
     if (Array.isArray(s.pt) && Array.isArray(s.gv)) { this.gear = {}; s.pt.forEach((ki, i) => { const k = KINDS[ki]; if (k && typeof s.gv[i] === 'string') this.gear[k] = s.gv[i].split(',').filter(id => GEAR[id]).slice(0, 2); }); }
+    if (typeof s.sg === 'string' && STAGES[s.sg]) this.world.setStage(s.sg);
     if (Array.isArray(s.nm)) this.names = s.nm.slice(0, 2).map(n => String(n || '').slice(0, 10));
     // actors
     const seen = new Set();
