@@ -87,7 +87,7 @@ class App {
     this.CAM = { portrait: { up: 10.5, back: 10.2, lookZ: 1.7 }, landscape: { up: 7.4, back: 8.0, lookZ: 0.5 }, boss: { up: 5.2, back: 4.4 }, lookY: 1.0 };
     Accounts.init();
     this.mode = 'title'; this.paused = false; this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); this.focus = this.party[0] || 'akari'; this.diff = 'normal';
-    this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
+    this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami'; this.mission = MISSIONS[store.get('mission', '')] ? store.get('mission', '') : null;
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
     this.friends = new Friends(this);
@@ -124,7 +124,7 @@ class App {
   useAccount(id) { if (!Accounts.use(id)) return; this.loadAccount(); $('acct').classList.add('hide'); this.ui.banner((Accounts.current() || {}).name + ' の記録で遊びます', 'small'); }
   loadAccount() {
     this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); if (!this.party.length) this.party = DEFAULT_PARTY.slice();
-    this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
+    this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami'; this.mission = MISSIONS[store.get('mission', '')] ? store.get('mission', '') : null;
     this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
     if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
     if (this.friends && this.friends.available()) this.friends.listen(); // each record has its own friend code
@@ -198,13 +198,13 @@ class App {
     this.beginPlay();
   }
   beginPlay(net) {
-    loadBossBody(this.boss); // usually read already, when the boss was picked
+    if (!(net ? net.mission : this.mission)) loadBossBody(net ? net.boss : this.boss); // usually read already, when the boss was picked
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
     if (this.party.length < 4) for (const k of HERO_ORDER) if (this.party.length < 4 && !this.party.includes(k)) this.party.push(k);
-    if (net) { this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels, boss: net.boss }); this.game.names = net.names || null; }
-    else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss }); }
+    if (net) { this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels, boss: net.boss, mission: net.mission }); this.game.names = net.names || null; }
+    else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss, mission: this.mission }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
     Sound.pauseMusic(false); Sound.music('battle', true);

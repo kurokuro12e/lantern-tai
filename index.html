@@ -434,6 +434,13 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 .pm .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:340px){ .pm .nm small{display:none}.crests{gap:3px}.crest{width:52px} }
 @media (max-width:340px){ .logo h1{font-size:46px}.crest{width:56px}.crest i{width:40px;height:40px}.big{min-width:170px} }
+.bosslist .bhead{grid-column:1/-1;font:400 16px var(--brush);color:var(--ink);margin:4px 0 -2px;display:flex;align-items:center;gap:6px}.bosslist .bhead::before{content:"";width:9px;height:9px;background:var(--shu);transform:rotate(45deg)}
+.bcard.mcard{background:var(--grain),linear-gradient(#5a3a14,#3a240c)}.bcard.mcard.on{background:var(--grain),linear-gradient(#b8781a,#7a4a0c)}
+#bossbar.mission .bt i{background:linear-gradient(#ffd86a,#e0a040)}#bossbar.mission .bk i{background:#8dffb5}
+#objArrow{position:fixed;left:0;top:0;z-index:8;pointer-events:none;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center}
+#objArrow i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.95),rgba(224,150,40,.9));box-shadow:0 0 14px rgba(255,190,90,.8),0 0 0 2px #3a2408}
+#objArrow i::after{content:"";position:absolute;left:50%;top:-11px;margin-left:-8px;border:8px solid transparent;border-bottom:12px solid #ffd86a;transform-origin:50% 33px;transform:rotate(var(--a,0deg))}
+#objArrow b{position:relative;font:400 20px/1 var(--brush);color:#3a2408}
 @media (prefers-reduced-motion:reduce){.seal,#bSp.ready .ico,#bSp.ready .flame,.ab.rdy,#banner.on{animation:none}}
 </style>
 </head>
@@ -489,6 +496,7 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 <div id="banner"></div>
 <div id="cutin"><div class="strip"></div><div class="lines"></div><img id="cutFace" alt=""><div class="tx"><small id="cutWho"></small><b id="cutMove"></b></div></div>
 <div id="flash"></div>
+<div id="objArrow" class="hide"><i></i><b></b></div>
 <div id="bossIntro" class="hide"><div class="bi-band"></div><div class="bi-tx"><small id="biTitle"></small><b id="biName"></b><i id="biStars"></i></div></div>
 <div id="hurt"></div>
 
@@ -9797,6 +9805,7 @@ class HeroAI {
       }
     }
     this.reviving = false;
+    if (g.mission && g.state === 'play') { const goal = g.mission.aiGoal(a, foes); if (goal) { this.moveTo(goal, 0.7); return; } } // light a lantern, stay by the lost child
     if (!foes.length) { // regroup
       const p = g.player || a; if (p !== a && dist(p.pos, a.pos) > 3) this.moveTo(p.pos, 2.5); else { inp.mx = inp.mz = 0; }
       return;
@@ -9863,6 +9872,7 @@ class EnemyAI {
     const a = this.a, g = a.game;
     const tank = g.heroes.find(h => h.active && h.taunt > 0 && dist(h.pos, a.pos) < 14);
     if (tank) return tank;
+    const mt = g.mission && g.mission.pickTarget(a); if (mt) return mt; // a mission's lantern or lost child
     let best = null, bs = 1e9;
     for (const h of g.heroes) { if (!h.active) continue; const s = dist(h.pos, a.pos) + (h.isPlayer ? -1.5 : 0) + rnd() * 2; if (s < bs) { bs = s; best = h; } }
     return best;
@@ -9874,6 +9884,7 @@ class EnemyAI {
     const t = a.target;
     inp.mx = inp.mz = 0;
     if (!t || a.lock > 0) return;
+    if (t.idle) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z, l = Math.hypot(dx, dz); if (l > t.radius) { inp.mx = dx / l * 0.6; inp.mz = dz / l * 0.6; } else if (this.retarget > 0.6) this.retarget = 0.6; return; } // haunting a dark lantern
     const dd = dist(t.pos, a.pos) - t.radius - a.radius * 0.5;
     if (dd <= d.range && a.cd.atk <= 0) { this.attack(t); return; }
     const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z, l = Math.hypot(dx, dz) || 1;
@@ -10255,6 +10266,7 @@ class Game {
   clear() {
     for (const a of this.actors) a.dispose();
     for (const p of this.projectiles) Shots.release(p.shape); Shots.clearAll();
+    if (this.mission) { this.mission.dispose(); this.mission = null; } this.timeLimit = TIME_LIMIT;
     for (const t of this.telegraphs) t.remove();
     for (const z of this.zones) this.world.scene.remove(z.mesh);
     this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
@@ -10267,7 +10279,9 @@ class Game {
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
     this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
-    this.world.setStage(BOSSES[this.bossKind].stage);
+    const mdef = MISSIONS[opts.mission];
+    this.world.setStage(mdef ? 'town' : BOSSES[this.bossKind].stage);
+    if (mdef) { this.mission = new Mission(this, opts.mission); this.timeLimit = mdef.time + 8; this.waves = []; }
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
       const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
@@ -10278,7 +10292,7 @@ class Game {
     });
     this.state = 'play';
     this.stats = { waveTimes: [] };
-    this.banner('出動！ ' + STAGES[this.world.stage].name, 'big');
+    this.banner(mdef ? 'ミッション「' + mdef.name + '」\n' + mdef.goal : '出動！ ' + STAGES[this.world.stage].name, 'big');
   }
   spawnEnemy(kind, x, z) {
     const a = new Actor(this, kind, 1, x, z);
@@ -10318,11 +10332,12 @@ class Game {
     const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
     const downs = party.reduce((s, p) => s + p.downs, 0);
     let score = 0;
-    if (win) score = 100 - Math.max(0, (t - 180) / 4) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
+    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
-    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
-    if (win) {
+    let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
+    if (this.mission) loot = this.mission.loot(win, rank, this.diffKey === 'hard');
+    else if (win) {
       const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
       loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
       if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
@@ -10330,7 +10345,8 @@ class Game {
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
     const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
-    this.result = { xp, loot, win, boss: this.bossKind, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
+    this.result = { xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     this.sfx(win ? 'win' : 'lose');
     Sound.music('calm');
@@ -10364,6 +10380,7 @@ class Game {
       if (h.team === a.team || !h.active) continue;
       if (tl.contains(h)) this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
     }
+    if (this.mission) this.mission.teleHit(tl, a, mult);
   }
   damage(t, amt, src, o = {}) {
     if (!t.active || this.state !== 'play') return 0;
@@ -10442,7 +10459,7 @@ class Game {
     this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
     this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
     if (src && src.isHero) src.gauge = Math.min(100, src.gauge + t.def.gauge);
-    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4) this.loot.cloth++; }
+    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) this.loot.cloth++; }
     for (const h of this.heroes) if (h.active && h !== src) h.gauge = Math.min(100, h.gauge + t.def.gauge * 0.3);
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
@@ -10522,7 +10539,8 @@ class Game {
       if (p.voff) { p.voffT -= dt; const f = Math.max(0, p.voffT / 0.14); p.mesh.position.addScaledVector(p.voff, f * f); if (f <= 0) p.voff = null; }
       Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
       let dead = p.traveled > p.range;
-      for (const t of this.actors) {
+      if (this.mission && this.mission.projHit(p)) { Shots.hit(this.world.fx, p.style, p.pos, p.ang, p.color); p.landed = true; dead = true; }
+      if (!dead) for (const t of this.actors) {
         if (t.team === p.team || !t.active || p.hit.has(t)) continue;
         if (dist2(t.pos, p.pos) < (t.radius + p.radius) ** 2) {
           p.hit.add(t);
@@ -10559,7 +10577,8 @@ class Game {
     // remove dead enemies
     for (let i = this.actors.length - 1; i >= 0; i--) { const a = this.actors[i]; if (!a.alive && a.removeT <= 0) { a.dispose(); this.actors.splice(i, 1); } }
     // waves
-    if (this.state === 'play') {
+    if (this.mission) this.mission.update(dt);
+    else if (this.state === 'play') {
       for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; p.t -= dt; if (p.t <= 0) { this.pending.splice(i, 1); this.spawnGroup(p.kind, p.n); } }
       const enemiesLeft = this.actors.some(a => a.team === 1 && a.alive) || this.pending.length;
       if (!enemiesLeft) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 3.0; this.nextWave(); } }
@@ -10624,7 +10643,7 @@ Game.prototype.applyRemoteInput = function (inp) {
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];
   const s = { g: gid, st: this.state === 'play' ? 0 : 1, c: q10(this.clock), w: this.waveIdx, me: me ? me.id : 0, hp: this.players[0] ? this.players[0].id : 0,
-    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
+    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mi: this.mission ? this.mission.id : undefined, ms: this.mission ? this.mission.snap() : undefined, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
       (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
@@ -10658,7 +10677,9 @@ class MirrorGame extends Game {
   constructor(opts) { super(opts); this.byId = new Map(); this.teleById = new Map(); this.projById = new Map(); this.zoneById = new Map(); this.lastSeq = 0; this.gid = null; this.swapCds = [0, 0]; this.lastSnapAt = 0; }
   reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) Shots.release(p.shape); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
-    if (s.bk && typeof loadBossBody === 'function') loadBossBody(s.bk); // the host's boss: read its painted body before it appears
+    if (s.bk && typeof loadBossBody === 'function' && !s.mi) loadBossBody(s.bk); // the host's boss: read its painted body before it appears
+    if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
+    if (this.mission && s.ms) this.mission.apply(s.ms);
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
@@ -10777,10 +10798,206 @@ class MirrorGame extends Game {
       Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
     }
     Shots.tick(dt);
+    if (this.mission) this.mission.update(dt);
     for (const tl of this.teleById.values()) if (!tl.done) { tl.t += dt; if (tl.t < tl.delay) tl.update(0); }
     for (const z of this.zoneById.values()) { z.mesh.material.opacity = 0.18 + 0.08 * Math.sin(this.time * 6); if (rnd() < 0.5) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; this.world.fx.small.emit(z.x + Math.sin(a) * r, 0.1, z.z + Math.cos(a) * r, 0, 1.6, 0, z.color, 0.8); } }
     this.world.update(dt, this.time);
     if (this.shakeV > 0) this.shakeV = Math.max(0, this.shakeV - dt * 2.5);
+  }
+}
+
+// ===== missions: short jobs for the troupe, with goals besides beating a boss (ランタン隊's own) =====
+// A mission replaces the waves: it spawns its own ghosts, keeps its own goal, and tells enemies and AI allies what matters.
+const MISSIONS = {
+  toro: { name: '灯籠まもり', title: '神社の大灯籠を守りぬけ', time: 150, rec: 3, color: '#e0a040', goal: '大灯籠を2分30秒守る',
+    desc: 'おばけが大灯籠の火を消しにくる。2分30秒のあいだ、灯籠をこわされないように守ろう。灯籠を狙うおばけを先にたおすのがコツ。',
+    reward: { cloth: 6, crystal: 2 }, xp: 220 },
+  akari: { name: '灯りともし', title: '暗い町に灯りをもどせ', time: 180, rec: 6, color: '#ffb040', goal: '5つの灯籠を全部ともす',
+    desc: '町の灯籠が5つ消えた。そばに立つと火がともるが、おばけが近くにいる間はつかない。ヤブレ灯は火を吹き消すので先にたおそう。5つ全部ともれば成功。',
+    reward: { cloth: 8, fang: 2, crystal: 2 }, xp: 260 },
+  maigo: { name: '迷子送り', title: '迷子の提灯を神社の門へ', time: 200, rec: 9, color: '#ff8a5a', goal: '迷子を門まで送りとどける',
+    desc: '迷子の小さな提灯おばけを、神社の門まで送ろう。仲間がそばにいる時だけ歩く。おばけが狙ってくるので守りながら進もう。',
+    reward: { cloth: 6, fang: 3, crystal: 3 }, xp: 300 },
+};
+const MISSION_ORDER = ['toro', 'akari', 'maigo'];
+
+// a stone shrine lantern: base, post, firebox that glows when lit, four-sided roof
+function makeToro(scale = 1) {
+  const g = new THREE.Group(), stone = new THREE.MeshToonMaterial({ color: 0xa49c8c, gradientMap: typeof toonGradient === 'function' ? toonGradient() : null });
+  const add = (geo, m, y, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.rotation.y = ry; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(0.8, 0.95, 0.35, 6), stone, 0.17);
+  add(new THREE.CylinderGeometry(0.26, 0.32, 1.5, 8), stone, 1.1);
+  add(new THREE.CylinderGeometry(0.72, 0.62, 0.22, 6), stone, 1.95);
+  const fire = new THREE.MeshBasicMaterial({ color: 0x2a2018 }), glow = new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  add(new THREE.BoxGeometry(0.62, 0.62, 0.62), stone, 2.38);
+  for (let k = 0; k < 4; k++) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), fire); w.position.set(Math.sin(k * Math.PI / 2) * 0.315, 2.38, Math.cos(k * Math.PI / 2) * 0.315); w.rotation.y = k * Math.PI / 2; g.add(w); }
+  const halo = add(new THREE.SphereGeometry(0.75, 12, 8), glow, 2.38);
+  add(new THREE.ConeGeometry(0.95, 0.55, 4), stone, 2.97, Math.PI / 4);
+  add(new THREE.SphereGeometry(0.13, 8, 6), stone, 3.32);
+  g.scale.setScalar(scale);
+  return { g, fire, glow, halo, setLit(on, k = 1) { fire.color.setHex(on ? 0xffd27a : 0x2a2018); glow.opacity = on ? 0.32 * k : 0; } };
+}
+// the lost little paper lantern ghost that wants to go home
+function makeMaigo() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const paper = new THREE.MeshBasicMaterial({ color: 0xff9a5a }), cap = new THREE.MeshBasicMaterial({ color: 0x2a1a14 }), ink = new THREE.MeshBasicMaterial({ color: 0x1a0e08 });
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), paper); b.scale.set(1, 1.15, 1); b.position.y = 0.9; body.add(b);
+  for (const y of [0.42, 1.38]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.1, 12), cap); c.position.y = y; body.add(c); }
+  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.42 * Math.cos((k - 1) * 0.55), 0.012, 4, 20), cap); r.rotation.x = Math.PI / 2; r.position.y = 0.9 + (k - 1) * 0.24; body.add(r); }
+  for (const x of [-0.13, 0.13]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), ink); e.position.set(x, 1.0, 0.4); body.add(e); }
+  const m = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 4, 10, Math.PI), ink); m.position.set(0, 0.86, 0.41); m.rotation.z = Math.PI; body.add(m);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffa050, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.y = 0.9; body.add(glow);
+  return { g, body };
+}
+
+class Mission {
+  constructor(game, id, mirror = false) {
+    this.g = game; this.id = id; this.def = MISSIONS[id]; this.mirror = mirror; this.t = 0; this.spawnT = 3; this.group = new THREE.Group(); game.world.scene.add(this.group);
+    this.done = false; this.msg = 0;
+    const w = game.world; this.light0 = [w.hemi.intensity, w.warm.intensity, w.baseSun];
+    const hpMul = (game.diff && game.diff.hp) || 1;
+    if (id === 'toro') {
+      this.toro = makeToro(1.6); this.toro.g.position.set(0, 0, -1); this.toro.setLit(true); this.group.add(this.toro.g);
+      this.obj = { pos: new THREE.Vector3(0, 0, -1), radius: 1.3, active: true, team: 0, isObj: true, hp: 9000 * hpMul, maxHp: 9000 * hpMul };
+    } else if (id === 'akari') {
+      this.lamps = [0, 1, 2, 3, 4].map(i => { const a = i / 5 * TAU + 0.3, r = 11; const t = makeToro(0.75); t.g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r - 1); this.group.add(t.g);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(t.g.position.x, 0.06, t.g.position.z); ring.scale.setScalar(0.01); this.group.add(ring);
+        return { t, ring, pos: t.g.position, radius: 0.8, active: false, team: 0, isObj: true, lit: false, prog: 0, blow: 0 }; });
+      this.dim(0); this.guarded = false;
+    } else if (id === 'maigo') {
+      this.path = [[0, 15.5], [-9, 12], [-14, 4], [-10, -4], [-2, -1], [7, 3], [13, -3], [10, -11], [2, -12], [0, -15.5]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+      this.seg = 0; this.kid = makeMaigo(); this.kid.g.position.copy(this.path[0]); this.group.add(this.kid.g);
+      this.goalRing = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.7, 40), new THREE.MeshBasicMaterial({ color: 0x8dffb5, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      this.goalRing.rotation.x = -Math.PI / 2; this.goalRing.position.set(0, 0.06, -15.5); this.group.add(this.goalRing);
+      this.obj = { pos: this.kid.g.position, radius: 0.6, active: true, team: 0, isObj: true, hp: 5200 * hpMul, maxHp: 5200 * hpMul };
+      this.walking = false;
+    }
+  }
+  // darkness for 灯りともし: the town brightens with every lantern lit
+  dim(n) { const w = this.g.world, k = 0.3 + 0.7 * n / 5; w.hemi.intensity = this.light0[0] * k; w.warm.intensity = this.light0[1] * (0.5 + 0.5 * k); w.baseSun = this.light0[2] * k; }
+  dispose() { this.g.world.scene.remove(this.group); const w = this.g.world; w.hemi.intensity = this.light0[0]; w.warm.intensity = this.light0[1]; w.baseSun = this.light0[2]; w.sun.intensity = this.light0[2]; }
+  // ---- who the ghosts go for ----
+  pickTarget(e) {
+    if (e.home && !e.home.lit && !this.g.heroes.some(h => h.active && dist(h.pos, e.home.pos) < 7)) return { pos: e.home.pos, radius: 2.4, active: true, team: 0, isObj: true, idle: true };
+    if (this.id === 'toro' && e.raider && this.obj.active) return this.obj;
+    if (this.id === 'maigo' && e.raider && this.obj.active) return this.obj;
+    if (this.id === 'akari' && e.kind === 'yabure') { let best = null, bd = 1e9; for (const l of this.lamps) if (l.lit) { const d = dist(l.pos, e.pos); if (d < bd) { bd = d; best = l; } } return best; }
+    return null;
+  }
+  hitObj(o, amt, src) {
+    if (this.id === 'akari') { if (o.lit) { o.lit = false; o.active = false; o.prog = 0; this.g.banner('灯りが吹き消された！', 'warn'); this.g.sfx('down'); } return; }
+    if (!o.active || this.g.state !== 'play') return;
+    o.hp = Math.max(0, o.hp - amt); this.hurtT = 0.15;
+    this.g.ui && this.g.ui.dmgNumber(o.pos.x, 2.2, o.pos.z, Math.round(amt), 'hurt');
+    if (o.hp <= 0) { o.active = false; this.fail(this.id === 'toro' ? '大灯籠がこわされた…' : '迷子がやられてしまった…'); }
+    else if (o.hp < o.maxHp * 0.35 && !this.warned) { this.warned = true; this.g.banner(this.id === 'toro' ? '大灯籠があぶない！' : '迷子があぶない！', 'warn'); }
+  }
+  objs() { return this.id === 'akari' ? this.lamps.filter(l => l.lit) : this.obj && this.obj.active ? [this.obj] : []; }
+  teleHit(tl, a, mult) { if (a.team === 0) return; for (const o of this.objs()) if (tl.contains(o)) this.hitObj(o, a.atk * mult, a); }
+  projHit(p) { if (p.team === 0) return false; for (const o of this.objs()) if (dist2(o.pos, p.pos) < (o.radius + p.radius) ** 2) { this.hitObj(o, p.owner.atk * p.mult, p.owner); return true; } return false; }
+  // ---- what an AI ally should do instead of fighting, if anything ----
+  aiGoal(h, foes) {
+    const near = foes.filter(f => dist(f.pos, h.pos) < 4.5).length;
+    if (this.id === 'akari') {
+      if (near >= 2) return null;
+      const unlit = this.lamps.filter(l => !l.lit); if (!unlit.length) return null;
+      const order = this.g.heroes.filter(x => x.ai && x.active); const i = order.indexOf(h); if (i < 0) return null;
+      if (i === 0 && foes.length > 3) return null; // one ally keeps the ghosts busy when there are many
+      const pick = unlit.slice().sort((a, b) => dist(a.pos, h.pos) - dist(b.pos, h.pos))[Math.min(unlit.length - 1, i % 2)];
+      return pick.pos;
+    }
+    if (this.id === 'maigo') { const d = dist(this.obj.pos, h.pos); if (d > 4 || (!near && d > 2.2)) return this.obj.pos; return null; }
+    if (this.id === 'toro') { const d = dist(this.obj.pos, h.pos); if ((d > 6 && near === 0) || d > 11) return this.obj.pos; return null; }
+    return null;
+  }
+  // ---- where the arrow at the screen edge points when the goal is out of sight ----
+  focus() {
+    if (this.id === 'akari') { const p = this.g.player, dark = this.lamps.filter(l => !l.lit); if (!dark.length || !p) return null; return dark.reduce((b, l) => dist(l.pos, p.pos) < dist(b.pos, p.pos) ? l : b).pos; }
+    return this.obj && this.obj.active ? this.obj.pos : null;
+  }
+  // ---- the bar under the timer ----
+  bar() {
+    if (this.id === 'akari') { const n = this.lamps.filter(l => l.lit).length; return { name: `灯り ${n} / 5`, frac: n / 5 }; }
+    if (this.id === 'maigo') return { name: '迷子の提灯', frac: this.obj.hp / this.obj.maxHp, sub: Math.min(1, this.progress()) };
+    return { name: '大灯籠', frac: this.obj.hp / this.obj.maxHp };
+  }
+  progress() { if (this.id !== 'maigo') return 0; let tot = 0, done = 0; for (let i = 0; i < this.path.length - 1; i++) { const l = this.path[i].distanceTo(this.path[i + 1]); tot += l; if (i < this.seg) done += l; else if (i === this.seg) done += this.path[i].distanceTo(this.obj.pos); } return done / tot; }
+  // ---- ghosts ----
+  spawn(kind, n, raid) {
+    const base = rnd() * TAU, focus = this.id === 'maigo' ? this.obj.pos : this.id === 'toro' ? this.obj.pos : { x: 0, z: 0 };
+    for (let i = 0; i < n; i++) { const ang = base + (i / n) * 1.2 - 0.6, r = this.id === 'maigo' ? 9 + rnd() * 3 : ARENA_R - 3 - rnd() * 3;
+      const x = clamp(focus.x + Math.sin(ang) * r, -17, 17), z = clamp(focus.z + Math.cos(ang) * r, -17, 17);
+      const e = this.g.spawnEnemy(kind, x, z); e.raider = raid !== undefined ? raid : rnd() < 0.6; }
+  }
+  plan() { // a ramp of groups; each mission leans on different ghosts
+    const t = this.t, alive = this.g.actors.filter(a => a.team === 1 && a.alive).length, ramp = Math.min(1, t / this.def.time);
+    if (alive > 9 + ramp * 4) return 1.5;
+    if (this.id === 'toro') { this.spawn('kemurin', 3 + Math.round(ramp * 2)); if (t > 30) this.spawn(rnd() < 0.5 ? 'hitotsume' : 'yabure', 2); if (t > 80 && rnd() < 0.5) this.spawn('dossun', 1, true); return 11 - ramp * 3; }
+    if (this.id === 'akari') { // fresh ghosts go back to haunt the dark lanterns; the torn lanterns hunt the lit ones
+      const dark = this.lamps.filter(l => !l.lit); this.spawn('yabure', 1 + (t > 45 ? 1 : 0), false);
+      for (let k = 0; k < 1 + Math.round(ramp); k++) { const l = dark.length ? dark[Math.floor(rnd() * dark.length)] : this.lamps[0]; const e = this.g.spawnEnemy(rnd() < 0.3 ? 'hitotsume' : 'kemurin', clamp(l.pos.x * 1.5, -17, 17), clamp(l.pos.z * 1.5, -17, 17)); e.raider = false; e.home = l; }
+      return 12 - ramp * 3; }
+    this.spawn('kemurin', 3 + Math.round(ramp * 2), true); if (t > 15) this.spawn(rnd() < 0.5 ? 'hitotsume' : 'yabure', 2); if (t > 60 && rnd() < 0.45) this.spawn('dossun', 1, false); return 9 - ramp * 3;
+  }
+  fail(text) { if (this.done) return; this.done = true; this.g.banner(text, 'warn'); this.g.later(1.0, [[0, () => this.g.finish(false)]]); }
+  win(text) { if (this.done) return; this.done = true; this.g.banner(text, 'big'); for (const e of this.g.actors) if (e.team === 1 && e.active) { e.hp = 0; this.g.kill(e, null); } this.g.later(1.2, [[0, () => this.g.finish(true)]]); }
+  // ---- every frame (the second phone only runs visuals) ----
+  update(dt) {
+    this.t += dt; const g = this.g;
+    if (!this.mirror && g.state === 'play' && !this.done) {
+      if (this.id === 'akari' && !this.guarded) { this.guarded = true; for (const l of this.lamps) for (let k = 0; k < 2; k++) { const e = g.spawnEnemy(k ? 'kemurin' : (rnd() < 0.5 ? 'kemurin' : 'hitotsume'), l.pos.x + rr(-2, 2), l.pos.z + rr(-2, 2)); e.raider = false; e.home = l; } }
+      this.spawnT -= dt; if (this.spawnT <= 0) this.spawnT = this.plan();
+      if (this.id === 'toro' && this.t >= this.def.time) this.win('大灯籠を守りぬいた！');
+      if (this.id !== 'toro' && this.t >= this.def.time) this.fail('時間切れ…');
+      if (this.id === 'akari') {
+        for (const l of this.lamps) if (!l.lit) {
+          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 2.8);
+          l.haunted = haunted;
+          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 3.5 * (1 + (hs - 1) * 0.35)); if (l.prog >= 1) { l.lit = true; l.active = true; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
+          else l.prog = Math.max(0, l.prog - dt * 0.25);
+        }
+        if (this.lamps.every(l => l.lit)) this.win('町に灯りがもどった！');
+      }
+      if (this.id === 'maigo') {
+        const near = g.heroes.some(h => h.active && dist(h.pos, this.obj.pos) < 5), scared = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, this.obj.pos) < 3.5);
+        this.walking = near && !scared;
+        if (this.walking) { const to = this.path[this.seg + 1], d = dist(to, this.obj.pos), st = 1.15 * dt;
+          if (d <= st) { this.obj.pos.copy(to); this.seg++; if (this.seg >= this.path.length - 1) this.win('迷子が家に帰れた！'); }
+          else { this.obj.pos.x += (to.x - this.obj.pos.x) / d * st; this.obj.pos.z += (to.z - this.obj.pos.z) / d * st; this.face = Math.atan2(to.x - this.obj.pos.x, to.z - this.obj.pos.z); } }
+        this.msg -= dt; if (!near && this.msg <= 0) { this.msg = 9; g.banner('迷子がこわがっている。そばに行こう', 'small'); }
+      }
+    }
+    // visuals
+    if (this.toro) { const k = this.obj.active ? 0.85 + 0.15 * Math.sin(this.t * 9) : 0; this.toro.setLit(this.obj.active, k); if (this.hurtT > 0) { this.hurtT -= dt; this.toro.g.position.x = Math.sin(this.t * 80) * 0.05; } else this.toro.g.position.x = 0; }
+    if (this.lamps) { let n = 0; for (const l of this.lamps) { l.t.setLit(l.lit, 0.85 + 0.15 * Math.sin(this.t * 8 + l.pos.x)); l.ring.scale.setScalar(l.lit ? 0.01 : Math.max(0.01, l.prog)); l.ring.material.opacity = 0.35 + 0.35 * Math.sin(this.t * 6); if (l.lit) n++; }
+      if (n !== this.litShown) { this.litShown = n; this.dim(n); } }
+    if (this.kid) { const b = this.kid.body; b.position.y = 0.12 * Math.sin(this.t * 4); b.rotation.z = this.walking ? Math.sin(this.t * 8) * 0.12 : Math.sin(this.t * 22) * 0.05;
+      if (this.face !== undefined) this.kid.g.rotation.y = angLerp(this.kid.g.rotation.y, this.face, Math.min(1, dt * 6)); this.goalRing.material.opacity = 0.35 + 0.3 * Math.sin(this.t * 4); }
+  }
+  // ---- sent to the second phone ----
+  snap() {
+    if (this.id === 'akari') return this.lamps.map(l => l.lit ? 10 : Math.round(l.prog * 9));
+    if (this.id === 'maigo') return [Math.round(this.obj.pos.x * 10), Math.round(this.obj.pos.z * 10), Math.round(this.obj.hp / this.obj.maxHp * 1000), this.walking ? 1 : 0, this.seg];
+    return [Math.round(this.obj.hp / this.obj.maxHp * 1000)];
+  }
+  apply(s) {
+    if (!Array.isArray(s)) return;
+    if (this.id === 'akari') s.forEach((v, i) => { const l = this.lamps[i]; if (!l) return; l.lit = v >= 10; l.prog = Math.min(1, v / 9); });
+    else if (this.id === 'maigo') { const nx = s[0] / 10, nz = s[1] / 10; if (Math.hypot(nx - this.obj.pos.x, nz - this.obj.pos.z) > 0.05) this.face = Math.atan2(nx - this.obj.pos.x, nz - this.obj.pos.z); this.obj.pos.set(nx, 0, nz); this.obj.hp = s[2] / 1000 * this.obj.maxHp; this.walking = !!s[3]; this.seg = s[4] | 0; }
+    else { this.obj.hp = s[0] / 1000 * this.obj.maxHp; this.obj.active = this.obj.hp > 0; }
+  }
+  // ---- what the result gives ----
+  loot(win, rank, hard) {
+    const l = { cloth: this.g.loot.cloth, fang: this.g.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
+    if (win) { for (const m in this.def.reward) l[m] += this.def.reward[m] * (hard ? 2 : 1); if (rank === 'S') { l.gold += 1; l.horn += hard ? 1 : 0; } }
+    else { l.cloth = Math.floor(l.cloth / 2); l.fang = Math.floor(l.fang / 2); }
+    return l;
+  }
+  score(win) { // rank by how well the goal was kept, not by speed
+    if (!win) return 0;
+    if (this.id === 'akari') return 100 - Math.max(0, (this.t - 90) / 2);
+    return 55 + 45 * (this.obj.hp / this.obj.maxHp);
   }
 }
 
@@ -10839,7 +11056,7 @@ class PeerRoom {
 class Online {
   constructor(app) {
     this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
-    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.ai = []; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
+    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.mission = app.mission || null; this.ai = []; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
     this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
     this.ready = (async () => {
       try {
@@ -10914,7 +11131,7 @@ class Online {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
     const nm = (Accounts.current() || {}).name || '';
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, ai: this.aiPicks(), nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, mi: this.mission, ai: this.aiPicks(), nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
     this.named.presence(p).catch(() => {});
   }
   // the two AI allies the host picks: never the host's or the friend's own character, filled in if left empty
@@ -10952,7 +11169,7 @@ class Online {
       aiNow.map((k, i) => `<button class="mem ai" data-ai="1" ${this.role === 'host' ? '' : 'disabled'}>${memo(k, 'AI' + (i + 1), levelOf(k).lv)}${this.role === 'host' ? '<i>変える</i>' : ''}</button>`).join('');
     $('onMembers').querySelectorAll('[data-ai]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.aiOpen = !this.aiOpen; this.renderLobby(); }));
     const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
-    $('onBoss').innerHTML = this.app.ui.bossLabel(this.boss);
+    $('onBoss').innerHTML = this.app.ui.bossLabel(this.mission ? 'm:' + this.mission : this.boss);
     const ai = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
     $('onAiHead').textContent = 'AIの仲間をえらぶ（2人まで・タップで入れかえ）';
     $('onAiHead').classList.toggle('hide', !(this.aiOpen && this.role === 'host')); $('onAi').classList.toggle('hide', !(this.aiOpen && this.role === 'host'));
@@ -10974,7 +11191,7 @@ class Online {
     if (this.role === 'host') {
       if (!other) status = '友だちのスマホで同じページを開き、「ふたりで遊ぶ」からこのコードを入れてもらってください。';
       else if (other.presence.hero === this.hero) status = 'なかまと同じキャラです。どちらかが別のキャラをえらんでください。';
-      else status = `準備OK。相手は${ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
+      else status = `準備OK。${this.mission ? 'ミッション「' + MISSIONS[this.mission].name + '」' : '相手は' + ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
       go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero];
     } else {
       const hp = other && other.presence;
@@ -10995,7 +11212,7 @@ class Online {
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
     $('online').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
     const names = [cleanName((Accounts.current() || {}).name) || 'ホスト', cleanName(g.presence.nm) || 'なかま'];
-    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels, boss: this.boss, names });
+    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels, boss: this.boss, mission: this.mission, names });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();
   }
@@ -11147,7 +11364,7 @@ class Friends {
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission'];
 const SAVE_VER = 3;
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
@@ -11294,16 +11511,25 @@ class UI {
   // ---------- bosses ----------
   // how strong a boss is, as the level the team should be: compared with the team's average level
   teamLv() { const p = this.app.party.length ? this.app.party : DEFAULT_PARTY; return Math.round(p.reduce((s, k) => s + levelOf(k).lv, 0) / p.length); }
-  recInfo(k) { const b = BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
+  recInfo(k) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
     return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
-  bossLabel(k) { const r = this.recInfo(k); return `相手<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
-  markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
-  openBoss(from) { this.bossFrom = from || 'select'; this.bossPick = from === 'online' ? this.app.online.boss : this.app.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
+  bossLabel(k) { const r = this.recInfo(k); return `${String(k).startsWith('m:') ? '任務' : '相手'}<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
+  markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
+  openBoss(from) { this.bossFrom = from || 'select'; const src = from === 'online' ? this.app.online : this.app; this.bossPick = src.mission ? 'm:' + src.mission : src.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
   renderBoss() {
-    const k = this.bossPick, b = BOSSES[k], e = ENEMIES[k];
-    $('bossList').innerHTML = BOSS_ORDER.map(x => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`; }).join('');
+    const k = this.bossPick, mi = k.startsWith('m:') ? k.slice(2) : null;
+    const card = (x, name, sub) => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''} ${x.startsWith('m:') ? 'mcard' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${name}</b><small>${sub}</small></button>`; };
+    $('bossList').innerHTML = '<div class="bhead">ボス</div>' + BOSS_ORDER.map(x => card(x, ENEMIES[x].name, BOSSES[x].title)).join('') +
+      '<div class="bhead">ミッション</div>' + MISSION_ORDER.map(x => card('m:' + x, MISSIONS[x].name, MISSIONS[x].goal)).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
     const r = this.recInfo(k);
+    if (mi) {
+      const m = MISSIONS[mi], rw = Object.keys(m.reward).map(x => MATS[x].name + '×' + m.reward[x]).join('・');
+      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="tl">制限時間 ${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}・成功でもらえる素材: ${rw}</p>`;
+      this.app.pv.mount($('bossStage'), (this.app.party[0] || 'akari'), null, true);
+      return;
+    }
+    const b = BOSSES[k], e = ENEMIES[k];
     $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
     if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
@@ -11453,8 +11679,9 @@ class UI {
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
     tap('bossBtn', () => this.openBoss('select'));
     tap('bossOk', () => { $('bossSel').classList.add('hide');
-      if (this.bossFrom === 'online') { A.online.boss = this.bossPick; A.online.renderLobby(); A.online.sendLobby(); }
-      else { A.boss = this.bossPick; store.set('boss', A.boss); this.markBoss(); }
+      const mi = this.bossPick.startsWith('m:') ? this.bossPick.slice(2) : null;
+      if (this.bossFrom === 'online') { A.online.mission = mi; if (!mi) A.online.boss = this.bossPick; A.online.renderLobby(); A.online.sendLobby(); }
+      else { A.mission = mi; store.set('mission', mi || ''); if (!mi) { A.boss = this.bossPick; store.set('boss', A.boss); } this.markBoss(); }
       this.closeModalStage(); });
     tap('howBtn', () => $('howto').classList.remove('hide'));
     tap('howBtn2', () => $('howto').classList.remove('hide'));
@@ -11573,8 +11800,8 @@ class UI {
     $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
-    this.revShown = null; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
-    $('bossbar').classList.add('hide');
+    this.revShown = null; $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
     this.nums.forEach(n => { n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
@@ -11609,17 +11836,31 @@ class UI {
       const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
       if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
     }
-    const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+    const left = Math.max(0, (game.mission ? game.mission.def.time : TIME_LIMIT) - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
-    const wv = game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
-    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
+    const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
+    const bn = game.boss ? game.boss.def.name : ''; if (!game.mission && bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
     if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
-    if (b) {
+    if (game.mission) { // the mission's own bar: what to keep safe, or how many lanterns are lit
+      const mb = game.mission.bar(); if (this.lastBoss < 0) { $('bossbar').classList.remove('hide'); $('bossbar').classList.add('mission'); }
+      if (mb.name !== this.lastBossName) { this.lastBossName = mb.name; document.querySelector('#bossbar .bn').textContent = mb.name; }
+      const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
+      $('bossBk').style.width = ((mb.sub || 0) * 100).toFixed(1) + '%';
+    } else if (b) {
       if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
       const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
       $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
     } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
+    // an arrow at the screen edge toward the mission's goal when it is out of sight
+    const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = $('objArrow');
+    if (fp) {
+      this.v3.set(fp.x, 1.5, fp.z).project(cam); let x = this.v3.x, y = this.v3.y; const behind = this.v3.z > 1; if (behind) { x = -x; y = -y; }
+      const out = behind || Math.abs(x) > 0.86 || Math.abs(y) > 0.8;
+      if (out !== this.oaShown) { oa.classList.toggle('hide', !out); this.oaShown = out; if (out) oa.querySelector('b').textContent = game.mission.id === 'maigo' ? '迷' : '灯'; }
+      if (out) { const k = Math.min(0.86 / Math.abs(x || 1e-3), 0.78 / Math.abs(y || 1e-3), 1); const sx = (x * k * 0.5 + 0.5) * innerWidth, sy = Math.min(innerHeight * 0.6, (-y * k * 0.5 + 0.5) * innerHeight); // kept above the stick and buttons
+        oa.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; oa.querySelector('i').style.setProperty('--a', (Math.atan2(x, y) * 180 / Math.PI).toFixed(0) + 'deg'); }
+    } else if (this.oaShown) { oa.classList.add('hide'); this.oaShown = false; }
     // floating numbers
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i]; n.t += dt;
@@ -11682,11 +11923,11 @@ class UI {
     $('change').textContent = on ? 'ロビーへ' : 'チームを変える';
     setTimeout(() => {
       if (this.app.game.state !== 'result') return;
-      $('resTitle').textContent = r.win ? 'おばけ退治 成功！' : (r.time >= TIME_LIMIT ? '時間切れ…' : '全滅してしまった…');
+      $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功！' : 'ミッション失敗…') : r.win ? 'おばけ退治 成功！' : (r.time >= TIME_LIMIT ? '時間切れ…' : '全滅してしまった…');
       $('resRank').textContent = r.win ? r.rank : 'ざんねん';
       $('resRank').style.fontSize = r.win ? '' : '40px';
       const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
-      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>到達</span>${r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
+      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
       $('resBars').innerHTML = r.party.map(p => `<div class="bar" style="--c:${p.color}"><span>${p.name}${p.kind === r.mvp ? '<span class="mvp">MVP</span>' : ''}</span><div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><span class="v">${p.dmg.toLocaleString()}${p.heal ? '<br>回復 ' + p.heal.toLocaleString() : ''}</span></div>`).join('');
       const lt = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => `<span class="mat">${MATS[m].name}<b>+${r.loot[m]}</b></span>`).join('');
@@ -11721,7 +11962,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
+  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear
@@ -11819,7 +12060,7 @@ class App {
     this.CAM = { portrait: { up: 10.5, back: 10.2, lookZ: 1.7 }, landscape: { up: 7.4, back: 8.0, lookZ: 0.5 }, boss: { up: 5.2, back: 4.4 }, lookY: 1.0 };
     Accounts.init();
     this.mode = 'title'; this.paused = false; this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); this.focus = this.party[0] || 'akari'; this.diff = 'normal';
-    this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
+    this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami'; this.mission = MISSIONS[store.get('mission', '')] ? store.get('mission', '') : null;
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
     this.friends = new Friends(this);
@@ -11856,7 +12097,7 @@ class App {
   useAccount(id) { if (!Accounts.use(id)) return; this.loadAccount(); $('acct').classList.add('hide'); this.ui.banner((Accounts.current() || {}).name + ' の記録で遊びます', 'small'); }
   loadAccount() {
     this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); if (!this.party.length) this.party = DEFAULT_PARTY.slice();
-    this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
+    this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami'; this.mission = MISSIONS[store.get('mission', '')] ? store.get('mission', '') : null;
     this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
     if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
     if (this.friends && this.friends.available()) this.friends.listen(); // each record has its own friend code
@@ -11930,13 +12171,13 @@ class App {
     this.beginPlay();
   }
   beginPlay(net) {
-    loadBossBody(this.boss); // usually read already, when the boss was picked
+    if (!(net ? net.mission : this.mission)) loadBossBody(net ? net.boss : this.boss); // usually read already, when the boss was picked
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
     if (this.party.length < 4) for (const k of HERO_ORDER) if (this.party.length < 4 && !this.party.includes(k)) this.party.push(k);
-    if (net) { this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels, boss: net.boss }); this.game.names = net.names || null; }
-    else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss }); }
+    if (net) { this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels, boss: net.boss, mission: net.mission }); this.game.names = net.names || null; }
+    else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss, mission: this.mission }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
     Sound.pauseMusic(false); Sound.music('battle', true);

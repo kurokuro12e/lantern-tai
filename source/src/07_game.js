@@ -55,6 +55,7 @@ class Game {
   clear() {
     for (const a of this.actors) a.dispose();
     for (const p of this.projectiles) Shots.release(p.shape); Shots.clearAll();
+    if (this.mission) { this.mission.dispose(); this.mission = null; } this.timeLimit = TIME_LIMIT;
     for (const t of this.telegraphs) t.remove();
     for (const z of this.zones) this.world.scene.remove(z.mesh);
     this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
@@ -67,7 +68,9 @@ class Game {
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
     this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
-    this.world.setStage(BOSSES[this.bossKind].stage);
+    const mdef = MISSIONS[opts.mission];
+    this.world.setStage(mdef ? 'town' : BOSSES[this.bossKind].stage);
+    if (mdef) { this.mission = new Mission(this, opts.mission); this.timeLimit = mdef.time + 8; this.waves = []; }
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
       const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
@@ -78,7 +81,7 @@ class Game {
     });
     this.state = 'play';
     this.stats = { waveTimes: [] };
-    this.banner('出動！ ' + STAGES[this.world.stage].name, 'big');
+    this.banner(mdef ? 'ミッション「' + mdef.name + '」\n' + mdef.goal : '出動！ ' + STAGES[this.world.stage].name, 'big');
   }
   spawnEnemy(kind, x, z) {
     const a = new Actor(this, kind, 1, x, z);
@@ -118,11 +121,12 @@ class Game {
     const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
     const downs = party.reduce((s, p) => s + p.downs, 0);
     let score = 0;
-    if (win) score = 100 - Math.max(0, (t - 180) / 4) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
+    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
-    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
-    if (win) {
+    let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
+    if (this.mission) loot = this.mission.loot(win, rank, this.diffKey === 'hard');
+    else if (win) {
       const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
       loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
       if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
@@ -130,7 +134,8 @@ class Game {
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
     const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
-    this.result = { xp, loot, win, boss: this.bossKind, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
+    this.result = { xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     this.sfx(win ? 'win' : 'lose');
     Sound.music('calm');
@@ -164,6 +169,7 @@ class Game {
       if (h.team === a.team || !h.active) continue;
       if (tl.contains(h)) this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
     }
+    if (this.mission) this.mission.teleHit(tl, a, mult);
   }
   damage(t, amt, src, o = {}) {
     if (!t.active || this.state !== 'play') return 0;
@@ -242,7 +248,7 @@ class Game {
     this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
     this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
     if (src && src.isHero) src.gauge = Math.min(100, src.gauge + t.def.gauge);
-    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4) this.loot.cloth++; }
+    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) this.loot.cloth++; }
     for (const h of this.heroes) if (h.active && h !== src) h.gauge = Math.min(100, h.gauge + t.def.gauge * 0.3);
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
@@ -322,7 +328,8 @@ class Game {
       if (p.voff) { p.voffT -= dt; const f = Math.max(0, p.voffT / 0.14); p.mesh.position.addScaledVector(p.voff, f * f); if (f <= 0) p.voff = null; }
       Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
       let dead = p.traveled > p.range;
-      for (const t of this.actors) {
+      if (this.mission && this.mission.projHit(p)) { Shots.hit(this.world.fx, p.style, p.pos, p.ang, p.color); p.landed = true; dead = true; }
+      if (!dead) for (const t of this.actors) {
         if (t.team === p.team || !t.active || p.hit.has(t)) continue;
         if (dist2(t.pos, p.pos) < (t.radius + p.radius) ** 2) {
           p.hit.add(t);
@@ -359,7 +366,8 @@ class Game {
     // remove dead enemies
     for (let i = this.actors.length - 1; i >= 0; i--) { const a = this.actors[i]; if (!a.alive && a.removeT <= 0) { a.dispose(); this.actors.splice(i, 1); } }
     // waves
-    if (this.state === 'play') {
+    if (this.mission) this.mission.update(dt);
+    else if (this.state === 'play') {
       for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; p.t -= dt; if (p.t <= 0) { this.pending.splice(i, 1); this.spawnGroup(p.kind, p.n); } }
       const enemiesLeft = this.actors.some(a => a.team === 1 && a.alive) || this.pending.length;
       if (!enemiesLeft) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 3.0; this.nextWave(); } }

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission'];
 const SAVE_VER = 3;
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
@@ -149,16 +149,25 @@ class UI {
   // ---------- bosses ----------
   // how strong a boss is, as the level the team should be: compared with the team's average level
   teamLv() { const p = this.app.party.length ? this.app.party : DEFAULT_PARTY; return Math.round(p.reduce((s, k) => s + levelOf(k).lv, 0) / p.length); }
-  recInfo(k) { const b = BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
+  recInfo(k) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
     return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
-  bossLabel(k) { const r = this.recInfo(k); return `相手<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
-  markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
-  openBoss(from) { this.bossFrom = from || 'select'; this.bossPick = from === 'online' ? this.app.online.boss : this.app.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
+  bossLabel(k) { const r = this.recInfo(k); return `${String(k).startsWith('m:') ? '任務' : '相手'}<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
+  markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
+  openBoss(from) { this.bossFrom = from || 'select'; const src = from === 'online' ? this.app.online : this.app; this.bossPick = src.mission ? 'm:' + src.mission : src.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
   renderBoss() {
-    const k = this.bossPick, b = BOSSES[k], e = ENEMIES[k];
-    $('bossList').innerHTML = BOSS_ORDER.map(x => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`; }).join('');
+    const k = this.bossPick, mi = k.startsWith('m:') ? k.slice(2) : null;
+    const card = (x, name, sub) => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''} ${x.startsWith('m:') ? 'mcard' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${name}</b><small>${sub}</small></button>`; };
+    $('bossList').innerHTML = '<div class="bhead">ボス</div>' + BOSS_ORDER.map(x => card(x, ENEMIES[x].name, BOSSES[x].title)).join('') +
+      '<div class="bhead">ミッション</div>' + MISSION_ORDER.map(x => card('m:' + x, MISSIONS[x].name, MISSIONS[x].goal)).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
     const r = this.recInfo(k);
+    if (mi) {
+      const m = MISSIONS[mi], rw = Object.keys(m.reward).map(x => MATS[x].name + '×' + m.reward[x]).join('・');
+      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="tl">制限時間 ${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}・成功でもらえる素材: ${rw}</p>`;
+      this.app.pv.mount($('bossStage'), (this.app.party[0] || 'akari'), null, true);
+      return;
+    }
+    const b = BOSSES[k], e = ENEMIES[k];
     $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
     if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
@@ -308,8 +317,9 @@ class UI {
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
     tap('bossBtn', () => this.openBoss('select'));
     tap('bossOk', () => { $('bossSel').classList.add('hide');
-      if (this.bossFrom === 'online') { A.online.boss = this.bossPick; A.online.renderLobby(); A.online.sendLobby(); }
-      else { A.boss = this.bossPick; store.set('boss', A.boss); this.markBoss(); }
+      const mi = this.bossPick.startsWith('m:') ? this.bossPick.slice(2) : null;
+      if (this.bossFrom === 'online') { A.online.mission = mi; if (!mi) A.online.boss = this.bossPick; A.online.renderLobby(); A.online.sendLobby(); }
+      else { A.mission = mi; store.set('mission', mi || ''); if (!mi) { A.boss = this.bossPick; store.set('boss', A.boss); } this.markBoss(); }
       this.closeModalStage(); });
     tap('howBtn', () => $('howto').classList.remove('hide'));
     tap('howBtn2', () => $('howto').classList.remove('hide'));
@@ -428,8 +438,8 @@ class UI {
     $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
-    this.revShown = null; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
-    $('bossbar').classList.add('hide');
+    this.revShown = null; $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
     this.nums.forEach(n => { n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
@@ -464,17 +474,31 @@ class UI {
       const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
       if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
     }
-    const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+    const left = Math.max(0, (game.mission ? game.mission.def.time : TIME_LIMIT) - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
-    const wv = game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
-    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
+    const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
+    const bn = game.boss ? game.boss.def.name : ''; if (!game.mission && bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
     if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
-    if (b) {
+    if (game.mission) { // the mission's own bar: what to keep safe, or how many lanterns are lit
+      const mb = game.mission.bar(); if (this.lastBoss < 0) { $('bossbar').classList.remove('hide'); $('bossbar').classList.add('mission'); }
+      if (mb.name !== this.lastBossName) { this.lastBossName = mb.name; document.querySelector('#bossbar .bn').textContent = mb.name; }
+      const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
+      $('bossBk').style.width = ((mb.sub || 0) * 100).toFixed(1) + '%';
+    } else if (b) {
       if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
       const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
       $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
     } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
+    // an arrow at the screen edge toward the mission's goal when it is out of sight
+    const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = $('objArrow');
+    if (fp) {
+      this.v3.set(fp.x, 1.5, fp.z).project(cam); let x = this.v3.x, y = this.v3.y; const behind = this.v3.z > 1; if (behind) { x = -x; y = -y; }
+      const out = behind || Math.abs(x) > 0.86 || Math.abs(y) > 0.8;
+      if (out !== this.oaShown) { oa.classList.toggle('hide', !out); this.oaShown = out; if (out) oa.querySelector('b').textContent = game.mission.id === 'maigo' ? '迷' : '灯'; }
+      if (out) { const k = Math.min(0.86 / Math.abs(x || 1e-3), 0.78 / Math.abs(y || 1e-3), 1); const sx = (x * k * 0.5 + 0.5) * innerWidth, sy = Math.min(innerHeight * 0.6, (-y * k * 0.5 + 0.5) * innerHeight); // kept above the stick and buttons
+        oa.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; oa.querySelector('i').style.setProperty('--a', (Math.atan2(x, y) * 180 / Math.PI).toFixed(0) + 'deg'); }
+    } else if (this.oaShown) { oa.classList.add('hide'); this.oaShown = false; }
     // floating numbers
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i]; n.t += dt;
@@ -537,11 +561,11 @@ class UI {
     $('change').textContent = on ? 'ロビーへ' : 'チームを変える';
     setTimeout(() => {
       if (this.app.game.state !== 'result') return;
-      $('resTitle').textContent = r.win ? 'おばけ退治 成功！' : (r.time >= TIME_LIMIT ? '時間切れ…' : '全滅してしまった…');
+      $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功！' : 'ミッション失敗…') : r.win ? 'おばけ退治 成功！' : (r.time >= TIME_LIMIT ? '時間切れ…' : '全滅してしまった…');
       $('resRank').textContent = r.win ? r.rank : 'ざんねん';
       $('resRank').style.fontSize = r.win ? '' : '40px';
       const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
-      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>到達</span>${r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
+      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
       $('resBars').innerHTML = r.party.map(p => `<div class="bar" style="--c:${p.color}"><span>${p.name}${p.kind === r.mvp ? '<span class="mvp">MVP</span>' : ''}</span><div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><span class="v">${p.dmg.toLocaleString()}${p.heal ? '<br>回復 ' + p.heal.toLocaleString() : ''}</span></div>`).join('');
       const lt = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => `<span class="mat">${MATS[m].name}<b>+${r.loot[m]}</b></span>`).join('');
@@ -576,7 +600,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
+  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear

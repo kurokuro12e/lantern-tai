@@ -435,6 +435,13 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 .pm .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:340px){ .pm .nm small{display:none}.crests{gap:3px}.crest{width:52px} }
 @media (max-width:340px){ .logo h1{font-size:46px}.crest{width:56px}.crest i{width:40px;height:40px}.big{min-width:170px} }
+.bosslist .bhead{grid-column:1/-1;font:400 16px var(--brush);color:var(--ink);margin:4px 0 -2px;display:flex;align-items:center;gap:6px}.bosslist .bhead::before{content:"";width:9px;height:9px;background:var(--shu);transform:rotate(45deg)}
+.bcard.mcard{background:var(--grain),linear-gradient(#5a3a14,#3a240c)}.bcard.mcard.on{background:var(--grain),linear-gradient(#b8781a,#7a4a0c)}
+#bossbar.mission .bt i{background:linear-gradient(#ffd86a,#e0a040)}#bossbar.mission .bk i{background:#8dffb5}
+#objArrow{position:fixed;left:0;top:0;z-index:8;pointer-events:none;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center}
+#objArrow i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.95),rgba(224,150,40,.9));box-shadow:0 0 14px rgba(255,190,90,.8),0 0 0 2px #3a2408}
+#objArrow i::after{content:"";position:absolute;left:50%;top:-11px;margin-left:-8px;border:8px solid transparent;border-bottom:12px solid #ffd86a;transform-origin:50% 33px;transform:rotate(var(--a,0deg))}
+#objArrow b{position:relative;font:400 20px/1 var(--brush);color:#3a2408}
 @media (prefers-reduced-motion:reduce){.seal,#bSp.ready .ico,#bSp.ready .flame,.ab.rdy,#banner.on{animation:none}}
 </style>
 </head>
@@ -490,6 +497,7 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 <div id="banner"></div>
 <div id="cutin"><div class="strip"></div><div class="lines"></div><img id="cutFace" alt=""><div class="tx"><small id="cutWho"></small><b id="cutMove"></b></div></div>
 <div id="flash"></div>
+<div id="objArrow" class="hide"><i></i><b></b></div>
 <div id="bossIntro" class="hide"><div class="bi-band"></div><div class="bi-tx"><small id="biTitle"></small><b id="biName"></b><i id="biStars"></i></div></div>
 <div id="hurt"></div>
 

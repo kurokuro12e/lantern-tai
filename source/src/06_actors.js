@@ -540,6 +540,7 @@ class HeroAI {
       }
     }
     this.reviving = false;
+    if (g.mission && g.state === 'play') { const goal = g.mission.aiGoal(a, foes); if (goal) { this.moveTo(goal, 0.7); return; } } // light a lantern, stay by the lost child
     if (!foes.length) { // regroup
       const p = g.player || a; if (p !== a && dist(p.pos, a.pos) > 3) this.moveTo(p.pos, 2.5); else { inp.mx = inp.mz = 0; }
       return;
@@ -606,6 +607,7 @@ class EnemyAI {
     const a = this.a, g = a.game;
     const tank = g.heroes.find(h => h.active && h.taunt > 0 && dist(h.pos, a.pos) < 14);
     if (tank) return tank;
+    const mt = g.mission && g.mission.pickTarget(a); if (mt) return mt; // a mission's lantern or lost child
     let best = null, bs = 1e9;
     for (const h of g.heroes) { if (!h.active) continue; const s = dist(h.pos, a.pos) + (h.isPlayer ? -1.5 : 0) + rnd() * 2; if (s < bs) { bs = s; best = h; } }
     return best;
@@ -617,6 +619,7 @@ class EnemyAI {
     const t = a.target;
     inp.mx = inp.mz = 0;
     if (!t || a.lock > 0) return;
+    if (t.idle) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z, l = Math.hypot(dx, dz); if (l > t.radius) { inp.mx = dx / l * 0.6; inp.mz = dz / l * 0.6; } else if (this.retarget > 0.6) this.retarget = 0.6; return; } // haunting a dark lantern
     const dd = dist(t.pos, a.pos) - t.radius - a.radius * 0.5;
     if (dd <= d.range && a.cd.atk <= 0) { this.attack(t); return; }
     const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z, l = Math.hypot(dx, dz) || 1;
