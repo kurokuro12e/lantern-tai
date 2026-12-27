@@ -187,7 +187,7 @@ const HeroKit = {
       a.act(['slash1', 'slash2', 'slash3'][i], lock, [[heavy ? 0.22 : 0.08, () => {
         a.vx += Math.sin(a.facing) * 5; a.vz += Math.cos(a.facing) * 5;
         const n = a.game.melee(a, heavy ? 2.8 : 2.4, heavy ? 2.6 : 2.2, heavy ? 2.0 : 1.0, { knock: heavy ? 6 : 1.5, stagger: true, heavy });
-        a.game.world.fx.slash(a.pos, a.facing, heavy ? 0xffb03a : 0xfff0c8, heavy ? 2.6 : 2.1, i === 1);
+        a.game.world.fx.slash(a.pos, a.facing, heavy ? 0x9a86ff : 0xd9d4ff, heavy ? 2.6 : 2.1, i === 1);
         a.game.sfx(heavy ? 'heavy' : 'slash');
         if (heavy && n) a.game.shake(0.25);
       }]], { move: 0.25 });
@@ -200,7 +200,7 @@ const HeroKit = {
       const ev = [];
       for (let k = 0; k < 6; k++) ev.push([k * 0.05, () => {
         a.game.melee(a, 1.7, TAU, 2.6, { knock: 4, stagger: true, hitSet, heavy: true, noFace: true });
-        a.game.world.fx.burst(a.pos.clone().setY(0.8), 0xff7a3a, 4, 2, 1, 0.35);
+        a.game.world.fx.burst(a.pos.clone().setY(0.8), 0xb3a4ff, 4, 2, 1, 0.35);
       }]);
       ev.push([0.3, () => { a.dashing = false; a.vx *= 0.2; a.vz *= 0.2; }]);
       a.act('dash', 0.38, ev, { state: 'skill' });
@@ -212,14 +212,14 @@ const HeroKit = {
       const ev = [];
       for (let k = 0; k < 12; k++) ev.push([0.1 + k * 0.17, () => {
         a.game.aoe(a, a.pos, 3.8, 0.8, { knock: 1.5, stagger: true });
-        a.game.world.fx.ring(a.pos, 0xff8a3a, 1, 3.8, 0.25, 0.8);
-        a.game.world.fx.burst(a.pos.clone().setY(0.8), 0xffb03a, 6, 6, 1, 0.4);
+        a.game.world.fx.ring(a.pos, 0x8f7bff, 1, 3.8, 0.25, 0.8);
+        a.game.world.fx.burst(a.pos.clone().setY(0.8), 0x9a86ff, 6, 6, 1, 0.4);
         a.game.sfx('slash');
       }]);
       ev.push([2.2, () => {
         a.game.aoe(a, a.pos, 5, 3.2, { knock: 9, stagger: true, heavy: true, breakMul: 2 });
-        a.game.world.fx.ring(a.pos, 0xffd04a, 1, 5.5, 0.5); a.game.world.fx.pillar(a.pos, 0xff7a3a, 7, 1.5, 0.6);
-        a.game.world.fx.burst(a.pos.clone().setY(1), 0xffb03a, 30, 9, 4, 0.7, true);
+        a.game.world.fx.ring(a.pos, 0xc8b8ff, 1, 5.5, 0.5); a.game.world.fx.pillar(a.pos, 0xb3a4ff, 7, 1.5, 0.6);
+        a.game.world.fx.burst(a.pos.clone().setY(1), 0x9a86ff, 30, 9, 4, 0.7, true);
         a.game.shake(0.6); a.game.hitstop(0.08); a.game.sfx('stomp');
       }]);
       a.act('spin', 2.35, ev, { move: 0.65, state: 'special' });

@@ -2,16 +2,17 @@
 const PACK = { t: 'pack', c: 0x6b4a2f, glow: 0xffd77a };
 const MODELS = {
   // ----- heroes: a night-watch troupe in festival and travel clothes -----
-  akari: { // attacker: fox spirit swordsman with a flame-tipped tail ("ホムラ")
-    P: { tail: 0.75, headR: 0.3, thigh: 0.36, shin: 0.34, torso: 0.5, upper: 0.28, fore: 0.26, shoulderW: 0.23, earX: 0.5, earY: 0.5, foot: [0.1, 0.075, 0.21] },
-    colors: { body: 0xf6efe0, skin: 0xe8893a, arm: 0xc8361e, fore: 0xe8893a, leg: 0x23253a, shin: 0xf6efe0, foot: 0x3a2618, sole: 0x1b1612, belt: 0x1b1612, hand: 0xfff1dc, tail: 0xe8893a, tailTip: 0xfff6e8 },
-    st: { arm: { sleeve: { to: 0.5, flare: 0.35 } }, tail: { t: 'brush', curl: 0.25, r: 0.3 }, waist: 0.8, chest: 1.05, shinFrom: 0.62, wrap: 0x1b1612 },
-    face: { jaw: 0.24, cheek: 0.1, chin: 0.03, brow: 0.03, muzzle: { len: 0.55, w: 0.33, h: 0.24, y: -0.2, drop: 0.07, sharp: 1.25, c: 0xfff6e8 }, lower: { c: 0xfff6e8, y: -0.32, z: 0.2 }, nose: { c: 0x1b1612, w: 0.08, h: 0.06 }, mouth: { t: 'smirk', y: -0.52, w: 0.12 } },
-    head: [{ t: 'ears2', style: 'fox', c: 0xe8893a, c2: 0xfff1dc, tip: 0x3a2618, h: 0.85, w: 0.3, tilt: 0.3 }, { t: 'locks', style: 'cheek', c: 0xfff6e8, n: 2, len: 0.06, r: 0.13 }, { t: 'hachimaki', c: 0xf6f1e6 }],
-    body: [PACK, { t: 'happi', c: 0xc8361e, trim: 0xf6f1e6 }],
-    eyes: { style: 'sharp', size: 0.155, tall: 1.0, x: 0.37, y: 0.05, color: 0xa8400e, color2: 0xffb446, tilt: 0.22, brow: { c: 0xb83a1a, ang: -0.32 } },
-    props: [{ bone: 'handR', t: 'katana' }, { bone: 'tailTip', t: 'flame', c: 0xffb040, s: 1.2 }],
-    idle: { weight: -1, knee: 0.3, head: [0.06, 0.18, 0.05], armR: [-0.55, 0, -0.2], foreR: [-0.75, 0, 0], armL: [0.12, 0, 0.3], foreL: [-0.45, 0, 0], chest: [0, -0.15, 0] }, gait: { stride: 1.7, bounce: 1.0, arm: 1.0, sway: 1.0 },
+  akari: { // attacker: a silver nine-tailed fox with a crescent on the brow (name in HEROES.akari); the painted body is fox.glb, this is the light one for slow phones
+    P: { tail: 0.8, headR: 0.29, thigh: 0.38, shin: 0.36, torso: 0.52, upper: 0.29, fore: 0.27, shoulderW: 0.24, earX: 0.5, earY: 0.5, foot: [0.1, 0.075, 0.21] },
+    colors: { body: 0xd8d4e8, skin: 0xd8d4e8, arm: 0x3a2a5a, fore: 0xd8d4e8, leg: 0x2a2040, shin: 0xd8d4e8, foot: 0x6a5a8a, belt: 0x1b1428, hand: 0xd8d4e8, tail: 0xe4e0f0, tailTip: 0x4a3a7a },
+    st: { leg: 'paw', foot: 'paw', hand: 'paw', arm: { sleeve: { to: 0.55, flare: 0.4 } }, tail: { t: 'brush', curl: 0.3, r: 0.32 }, waist: 0.78, chest: 1.08 },
+    face: { jaw: 0.28, cheek: 0.06, cheekbone: 0.06, chin: 0.04, brow: 0.05, muzzle: { len: 0.6, w: 0.3, h: 0.22, y: -0.2, drop: 0.07, sharp: 1.35, c: 0xf4f2fa }, lower: { c: 0xf4f2fa, y: -0.32, z: 0.2 }, nose: { c: 0x2a2040, w: 0.08, h: 0.06 }, mouth: { t: 'smirk', y: -0.52, w: 0.12 } },
+    head: [{ t: 'ears2', style: 'fox', c: 0xd8d4e8, c2: 0xf4f2fa, tip: 0x4a3a7a, h: 0.9, w: 0.3, tilt: 0.3 }, { t: 'locks', style: 'cheek', c: 0xf4f2fa, n: 2, len: 0.08, r: 0.14 }, { t: 'moon', c: 0xc8b8ff }],
+    body: [PACK, { t: 'happi', c: 0x3a2a5a, trim: 0xc8b8ff, len: 0.22 }],
+    eyes: { style: 'sharp', size: 0.15, tall: 0.85, x: 0.37, y: 0.05, iris: 0.66, color: 0x6a4ac8, color2: 0xc8b8ff, tilt: 0.3, brow: { c: 0x4a3a7a, ang: -0.4 } },
+    props: [{ bone: 'handR', t: 'claw', s: 0.8, c: 0xe8e4f4 }, { bone: 'handL', t: 'claw', s: 0.8, c: 0xe8e4f4 }, { bone: 'tailTip', t: 'flame', c: 0xb8a8ff, s: 1.0 }],
+    idle: { weight: -1, knee: 0.3, head: [0.06, 0.18, 0.05], armR: [-0.4, 0, -0.35], foreR: [-0.9, 0, 0], armL: [-0.3, 0, 0.35], foreL: [-0.8, 0, 0], chest: [0.05, -0.15, 0] },
+    gait: { stride: 1.8, bounce: 0.9, arm: 0.9, sway: 1.0, crouch: 0.08 },
   },
   iwao: { // tank: tanuki guardian in drum armour ("ドンベエ")
     P: { bodyW: 0.34, bodyD: 0.3, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.16, shin: 0.14, torso: 0.36, headR: 0.4, belly: 1.25, upper: 0.18, fore: 0.16, tail: 0.5, foot: [0.13, 0.09, 0.2], earX: 0.6, earY: 0.58 }, scale: 0.92,
@@ -199,8 +200,8 @@ function heroModelDef(k, ids) {
 
 // gameplay definitions
 const HEROES = {
-  akari: { name: 'ホムラ', skillDesc: '前へ一気に突っこんで斬る', specialDesc: '回転斬りで周りの敵をまとめて斬る', role: 'アタッカー', color: '#e8553c', hp: 950, atk: 62, spd: 6.4, radius: 0.45,
-    desc: '狐火をまとう刀使いの狐。素早い連続斬りで切りこむ。', skill: 'ほむら突き', special: 'ぐれんつむじ', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
+  akari: { name: 'ヨイヅキ', skillDesc: '低く走りぬけ、通り道の敵を爪で切る', specialDesc: '九本の尾を広げて回り、周りの敵をまとめて切る', role: 'アタッカー', color: '#8f84e0', hp: 950, atk: 62, spd: 6.4, radius: 0.45,
+    desc: '額に三日月をもつ銀の九尾。静かに近づき、爪と九本の尾で切りこむ。', skill: '宵ばしり', special: '九尾の月輪', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
   iwao: { name: 'ドンベエ', skillDesc: '敵を引きつけ、受けるダメージを大きく減らす', specialDesc: '地面をゆらして敵を気絶させ、仲間に守りの壁を張る', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
     desc: '太鼓のよろいを着た狸。敵を引きつけて仲間を守る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
   mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.42,

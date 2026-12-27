@@ -133,14 +133,19 @@ class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) {
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
 // textured bodies: game kind -> character file (bodies arrive from loadBodies; slow phones keep the procedural ones)
-const TEX_BODIES = {}, TEX_KINDS = { iwao: 'donbee', yabure: 'lantern' };
+const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern' };
 function buildModel(def) {
   const tb = TEX_BODIES[def.id];
   if (tb && !def.noGlb && typeof CHARACTERS !== 'undefined') {
     const c = CHARACTERS[TEX_KINDS[def.id]], m = buildTexturedModel({ THREE, toonGradient }, tb, Object.assign({}, c, { scale: (def.texScale || c.scale || 1) * (def.scale || 1) / (def.scale || 1) }));
     m.textured = true;
     // equipped weapons and charms still show in hand (the picture has none of its own)
-    (def.props || []).forEach(pr => { if (!pr.gear || !m.bones[pr.bone]) return; const obj = makeProp(pr, m.P); if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s); if (obj) m.bones[pr.bone].add(obj); });
+    // a character with claws (the fox) carries an equipped weapon at the hip instead of in the hand
+    const atHip = c.weaponAtHip ?? TEX_KINDS[def.id] === 'fox';
+    (def.props || []).forEach(pr => { if (!pr.gear) return; const hand = pr.bone === 'handR' || pr.bone === 'handL', bone = atHip && hand ? 'hips' : pr.bone; if (!m.bones[bone]) return;
+      const obj = makeProp(pr, m.P); if (!obj) return; if (pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
+      if (atHip && hand) { obj.position.set(pr.bone === 'handR' ? -0.24 : 0.24, -0.02, -0.04); obj.rotation.set(Math.PI * 0.82, 0, pr.bone === 'handR' ? 0.12 : -0.12); }
+      m.bones[bone].add(obj); });
     return m;
   }
   DETAIL_NOW = MODEL_DETAIL * (def.detail ?? 1);
@@ -252,6 +257,7 @@ function buildModelInner(def) {
       add(curveLoft(pts, t => (a.w ?? 0.16) * R * Math.pow(1 - t, 0.9), { n: 10, m: 8, cap0: 0 }), (v, i, geo) => a.c2 != null && geo.attributes.lt.getX(i) < 0.18 ? a.c2 : a.c, H); });
     if (a.t === 'nose2') { const s0 = surf([0, a.y ?? -0.06, 1], -0.06), L = (a.l ?? 0.8) * R, r0 = (a.r ?? 0.13) * R;
       add(curveLoft([s0.p, s0.p.clone().add(_V3(0, L * 0.05, L * 0.5)), s0.p.clone().add(_V3(0, L * (a.up ?? 0.12), L))], t => r0 * (1 - 0.4 * t), { n: 10, m: 10, cap0: 0, cap1: r0 * 0.7 }), a.c, H, null, 0.45); }
+    if (a.t === 'moon') { const q = surf([0, 0.42, 0.9], 0.01); add(new THREE.TorusGeometry(1, 0.22, 4, 14, Math.PI * 1.1), a.c, H, decalM(q.p, q.n, R * 0.13, R * 0.13, R * 0.05, -Math.PI * 0.05), 0); }
     if (a.t === 'leaf') { // a little leaf on the head (a tanuki's shape-changing charm)
       const b = surf([0.12, 0.98, 0.1], -0.02).p, L = R * 0.7;
       const g = curveLoft([b, b.clone().add(_V3(L * 0.15, L * 0.35, -L * 0.05)), b.clone().add(_V3(L * 0.1, L * 0.75, -L * 0.25)), b.clone().add(_V3(-L * 0.05, L * 1.0, -L * 0.5))],
