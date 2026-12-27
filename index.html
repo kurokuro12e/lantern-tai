@@ -10880,6 +10880,9 @@ class App {
     this.ui = new UI(this);
     this.game = this.local = new Game({ ui: this.ui });
     this.camPos = new THREE.Vector3(0, 12, 18); this.camLook = new THREE.Vector3();
+    // battle camera: height (up) and distance behind the player (back). Lower 'up' for a flatter view.
+    // (before 13:10 Dec 27: portrait up 16 back 13, landscape up 11 back 10, lookY 0.8)
+    this.CAM = { portrait: { up: 14, back: 13.8 }, landscape: { up: 9.6, back: 10.6 }, boss: { up: 3, back: 2.5 }, lookY: 1.0 };
     Accounts.init();
     this.mode = 'title'; this.paused = false; this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); this.focus = this.party[0] || 'akari'; this.diff = 'normal';
     this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
@@ -11055,13 +11058,13 @@ class App {
   }
   followCam(dt) {
     const g = this.game, p = g.player || g.heroes[0]; if (!p) return;
-    const portrait = this.portrait;
-    let back = portrait ? 13 : 10, up = portrait ? 16 : 11;
-    if (g.boss && g.boss.alive) { back += 2.5; up += 3; }
+    const portrait = this.portrait, C = this.CAM[portrait ? 'portrait' : 'landscape'];
+    let back = C.back, up = C.up;
+    if (g.boss && g.boss.alive) { back += this.CAM.boss.back; up += this.CAM.boss.up; }
     const tx = p.pos.x, tz = p.pos.z + (portrait ? 1.5 : 0.5);
     const k = 1 - Math.exp(-dt * 5);
     this.camPos.x = lerp(this.camPos.x, tx, k); this.camPos.y = lerp(this.camPos.y, up, k); this.camPos.z = lerp(this.camPos.z, tz + back, k);
-    this.camLook.x = lerp(this.camLook.x, tx, k); this.camLook.y = 0.8; this.camLook.z = lerp(this.camLook.z, tz - (portrait ? 1.2 : 0.4), k);
+    this.camLook.x = lerp(this.camLook.x, tx, k); this.camLook.y = this.CAM.lookY; this.camLook.z = lerp(this.camLook.z, tz - (portrait ? 1.2 : 0.4), k);
     const s = g.shakeV * 0.6;
     this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * s, this.camPos.y + (Math.random() - 0.5) * s, this.camPos.z + (Math.random() - 0.5) * s);
     this.camera.lookAt(this.camLook);
