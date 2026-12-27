@@ -284,6 +284,13 @@ class Game {
     Shots.launch(this.world.fx, style, p.mesh.position, p.ang, o.color);
     this.projectiles.push(p);
   }
+  // a calm green ring showing where to stand (ヒサメ's white world), drawn for `life` seconds
+  safeMark(x, z, r0, r1, life, record = true) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.01, r0), r1, 48), new THREE.MeshBasicMaterial({ color: 0x6dffa8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.07, z); m.userData.ownGeo = true;
+    this.world.fx.timed(m, life, (mm, f) => { mm.material.opacity = (0.22 + 0.16 * Math.sin(this.time * 9)) * Math.min(1, f * 4); });
+    if (record && this.netLog) this.rec('m', Math.round(x * 10), Math.round(z * 10), Math.round(r0 * 10), Math.round(r1 * 10), Math.round(life * 100));
+  }
   telegraph(o) { const t = new Telegraph(this, o); t.id = ++this.uid; this.telegraphs.push(t); if (o.hurts === 0) this.sfx('warn'); return t; }
   addZone(z) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(z.r, 40), new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));

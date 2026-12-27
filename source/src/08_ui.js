@@ -161,6 +161,7 @@ class UI {
     const r = this.recInfo(k);
     $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
+    if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
   }
   closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
   markCard() {

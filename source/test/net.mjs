@@ -1,6 +1,6 @@
 import { Game, MirrorGame, seedRandom } from './core.mjs';
 seedRandom(7);
-const host = new Game(); host.start({ party: ['akari', 'yuki', 'iwao', 'mint'], leader: 'akari' }, 'normal', { guestHero: 'yuki', autopilot: true });
+const host = new Game(); host.start({ party: ['akari', 'yuki', 'iwao', 'mint'], leader: 'akari' }, 'normal', { guestHero: 'yuki', autopilot: true, boss: process.env.BOSS || 'kurayami', levels: process.env.LV ? Object.fromEntries(['akari', 'yuki', 'iwao', 'mint'].map(k => [k, +process.env.LV])) : undefined });
 host.enableNet();
 const mirror = new MirrorGame({});
 // guest is driven by a scripted input: walk around and attack, press skill sometimes

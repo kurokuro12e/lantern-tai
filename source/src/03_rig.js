@@ -133,7 +133,8 @@ class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) {
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
 // textured bodies: game kind -> character file (bodies arrive from loadBodies; slow phones keep the procedural ones)
-const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern', mint: 'kappa', sora: 'tengu' };
+const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern', mint: 'kappa', sora: 'tengu', gantetsu: 'oni', hisame: 'hisame' };
+const TEX_LATER = new Set(['gantetsu', 'hisame']); // boss bodies: read only when that boss is chosen
 function buildModel(def) {
   const tb = TEX_BODIES[def.id];
   if (tb && !def.noGlb && typeof CHARACTERS !== 'undefined') {

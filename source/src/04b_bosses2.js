@@ -1,0 +1,71 @@
+// ===== new bosses made from the user's own pictures: 荒縄のガンテツ (red oni) and 氷梅御前ヒサメ (snow woman) =====
+// numbers, stories and attacks from the 3D thread's new_bosses.js; their thrown rocks and plum petals use the shot shapes
+
+Object.assign(ENEMIES, {
+  hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
+  gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
+});
+Object.assign(BOSSES, {
+  hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
+    moves: ['梅吹雪', '氷柱の道', '白い世界', '袖のひと払い'], mat: 'crystal', mat2: 'cloth',
+    patterns: { 1: ['sweep', 'petals', 'icepath', 'charge'], 2: ['sweep', 'petals', 'icepath', 'whiteout', 'charge', 'slam'], 3: ['petals', 'icepath', 'whiteout', 'slam', 'charge', 'combo'] } },
+  gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
+    moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
+    patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
+});
+
+function newBossPattern(ai, p, t, sp, circleAt) {
+  const a = ai.a, g = a.game, alive = () => g.heroes.filter(h => h.active);
+  if (p === 'shiko') { // stamps two or three times; each stamp sends a ring out, near, far, then near again
+    const n = ai.phase >= 2 ? 3 : 2, gap = 1.25 * sp, ev = []; a.tele = [];
+    for (let k = 0; k < n; k++) {
+      const at = 0.95 * sp + k * gap, far = k % 2 === 1;
+      a.tele.push(g.telegraph({ owner: a, shape: far ? 'donut' : 'circle', x: a.pos.x, z: a.pos.z, r0: far ? 5.2 : 0, r: far ? 12 : 5.6, delay: at, hurts: 0, layer: k, color: 0xffa24a,
+        onFire: tl => { g.teleHit(tl, a, 1.05, { knock: 7 }); g.world.fx.ring(a.pos, 0xffc27a, far ? 5 : 1, far ? 12 : 5.6, 0.45); g.world.fx.burst(a.pos.clone().setY(0.3), 0xa08070, 22, 8, 3, 0.7); g.shake(0.5); g.sfx('stomp'); } }));
+      ev.push([Math.max(0, at - 0.52), () => { a.anim.setLoop(null); a.anim.play('stomp'); }]); // the foot lands 0.52 s into the move
+    }
+    ev.push([0.95 * sp + n * gap, () => a.tele = null]);
+    a.act(null, 0.95 * sp + n * gap + 0.2, ev);
+  }
+  if (p === 'rocks') { // tears a rock out of the ground and throws it where a hero stands; it bursts there
+    const n = ai.phase === 3 ? 3 : ai.phase === 2 ? 2 : 1, step = 1.0 * sp, ev = [];
+    for (let k = 0; k < n; k++) {
+      ev.push([k * step, () => { const h = alive()[k % Math.max(1, alive().length)] || t; ai.rockAt = { x: h.pos.x, z: h.pos.z }; a.faceTo(h.pos); a.anim.setLoop('windup'); circleAt(h.pos.x, h.pos.z, 3.0, step + 0.35, 1.25, { layer: k, color: 0xffa24a }); }]);
+      ev.push([k * step + step * 0.72, () => { a.anim.setLoop(null); a.anim.play('throw'); g.sfx('enemyShot'); const q = ai.rockAt, from = a.forward(1.5).setY(3.2);
+        Shots.lob(g, from, q, step * 0.28 + 0.35, 'rock', 1.1); }]); // lands as the circle under it fires
+    }
+    a.act(null, n * step + 0.7, ev);
+  }
+  if (p === 'rockfall') { // lifts both fists; rocks shaken loose from the peak come down around the heroes
+    a.anim.play('pray'); g.sfx('roar'); g.banner('岩がふってくる！', 'warn');
+    const n = ai.phase === 3 ? 15 : 10, ev = [];
+    for (let i = 0; i < n; i++) ev.push([0.35 + i * 0.2, () => { const h = alive()[i % Math.max(1, alive().length)] || t; const x = clamp(h.pos.x + rr(-2.6, 2.6), -17, 17), z = clamp(h.pos.z + rr(-2.6, 2.6), -17, 17); circleAt(x, z, 2.2, 1.1, 0.95, { layer: i % 4, color: 0xffa24a });
+      g.later(0.62, [[0, () => Shots.fall(g, { x, z }, 'rock', true, { life: 0.48, height: 9, scale: 1.25 })]]); }]);
+    a.act(null, 0.35 + n * 0.2 + 0.4, ev);
+  }
+  if (p === 'petals') { // plum petals turn out of her raised hand in slow spirals; walk between the arms
+    a.anim.play('pray'); g.banner('梅吹雪', 'warn'); const arms = ai.phase === 3 ? 5 : ai.phase === 2 ? 4 : 3, turns = 16, dir = rnd() < 0.5 ? 1 : -1, base = a.facing, ev = [];
+    for (let i = 0; i < turns; i++) ev.push([0.42 + i * 0.13, () => { for (let k = 0; k < arms; k++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: base + k / arms * TAU + dir * i * 0.17, speed: 6.4, radius: 0.5, range: 20, mult: 0.22, color: i % 4 === 0 ? 0xffffff : 0xff6f86, size: 0.34, style: 'petal' }); if (i % 4 === 0) g.sfx('enemyShot'); }]);
+    a.act(null, 0.42 + turns * 0.13 + 0.5, ev);
+  }
+  if (p === 'icepath') { // pillars of ice run along the ground from her to the heroes, one after the other
+    const hs = alive().slice(0, ai.phase === 1 ? 2 : 4), ev = [], n = 6, w = 0.75 * sp; a.anim.setLoop('windup'); if (hs[0]) a.faceTo(hs[0].pos); a.tele = [];
+    hs.forEach((h, j) => { const f = angTo(a.pos, h.pos); for (let k = 0; k < n; k++) { const r = 2.6 + k * 2.3; a.tele.push(circleAt(clamp(a.pos.x + Math.sin(f) * r, -17, 17), clamp(a.pos.z + Math.cos(f) * r, -17, 17), 1.35, w + k * 0.13 + j * 0.1, 0.85, { layer: (j + k) % 4, color: 0x8fd0ff })); } });
+    ev.push([Math.max(0, w - 0.36), () => { a.anim.setLoop(null); a.anim.play('slam'); }]); ev.push([w + n * 0.13 + 0.4, () => a.tele = null]);
+    a.act(null, w + n * 0.13 + 0.7, ev);
+  }
+  if (p === 'whiteout') { // the whole plaza turns white; the only calm place is right beside her, then that freezes too
+    a.anim.setLoop('windup'); g.banner('白い世界！ ヒサメのそばへ', 'warn'); const w = 2.1 * sp; a.tele = [];
+    const safe = g.safeMark && g.safeMark(a.pos.x, a.pos.z, 0, 5, w);   // a calm green ring where to stand
+    a.tele.push(g.telegraph({ owner: a, shape: 'donut', x: a.pos.x, z: a.pos.z, r0: 5, r: 18, delay: w, hurts: 0, color: 0xbfe6ff, onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.15, { knock: 4, slow: 2.5 }); g.world.fx.ring(a.pos, 0xe6f6ff, 5, 18, 0.7); g.world.fx.burst(a.pos.clone().setY(2), 0xffffff, 46, 14, 3, 1.0, true); g.shake(0.4); g.sfx('stomp');
+      if (!a.alive || a.stun > 0) return;
+      g.banner('今度は外へ！', 'warn'); g.safeMark && g.safeMark(a.pos.x, a.pos.z, 5.6, 9, 1.15);
+      const inner = g.telegraph({ owner: a, shape: 'circle', x: a.pos.x, z: a.pos.z, r: 5.2, delay: 1.15, hurts: 0, layer: 1, color: 0x8fd0ff, onFire: tl => { g.teleHit(tl, a, 1.1, { knock: 7, slow: 2.5 }); g.world.fx.ring(a.pos, 0xbfe6ff, 1, 5.4, 0.5); g.sfx('stomp'); } });
+      if (a.tele) a.tele.push(inner); } }));
+    a.act(null, w + 1.7, [[w + 1.3, () => a.tele = null]]);
+  }
+}
+
+// stand-ins when the painted body cannot be loaded (both are loaded only when the boss is chosen)
+MODELS.gantetsu = Object.assign({}, MODELS.raigou, { id: 'gantetsu', scale: (MODELS.raigou.scale || 1) * 0.88 });
+MODELS.hisame = Object.assign({}, MODELS.raigou, { id: 'hisame', style: 'ghost' });

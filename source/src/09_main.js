@@ -197,6 +197,7 @@ class App {
     this.beginPlay();
   }
   beginPlay(net) {
+    loadBossBody(this.boss); // usually read already, when the boss was picked
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
@@ -309,19 +310,38 @@ class App {
 
 // ---------- smoothed bodies (made in Blender, stored as .glb) ----------
 // Loaded after the game starts; until then, and on slower phones, the procedural bodies are used.
+// a .glb by name: embedded in the one-file page, or fetched next to it
+const glbBuf = async k => {
+  if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+  const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
+};
+let texLoader = null; const texPending = {};
+async function getTexLoader() {
+  if (texLoader) return texLoader;
+  const { GLTFLoader, MeshoptDecoder } = GLTF_VENDOR; await MeshoptDecoder.ready;
+  texLoader = new GLTFLoader(); texLoader.setMeshoptDecoder(MeshoptDecoder); return texLoader;
+}
+// a boss's painted body, read the first time that boss is chosen (also on slow phones: it is one model)
+function loadBossBody(kind) {
+  if (!TEX_LATER.has(kind)) return Promise.resolve(false);
+  if (TEX_BODIES[kind]) return Promise.resolve(true);
+  const file = TEX_KINDS[kind]; if (!GLB_KINDS.includes(file) || typeof bodyFromGLTF === 'undefined') return Promise.resolve(false);
+  return texPending[kind] || (texPending[kind] = (async () => {
+    try { const body = bodyFromGLTF({ THREE }, await (await getTexLoader()).parseAsync(await glbBuf(file), ''));
+      if (!body.map || !body.map.image) return false; TEX_BODIES[kind] = body; if (window.__bodies) window.__bodies.push(kind); return true;
+    } catch (e) { delete texPending[kind]; return false; }
+  })());
+}
 async function loadBodies(app) {
   // a phone that had to drop to the lowest picture quality last time keeps the lighter procedural bodies
   if (!GLB_KINDS.length || store.get('lowdev', false)) return 0;
   const { GLTFLoader, MeshoptDecoder } = GLTF_VENDOR;
   try { await MeshoptDecoder.ready; } catch (e) { return 0; }
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const getBuf = async k => {
-    if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-    const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
-  };
+  const getBuf = glbBuf;
   let n = 0;
   // painted characters made from the user's pictures: keep their uv and texture (general for every textured file)
-  await Promise.all(Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file)).map(async ([kind, file]) => {
+  await Promise.all(Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file) && !TEX_LATER.has(kind)).map(async ([kind, file]) => {
     try {
       const body = bodyFromGLTF({ THREE }, await loader.parseAsync(await getBuf(file), ''));
       if (!body.map || !body.map.image) return; // the picture could not be opened here: keep the procedural body
@@ -358,7 +378,7 @@ async function loadBodies(app) {
     } catch (e) { /* keep the procedural body */ }
   }));
   if (n && app) app.refreshModels();
-  window.__bodies = Object.keys(TEX_BODIES); // for the test harness
+  window.__bodies = Object.keys(TEX_BODIES); // for the test harness (boss bodies are added when read)
   return n;
 }
 

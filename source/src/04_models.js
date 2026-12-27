@@ -244,7 +244,7 @@ const BOSSES = {
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
 };
-const BOSS_ORDER = ['kurayami', 'raigou', 'yasha'];
+const BOSS_ORDER = ['kurayami', 'gantetsu', 'raigou', 'hisame', 'yasha']; // by strength (★2 ★3 ★3 ★4 ★5); every boss stays open to choose
 
 // ===== materials & equipment (crafted from what you collect) =====
 const MATS = {

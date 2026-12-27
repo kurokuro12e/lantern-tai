@@ -6401,7 +6401,7 @@ var MeshoptDecoder = (function() {
 
 return { GLTFLoader, MeshoptDecoder };
 })();
-const GLB_KINDS = ["donbee","fox","kappa","lantern","tengu"];
+const GLB_KINDS = ["donbee","fox","hisame","kappa","lantern","oni","tengu"];
 // ===== util =====
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -6682,7 +6682,8 @@ class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) {
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
 // textured bodies: game kind -> character file (bodies arrive from loadBodies; slow phones keep the procedural ones)
-const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern', mint: 'kappa', sora: 'tengu' };
+const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern', mint: 'kappa', sora: 'tengu', gantetsu: 'oni', hisame: 'hisame' };
+const TEX_LATER = new Set(['gantetsu', 'hisame']); // boss bodies: read only when that boss is chosen
 function buildModel(def) {
   const tb = TEX_BODIES[def.id];
   if (tb && !def.noGlb && typeof CHARACTERS !== 'undefined') {
@@ -8397,7 +8398,7 @@ const BOSSES = {
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
 };
-const BOSS_ORDER = ['kurayami', 'raigou', 'yasha'];
+const BOSS_ORDER = ['kurayami', 'gantetsu', 'raigou', 'hisame', 'yasha']; // by strength (★2 ★3 ★3 ★4 ★5); every boss stays open to choose
 
 // ===== materials & equipment (crafted from what you collect) =====
 const MATS = {
@@ -8442,6 +8443,78 @@ function levelFromXp(xp) { let lv = 1; xp = Math.max(0, xp | 0); while (lv < MAX
 const levelHp = lv => 1 + 0.04 * (lv - 1), levelAtk = lv => 1 + 0.03 * (lv - 1);
 
 const ROLE_SEAL = { 'アタッカー': ['攻', '#b8321c'], 'タンク': ['守', '#2f4f8f'], 'ヒーラー': ['癒', '#2f7a4f'], 'レンジャー': ['射', '#5a3a8a'] };
+
+// ===== new bosses made from the user's own pictures: 荒縄のガンテツ (red oni) and 氷梅御前ヒサメ (snow woman) =====
+// numbers, stories and attacks from the 3D thread's new_bosses.js; their thrown rocks and plum petals use the shot shapes
+
+Object.assign(ENEMIES, {
+  hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
+  gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
+});
+Object.assign(BOSSES, {
+  hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
+    moves: ['梅吹雪', '氷柱の道', '白い世界', '袖のひと払い'], mat: 'crystal', mat2: 'cloth',
+    patterns: { 1: ['sweep', 'petals', 'icepath', 'charge'], 2: ['sweep', 'petals', 'icepath', 'whiteout', 'charge', 'slam'], 3: ['petals', 'icepath', 'whiteout', 'slam', 'charge', 'combo'] } },
+  gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
+    moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
+    patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
+});
+
+function newBossPattern(ai, p, t, sp, circleAt) {
+  const a = ai.a, g = a.game, alive = () => g.heroes.filter(h => h.active);
+  if (p === 'shiko') { // stamps two or three times; each stamp sends a ring out, near, far, then near again
+    const n = ai.phase >= 2 ? 3 : 2, gap = 1.25 * sp, ev = []; a.tele = [];
+    for (let k = 0; k < n; k++) {
+      const at = 0.95 * sp + k * gap, far = k % 2 === 1;
+      a.tele.push(g.telegraph({ owner: a, shape: far ? 'donut' : 'circle', x: a.pos.x, z: a.pos.z, r0: far ? 5.2 : 0, r: far ? 12 : 5.6, delay: at, hurts: 0, layer: k, color: 0xffa24a,
+        onFire: tl => { g.teleHit(tl, a, 1.05, { knock: 7 }); g.world.fx.ring(a.pos, 0xffc27a, far ? 5 : 1, far ? 12 : 5.6, 0.45); g.world.fx.burst(a.pos.clone().setY(0.3), 0xa08070, 22, 8, 3, 0.7); g.shake(0.5); g.sfx('stomp'); } }));
+      ev.push([Math.max(0, at - 0.52), () => { a.anim.setLoop(null); a.anim.play('stomp'); }]); // the foot lands 0.52 s into the move
+    }
+    ev.push([0.95 * sp + n * gap, () => a.tele = null]);
+    a.act(null, 0.95 * sp + n * gap + 0.2, ev);
+  }
+  if (p === 'rocks') { // tears a rock out of the ground and throws it where a hero stands; it bursts there
+    const n = ai.phase === 3 ? 3 : ai.phase === 2 ? 2 : 1, step = 1.0 * sp, ev = [];
+    for (let k = 0; k < n; k++) {
+      ev.push([k * step, () => { const h = alive()[k % Math.max(1, alive().length)] || t; ai.rockAt = { x: h.pos.x, z: h.pos.z }; a.faceTo(h.pos); a.anim.setLoop('windup'); circleAt(h.pos.x, h.pos.z, 3.0, step + 0.35, 1.25, { layer: k, color: 0xffa24a }); }]);
+      ev.push([k * step + step * 0.72, () => { a.anim.setLoop(null); a.anim.play('throw'); g.sfx('enemyShot'); const q = ai.rockAt, from = a.forward(1.5).setY(3.2);
+        Shots.lob(g, from, q, step * 0.28 + 0.35, 'rock', 1.1); }]); // lands as the circle under it fires
+    }
+    a.act(null, n * step + 0.7, ev);
+  }
+  if (p === 'rockfall') { // lifts both fists; rocks shaken loose from the peak come down around the heroes
+    a.anim.play('pray'); g.sfx('roar'); g.banner('岩がふってくる！', 'warn');
+    const n = ai.phase === 3 ? 15 : 10, ev = [];
+    for (let i = 0; i < n; i++) ev.push([0.35 + i * 0.2, () => { const h = alive()[i % Math.max(1, alive().length)] || t; const x = clamp(h.pos.x + rr(-2.6, 2.6), -17, 17), z = clamp(h.pos.z + rr(-2.6, 2.6), -17, 17); circleAt(x, z, 2.2, 1.1, 0.95, { layer: i % 4, color: 0xffa24a });
+      g.later(0.62, [[0, () => Shots.fall(g, { x, z }, 'rock', true, { life: 0.48, height: 9, scale: 1.25 })]]); }]);
+    a.act(null, 0.35 + n * 0.2 + 0.4, ev);
+  }
+  if (p === 'petals') { // plum petals turn out of her raised hand in slow spirals; walk between the arms
+    a.anim.play('pray'); g.banner('梅吹雪', 'warn'); const arms = ai.phase === 3 ? 5 : ai.phase === 2 ? 4 : 3, turns = 16, dir = rnd() < 0.5 ? 1 : -1, base = a.facing, ev = [];
+    for (let i = 0; i < turns; i++) ev.push([0.42 + i * 0.13, () => { for (let k = 0; k < arms; k++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: base + k / arms * TAU + dir * i * 0.17, speed: 6.4, radius: 0.5, range: 20, mult: 0.22, color: i % 4 === 0 ? 0xffffff : 0xff6f86, size: 0.34, style: 'petal' }); if (i % 4 === 0) g.sfx('enemyShot'); }]);
+    a.act(null, 0.42 + turns * 0.13 + 0.5, ev);
+  }
+  if (p === 'icepath') { // pillars of ice run along the ground from her to the heroes, one after the other
+    const hs = alive().slice(0, ai.phase === 1 ? 2 : 4), ev = [], n = 6, w = 0.75 * sp; a.anim.setLoop('windup'); if (hs[0]) a.faceTo(hs[0].pos); a.tele = [];
+    hs.forEach((h, j) => { const f = angTo(a.pos, h.pos); for (let k = 0; k < n; k++) { const r = 2.6 + k * 2.3; a.tele.push(circleAt(clamp(a.pos.x + Math.sin(f) * r, -17, 17), clamp(a.pos.z + Math.cos(f) * r, -17, 17), 1.35, w + k * 0.13 + j * 0.1, 0.85, { layer: (j + k) % 4, color: 0x8fd0ff })); } });
+    ev.push([Math.max(0, w - 0.36), () => { a.anim.setLoop(null); a.anim.play('slam'); }]); ev.push([w + n * 0.13 + 0.4, () => a.tele = null]);
+    a.act(null, w + n * 0.13 + 0.7, ev);
+  }
+  if (p === 'whiteout') { // the whole plaza turns white; the only calm place is right beside her, then that freezes too
+    a.anim.setLoop('windup'); g.banner('白い世界！ ヒサメのそばへ', 'warn'); const w = 2.1 * sp; a.tele = [];
+    const safe = g.safeMark && g.safeMark(a.pos.x, a.pos.z, 0, 5, w);   // a calm green ring where to stand
+    a.tele.push(g.telegraph({ owner: a, shape: 'donut', x: a.pos.x, z: a.pos.z, r0: 5, r: 18, delay: w, hurts: 0, color: 0xbfe6ff, onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.15, { knock: 4, slow: 2.5 }); g.world.fx.ring(a.pos, 0xe6f6ff, 5, 18, 0.7); g.world.fx.burst(a.pos.clone().setY(2), 0xffffff, 46, 14, 3, 1.0, true); g.shake(0.4); g.sfx('stomp');
+      if (!a.alive || a.stun > 0) return;
+      g.banner('今度は外へ！', 'warn'); g.safeMark && g.safeMark(a.pos.x, a.pos.z, 5.6, 9, 1.15);
+      const inner = g.telegraph({ owner: a, shape: 'circle', x: a.pos.x, z: a.pos.z, r: 5.2, delay: 1.15, hurts: 0, layer: 1, color: 0x8fd0ff, onFire: tl => { g.teleHit(tl, a, 1.1, { knock: 7, slow: 2.5 }); g.world.fx.ring(a.pos, 0xbfe6ff, 1, 5.4, 0.5); g.sfx('stomp'); } });
+      if (a.tele) a.tele.push(inner); } }));
+    a.act(null, w + 1.7, [[w + 1.3, () => a.tele = null]]);
+  }
+}
+
+// stand-ins when the painted body cannot be loaded (both are loaded only when the boss is chosen)
+MODELS.gantetsu = Object.assign({}, MODELS.raigou, { id: 'gantetsu', scale: (MODELS.raigou.scale || 1) * 0.88 });
+MODELS.hisame = Object.assign({}, MODELS.raigou, { id: 'hisame', style: 'ghost' });
 
 // ===== world: arena, lights, effects =====
 const ARENA_R = 20;
@@ -8845,8 +8918,8 @@ class Telegraph {
 // no new geometry. The look only: damage, speed, hit radius and range stay in the game's numbers.
 // Rule for reading a fight: friends' shots are light and clean; foes' shots are darker or fiery and draw a red ring on
 // the ground the exact size of what they hit.
-const SHOT_STYLES = ['ball', 'drop', 'feather', 'gale', 'snow', 'umbrella', 'wisp', 'thunder', 'flame', 'rock'];
-const FOE_SHOTS = new Set(['umbrella', 'wisp', 'thunder', 'flame', 'rock']);
+const SHOT_STYLES = ['ball', 'drop', 'feather', 'gale', 'snow', 'umbrella', 'wisp', 'thunder', 'flame', 'rock', 'petal']; // new styles go at the end (the index travels to the second phone)
+const FOE_SHOTS = new Set(['umbrella', 'wisp', 'thunder', 'flame', 'rock', 'petal']);
 const Shots = (() => {
   let G = null, M = null; const pool = {}, live = [];
   const T = () => THREE;
@@ -8904,6 +8977,9 @@ const Shots = (() => {
       for (let b = 0; b < 3; b++) { let a = r() * Math.PI * 2, x = 0, y = 0; for (let j = 0; j < 4; j++) { const nx = x + Math.cos(a) * 0.32, ny = y + Math.sin(a) * 0.32; sg.push([x, y, nx, ny, 0.07]); x = nx; y = ny; a += (r() - 0.5) * 2.2; } }
       return strokes(sg); });
     G.rock = new THREE.DodecahedronGeometry(1, 0);
+    // plum blossom: five round petals, radius 1, facing up
+    const bp = []; for (let i = 0; i < 60; i++) { const th = i / 60 * Math.PI * 2, r = 0.5 + 0.5 * Math.pow(Math.abs(Math.cos(th * 2.5)), 0.55); bp.push([Math.cos(th) * r, Math.sin(th) * r]); }
+    G.blossom = flat(bp, false);
     // a fading streak behind, crossed so it reads from above and from the side (length 1 backwards)
     const tv = [], tc = [];
     for (const [ux, uy] of [[1, 0], [0, 0.35]]) {   // flat and wide, with a thin upright fin so it still reads from the side
@@ -8931,7 +9007,8 @@ const Shots = (() => {
       bolt: add(0xfff4a0, 0.95), boltCore: add(0xfff8d8, 0.95), boltGlow: add(0xffd040, 0.4), boltTrail: trail(0xffc030),
       fire: add(0xff4a2a, 0.9), fireIn: add(0xffc040, 0.9), fireTrail: trail(0xff3a10),
       rock: new THREE.MeshLambertMaterial({ color: 0xa08a72, emissive: 0x2a2018, flatShading: true }), rockTrail: trail(0x6a5040),
-      foeRing: add(0xff2a2a, 0.6), foeDisc: add(0xff2020, 0.12),
+      plum: solid(0xff7a95), plumWhite: solid(0xfff2f5), plumCore: solid(0xffd257),
+      foeRing: add(0xff2a2a, 0.6),
     };
     return M;
   }
@@ -8952,7 +9029,7 @@ const Shots = (() => {
     else if (style === 'umbrella') { body.add(mesh(g.canopy, m.paper)); body.add(new THREE.LineSegments(g.ribs, m.rib)); body.add(mesh(g.stick, m.stick)); trail(m.paperTrail, 0.7, 1.2); }
     else if (style === 'wisp') {
       body.add(mesh(g.orb, m.wisp, 0, 0, 0, 0.76)); body.add(mesh(g.orb, m.wispFire));
-      P.spin = new THREE.Group(); body.add(P.spin); for (let k = 0; k < 3; k++) { const t = mesh(g.tongue, m.wispTongue); t.rotation.z = k * 2.1; t.rotation.y = k * 0.7; P.spin.add(t); }
+      P.spin = new THREE.Group(); body.add(P.spin); for (let k = 0; k < 2; k++) { const t = mesh(g.tongue, m.wispTongue); t.rotation.z = k * 3.1; t.rotation.y = k * 0.7; P.spin.add(t); }
       trail(m.wispTrail, 0.9, 1.6);
     }
     else if (style === 'thunder') {
@@ -8962,12 +9039,13 @@ const Shots = (() => {
     }
     else if (style === 'flame') { body.add(mesh(g.crescent, m.fire)); body.add(mesh(g.crescent, m.fireIn, 0, 0.02, -0.06, 0.72)); trail(m.fireTrail, 1.4, 1.6); }
     else if (style === 'rock') { body.add(mesh(g.rock, m.rock)); trail(m.rockTrail, 0.8, 1.0); }
+    else if (style === 'petal') { P.petal = mesh(g.blossom, m.plum); body.add(P.petal); body.add(mesh(g.gem, m.plumCore, 0, 0.03, 0, 0.18)); } // many at once: two meshes, no trail
     else { P.ballMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); body.add(mesh(g.ball, P.ballMat)); }
-    if (FOE_SHOTS.has(style)) { P.ring = new THREE.Group(); P.ring.add(mesh(g.ring, m.foeRing)); P.ring.add(mesh(g.disc, m.foeDisc)); root.add(P.ring); }
+    if (FOE_SHOTS.has(style) && style !== 'petal') { P.ring = mesh(g.ring, m.foeRing); root.add(P.ring); } // a blossom is itself the size of what it hits
     return P;
   }
   // visual size from the real hit radius, so what you see is what hits
-  const SIZE = { drop: 1.6, feather: 2.8, gale: 1.15, snow: 1.0, umbrella: 1.0, wisp: 1.0, thunder: 1.0, flame: 1.0, rock: 0.85 };
+  const SIZE = { drop: 1.6, feather: 2.8, gale: 1.15, snow: 1.0, umbrella: 1.0, wisp: 1.0, thunder: 1.0, flame: 1.0, rock: 0.85, petal: 1.0 };
   function make(style, radius, size, color) {
     if (!SHOT_STYLES.includes(style)) style = 'ball';
     const list = pool[style] || (pool[style] = []), P = list.pop() || build(style);
@@ -8976,6 +9054,7 @@ const Shots = (() => {
     P.body.scale.setScalar(s); P.body.rotation.set(0, 0, 0); P.root.rotation.set(0, 0, 0);
     if (P.trail) { const u = P.trail.userData; P.trail.scale.set(u.w * s, u.w * s, u.len); P.trail.position.z = -0.3 * s; }
     if (P.ballMat) P.ballMat.color.setHex(color || 0xffffff);
+    if (P.petal) P.petal.material = color === 0xffffff ? mats().plumWhite : mats().plum;
     if (P.ring) P.ring.scale.setScalar(radius);
     return P;
   }
@@ -8993,16 +9072,18 @@ const Shots = (() => {
     else if (P.style === 'thunder') { const k = Math.floor(t * 18) % 3; P.bolts.forEach((o, i) => { o.visible = i === k; }); P.bolts[k].rotation.set(t * 7, t * 5, t * 9); }
     else if (P.style === 'flame') { const s = 1 + Math.sin(t * 25) * 0.08 + Math.sin(t * 41) * 0.05; b.children[0].scale.set(s, 1, 2 - s); }
     else if (P.style === 'rock') b.rotation.set(t * 6, t * 2, t * 4.5);
+    else if (P.style === 'petal') b.rotation.set(-0.5, t * 4, 0);
     if (P.ring) P.ring.position.y = 0.05 - y;
   }
   // the color of the little bits it sheds
-  const DUST = { ball: null, drop: 0x8dffd8, feather: 0x9f86ff, gale: 0xd6c8ff, snow: 0xcfefff, umbrella: 0xff6fb5, wisp: 0xa060ff, thunder: 0xffe070, flame: 0xff6a2a, rock: 0x8a7a68 };
+  const DUST = { petal: 0xff9ab0, ball: null, drop: 0x8dffd8, feather: 0x9f86ff, gale: 0xd6c8ff, snow: 0xcfefff, umbrella: 0xff6fb5, wisp: 0xa060ff, thunder: 0xffe070, flame: 0xff6a2a, rock: 0x8a7a68 };
   function shed(fx, P, pos, color) {
     const c = DUST[P.style] ?? color, st = P.style;
     if (st === 'drop') { if (rnd() < 0.5) fx.small.emit(pos.x, pos.y, pos.z, rr(-0.4, 0.4), 0.4, rr(-0.4, 0.4), c, 0.35, 6); }
     else if (st === 'flame' || st === 'wisp') { if (rnd() < 0.8) fx.small.emit(pos.x + rr(-0.2, 0.2), pos.y, pos.z + rr(-0.2, 0.2), 0, 1.2, 0, c, 0.4); }
     else if (st === 'thunder') { if (rnd() < 0.5) fx.small.emit(pos.x + rr(-0.4, 0.4), pos.y + rr(-0.3, 0.3), pos.z + rr(-0.4, 0.4), 0, 0, 0, c, 0.12); }
     else if (st === 'gale' || st === 'feather') { if (rnd() < 0.35) fx.small.emit(pos.x, pos.y, pos.z, 0, 0.2, 0, c, 0.25); }
+    else if (st === 'petal') { if (rnd() < 0.08) fx.small.emit(pos.x, pos.y, pos.z, 0, -0.3, 0, c, 0.4); }
     else if (rnd() < 0.6) fx.small.emit(pos.x, pos.y, pos.z, 0, 0.3, 0, c, 0.3);
   }
   // as it leaves: `record` is false on the second phone, which receives the ring and slash parts as events
@@ -9025,25 +9106,34 @@ const Shots = (() => {
     else if (style === 'thunder') { fx.burst(pos, 0xfff6c0, 10, 5, 1, 0.25); }
     else if (style === 'flame') { fx.burst(pos, c, 10, 3, 2.5, 0.45); fx.burst(pos, 0xffd060, 4, 2, 2, 0.3); }
     else if (style === 'rock') { fx.burst(pos, c, 10, 4, 3, 0.55); }
+    else if (style === 'petal') { fx.burst(pos, 0xff9ab0, 6, 2, 1.5, 0.4); }
     else fx.burst(pos, color, 8, 3, 1.5, 0.35);
   }
   function fizzle(fx, style, pos, color) { fx.burst(pos, DUST[style] ?? color, 4, 1.5, 1, 0.3); }
-  // short-lived shapes that are not shots, such as the feathers that fall in テンジ's special
-  function fall(game, pos, style = 'feather', record = true) {
-    const P = make(style, 0.42, 0, 0); P.root.position.set(pos.x, 3.4, pos.z); P.root.rotation.y = rnd() * TAU; game.world.scene.add(P.root);
-    P.body.scale.setScalar(1.5);
-    live.push({ P, t: 0, life: 0.2, x: pos.x, z: pos.z, game });
-    if (record && game.netLog) game.rec('f', Math.round(pos.x * 10), Math.round(pos.z * 10));
+  // short-lived shapes that are not shots: テンジ's falling feathers, ガンテツ's falling and thrown rocks
+  const LAND = { feather: [0xe6dcff, 5, 2.5, 1.5, 0.4], rock: [0x8a7462, 16, 6, 3, 0.6] };
+  function fall(game, pos, style = 'feather', record = true, o = {}) {
+    const life = o.life || 0.2, h = o.height || 3.4, sc = o.scale || (style === 'rock' ? 1.2 : 1.5);
+    const P = make(style, 0.42, 0, 0); P.root.position.set(pos.x, h, pos.z); P.root.rotation.y = rnd() * TAU; game.world.scene.add(P.root);
+    P.body.scale.setScalar(sc); if (P.trail) P.trail.visible = style !== 'rock';
+    live.push({ P, t: 0, life, h, x: pos.x, z: pos.z, game, style });
+    if (record && game.netLog) game.rec('f', Math.round(pos.x * 10), Math.round(pos.z * 10), SHOT_STYLES.indexOf(style), Math.round(life * 100), Math.round(h * 10), Math.round(sc * 100));
+  }
+  function lob(game, from, to, dur, style = 'rock', sc = 1.1, record = true) {
+    const P = make(style, 0.42, 0, 0); P.body.scale.setScalar(sc); if (P.trail) P.trail.visible = false; P.root.position.copy(from); game.world.scene.add(P.root);
+    live.push({ P, t: 0, life: dur, lob: true, fx: from.x, fy: from.y, fz: from.z, x: to.x, z: to.z, game, style });
+    if (record && game.netLog) game.rec('k', Math.round(from.x * 10), Math.round(from.z * 10), Math.round(to.x * 10), Math.round(to.z * 10), Math.round(dur * 100), SHOT_STYLES.indexOf(style), Math.round(sc * 100));
   }
   function tick(dt) {
     for (let i = live.length - 1; i >= 0; i--) {
       const it = live[i]; it.t += dt; const f = Math.min(1, it.t / it.life), P = it.P;
-      P.root.position.y = 3.4 - 3.1 * f * f; P.body.rotation.x = -1.2 + f * 0.6; P.body.rotation.z = Math.sin(it.t * 30) * 0.5;
-      if (f >= 1) { it.game.world.fx.burst({ x: it.x, y: 0.3, z: it.z }, 0xe6dcff, 5, 2.5, 1.5, 0.4); release(P); live.splice(i, 1); }
+      if (it.lob) { P.root.position.set(lerp(it.fx, it.x, f), lerp(it.fy, 0.4, f) + Math.sin(f * Math.PI) * 2.6, lerp(it.fz, it.z, f)); P.body.rotation.set(it.t * 7, it.t * 3, it.t * 5); }
+      else { P.root.position.y = it.h - (it.h - 0.3) * f * f; if (it.style === 'rock') P.body.rotation.set(it.t * 6, it.t * 2, 0); else { P.body.rotation.x = -1.2 + f * 0.6; P.body.rotation.z = Math.sin(it.t * 30) * 0.5; } }
+      if (f >= 1) { const L = LAND[it.style] || LAND.feather; it.game.world.fx.burst({ x: it.x, y: 0.3, z: it.z }, L[0], L[1], L[2], L[3], L[4]); release(P); live.splice(i, 1); }
     }
   }
   function clearAll() { for (const it of live) release(it.P); live.length = 0; }
-  return { make, release, update, shed, launch, hit, fizzle, fall, tick, clearAll, styleIndex: s => Math.max(0, SHOT_STYLES.indexOf(s)), styleAt: i => SHOT_STYLES[i] || 'ball' };
+  return { make, release, update, shed, launch, hit, fizzle, fall, lob, tick, clearAll, styleIndex: s => Math.max(0, SHOT_STYLES.indexOf(s)), styleAt: i => SHOT_STYLES[i] || 'ball' };
 })();
 
 // ===== actors: heroes, ghosts, boss =====
@@ -9550,7 +9640,7 @@ class HeroAI {
     // 1) dodge danger
     let danger = null;
     // allies react with a human-like delay and are not perfect
-    for (const tl of g.telegraphs) if (tl.hurts === 0 && tl.remaining < 0.7 && tl.contains(a)) {
+    for (const tl of g.telegraphs) if (tl.hurts === 0 && tl.remaining < (tl.shape === 'donut' && tl.r > 12 ? 2.0 : 0.7) && tl.contains(a)) {
       if (tl.react === undefined) tl.react = {};
       if (tl.react[a.id] === undefined) tl.react[a.id] = rnd() < this.skill ? rr(0.2, 0.45) : 99;
       if (tl.t > tl.react[a.id]) { danger = tl; break; }
@@ -9562,7 +9652,7 @@ class HeroAI {
     if (danger) {
       let ax = a.pos.x - danger.x, az = a.pos.z - danger.z;
       if (danger.proj) { ax = Math.cos(danger.proj.ang); az = -Math.sin(danger.proj.ang); }
-      if (danger.shape === 'donut') { const d = Math.hypot(ax, az); if (d < (danger.r0 + danger.r) / 2) { ax = -ax; az = -az; } }
+      if (danger.shape === 'donut') { const d = Math.hypot(ax, az); if (d < (danger.r0 + danger.r) / 2 || danger.r > ARENA_R - 4) { ax = -ax; az = -az; } } // a plaza-wide one: the calm spot is inside
       if (danger.shape === 'cone' || danger.shape === 'line') { // step sideways
         const fx = Math.sin(danger.facing), fz = Math.cos(danger.facing); const side = (a.pos.x - danger.x) * fz - (a.pos.z - danger.z) * fx >= 0 ? 1 : -1;
         ax = fz * side; az = -fx * side;
@@ -9965,6 +10055,7 @@ class BossAI extends EnemyAI {
       ev.push([1.9, () => { const ring = 'ring'; this.lastCombo = true; a.lock = 0; this.run(ring); }]);
       a.act(null, 2.0, ev);
     }
+    newBossPattern(this, p, t, sp, circleAt); // ガンテツ and ヒサメ (04b_bosses2.js)
   }
   roarLite() { const a = this.a; a.anim.play('roar'); a.game.sfx('roar'); a.game.world.fx.ring(a.pos, 0x6a40c0, 2, 8, 0.6); }
 }
@@ -10274,6 +10365,13 @@ class Game {
     Shots.launch(this.world.fx, style, p.mesh.position, p.ang, o.color);
     this.projectiles.push(p);
   }
+  // a calm green ring showing where to stand (ヒサメ's white world), drawn for `life` seconds
+  safeMark(x, z, r0, r1, life, record = true) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.01, r0), r1, 48), new THREE.MeshBasicMaterial({ color: 0x6dffa8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.07, z); m.userData.ownGeo = true;
+    this.world.fx.timed(m, life, (mm, f) => { mm.material.opacity = (0.22 + 0.16 * Math.sin(this.time * 9)) * Math.min(1, f * 4); });
+    if (record && this.netLog) this.rec('m', Math.round(x * 10), Math.round(z * 10), Math.round(r0 * 10), Math.round(r1 * 10), Math.round(life * 100));
+  }
   telegraph(o) { const t = new Telegraph(this, o); t.id = ++this.uid; this.telegraphs.push(t); if (o.hurts === 0) this.sfx('warn'); return t; }
   addZone(z) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(z.r, 40), new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -10407,7 +10505,7 @@ Game.prototype.applyRemoteInput = function (inp) {
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];
   const s = { g: gid, st: this.state === 'play' ? 0 : 1, c: q10(this.clock), w: this.waveIdx, me: me ? me.id : 0, hp: this.players[0] ? this.players[0].id : 0,
-    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
+    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
       (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
@@ -10441,6 +10539,7 @@ class MirrorGame extends Game {
   constructor(opts) { super(opts); this.byId = new Map(); this.teleById = new Map(); this.projById = new Map(); this.zoneById = new Map(); this.lastSeq = 0; this.gid = null; this.swapCds = [0, 0]; this.lastSnapAt = 0; }
   reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) Shots.release(p.shape); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
+    if (s.bk && typeof loadBossBody === 'function') loadBossBody(s.bk); // the host's boss: read its painted body before it appears
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
@@ -10536,7 +10635,9 @@ class MirrorGame extends Game {
     if (t === 'r') fx.ring({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10, e[8] / 10);
     if (t === 'l') fx.slash({ x: e[2] / 10, z: e[3] / 10 }, e[4] / 100, e[5], e[6] / 10, false, e[7] / 10);
     if (t === 'p') fx.pillar({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10);
-    if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, 'feather', false);
+    if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, Shots.styleAt(e[4] ?? 2), false, e[5] ? { life: e[5] / 100, height: e[6] / 10, scale: e[7] / 100 } : {});
+    if (t === 'k') Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
+    if (t === 'm') this.safeMark(e[2] / 10, e[3] / 10, e[4] / 10, e[5] / 10, e[6] / 100, false);
   }
   mirrorStep(dt) {
     this.time += dt;
@@ -11086,6 +11187,7 @@ class UI {
     const r = this.recInfo(k);
     $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
+    if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
   }
   closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
   markCard() {
@@ -11693,6 +11795,7 @@ class App {
     this.beginPlay();
   }
   beginPlay(net) {
+    loadBossBody(this.boss); // usually read already, when the boss was picked
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
@@ -11805,19 +11908,38 @@ class App {
 
 // ---------- smoothed bodies (made in Blender, stored as .glb) ----------
 // Loaded after the game starts; until then, and on slower phones, the procedural bodies are used.
+// a .glb by name: embedded in the one-file page, or fetched next to it
+const glbBuf = async k => {
+  if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+  const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
+};
+let texLoader = null; const texPending = {};
+async function getTexLoader() {
+  if (texLoader) return texLoader;
+  const { GLTFLoader, MeshoptDecoder } = GLTF_VENDOR; await MeshoptDecoder.ready;
+  texLoader = new GLTFLoader(); texLoader.setMeshoptDecoder(MeshoptDecoder); return texLoader;
+}
+// a boss's painted body, read the first time that boss is chosen (also on slow phones: it is one model)
+function loadBossBody(kind) {
+  if (!TEX_LATER.has(kind)) return Promise.resolve(false);
+  if (TEX_BODIES[kind]) return Promise.resolve(true);
+  const file = TEX_KINDS[kind]; if (!GLB_KINDS.includes(file) || typeof bodyFromGLTF === 'undefined') return Promise.resolve(false);
+  return texPending[kind] || (texPending[kind] = (async () => {
+    try { const body = bodyFromGLTF({ THREE }, await (await getTexLoader()).parseAsync(await glbBuf(file), ''));
+      if (!body.map || !body.map.image) return false; TEX_BODIES[kind] = body; if (window.__bodies) window.__bodies.push(kind); return true;
+    } catch (e) { delete texPending[kind]; return false; }
+  })());
+}
 async function loadBodies(app) {
   // a phone that had to drop to the lowest picture quality last time keeps the lighter procedural bodies
   if (!GLB_KINDS.length || store.get('lowdev', false)) return 0;
   const { GLTFLoader, MeshoptDecoder } = GLTF_VENDOR;
   try { await MeshoptDecoder.ready; } catch (e) { return 0; }
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  const getBuf = async k => {
-    if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-    const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
-  };
+  const getBuf = glbBuf;
   let n = 0;
   // painted characters made from the user's pictures: keep their uv and texture (general for every textured file)
-  await Promise.all(Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file)).map(async ([kind, file]) => {
+  await Promise.all(Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file) && !TEX_LATER.has(kind)).map(async ([kind, file]) => {
     try {
       const body = bodyFromGLTF({ THREE }, await loader.parseAsync(await getBuf(file), ''));
       if (!body.map || !body.map.image) return; // the picture could not be opened here: keep the procedural body
@@ -11854,7 +11976,7 @@ async function loadBodies(app) {
     } catch (e) { /* keep the procedural body */ }
   }));
   if (n && app) app.refreshModels();
-  window.__bodies = Object.keys(TEX_BODIES); // for the test harness
+  window.__bodies = Object.keys(TEX_BODIES); // for the test harness (boss bodies are added when read)
   return n;
 }
 

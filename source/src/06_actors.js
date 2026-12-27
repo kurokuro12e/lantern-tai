@@ -502,7 +502,7 @@ class HeroAI {
     // 1) dodge danger
     let danger = null;
     // allies react with a human-like delay and are not perfect
-    for (const tl of g.telegraphs) if (tl.hurts === 0 && tl.remaining < 0.7 && tl.contains(a)) {
+    for (const tl of g.telegraphs) if (tl.hurts === 0 && tl.remaining < (tl.shape === 'donut' && tl.r > 12 ? 2.0 : 0.7) && tl.contains(a)) {
       if (tl.react === undefined) tl.react = {};
       if (tl.react[a.id] === undefined) tl.react[a.id] = rnd() < this.skill ? rr(0.2, 0.45) : 99;
       if (tl.t > tl.react[a.id]) { danger = tl; break; }
@@ -514,7 +514,7 @@ class HeroAI {
     if (danger) {
       let ax = a.pos.x - danger.x, az = a.pos.z - danger.z;
       if (danger.proj) { ax = Math.cos(danger.proj.ang); az = -Math.sin(danger.proj.ang); }
-      if (danger.shape === 'donut') { const d = Math.hypot(ax, az); if (d < (danger.r0 + danger.r) / 2) { ax = -ax; az = -az; } }
+      if (danger.shape === 'donut') { const d = Math.hypot(ax, az); if (d < (danger.r0 + danger.r) / 2 || danger.r > ARENA_R - 4) { ax = -ax; az = -az; } } // a plaza-wide one: the calm spot is inside
       if (danger.shape === 'cone' || danger.shape === 'line') { // step sideways
         const fx = Math.sin(danger.facing), fz = Math.cos(danger.facing); const side = (a.pos.x - danger.x) * fz - (a.pos.z - danger.z) * fx >= 0 ? 1 : -1;
         ax = fz * side; az = -fx * side;
@@ -917,6 +917,7 @@ class BossAI extends EnemyAI {
       ev.push([1.9, () => { const ring = 'ring'; this.lastCombo = true; a.lock = 0; this.run(ring); }]);
       a.act(null, 2.0, ev);
     }
+    newBossPattern(this, p, t, sp, circleAt); // ガンテツ and ヒサメ (04b_bosses2.js)
   }
   roarLite() { const a = this.a; a.anim.play('roar'); a.game.sfx('roar'); a.game.world.fx.ring(a.pos, 0x6a40c0, 2, 8, 0.6); }
 }

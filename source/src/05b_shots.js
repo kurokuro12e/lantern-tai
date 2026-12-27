@@ -3,8 +3,8 @@
 // no new geometry. The look only: damage, speed, hit radius and range stay in the game's numbers.
 // Rule for reading a fight: friends' shots are light and clean; foes' shots are darker or fiery and draw a red ring on
 // the ground the exact size of what they hit.
-const SHOT_STYLES = ['ball', 'drop', 'feather', 'gale', 'snow', 'umbrella', 'wisp', 'thunder', 'flame', 'rock'];
-const FOE_SHOTS = new Set(['umbrella', 'wisp', 'thunder', 'flame', 'rock']);
+const SHOT_STYLES = ['ball', 'drop', 'feather', 'gale', 'snow', 'umbrella', 'wisp', 'thunder', 'flame', 'rock', 'petal']; // new styles go at the end (the index travels to the second phone)
+const FOE_SHOTS = new Set(['umbrella', 'wisp', 'thunder', 'flame', 'rock', 'petal']);
 const Shots = (() => {
   let G = null, M = null; const pool = {}, live = [];
   const T = () => THREE;
@@ -62,6 +62,9 @@ const Shots = (() => {
       for (let b = 0; b < 3; b++) { let a = r() * Math.PI * 2, x = 0, y = 0; for (let j = 0; j < 4; j++) { const nx = x + Math.cos(a) * 0.32, ny = y + Math.sin(a) * 0.32; sg.push([x, y, nx, ny, 0.07]); x = nx; y = ny; a += (r() - 0.5) * 2.2; } }
       return strokes(sg); });
     G.rock = new THREE.DodecahedronGeometry(1, 0);
+    // plum blossom: five round petals, radius 1, facing up
+    const bp = []; for (let i = 0; i < 60; i++) { const th = i / 60 * Math.PI * 2, r = 0.5 + 0.5 * Math.pow(Math.abs(Math.cos(th * 2.5)), 0.55); bp.push([Math.cos(th) * r, Math.sin(th) * r]); }
+    G.blossom = flat(bp, false);
     // a fading streak behind, crossed so it reads from above and from the side (length 1 backwards)
     const tv = [], tc = [];
     for (const [ux, uy] of [[1, 0], [0, 0.35]]) {   // flat and wide, with a thin upright fin so it still reads from the side
@@ -89,7 +92,8 @@ const Shots = (() => {
       bolt: add(0xfff4a0, 0.95), boltCore: add(0xfff8d8, 0.95), boltGlow: add(0xffd040, 0.4), boltTrail: trail(0xffc030),
       fire: add(0xff4a2a, 0.9), fireIn: add(0xffc040, 0.9), fireTrail: trail(0xff3a10),
       rock: new THREE.MeshLambertMaterial({ color: 0xa08a72, emissive: 0x2a2018, flatShading: true }), rockTrail: trail(0x6a5040),
-      foeRing: add(0xff2a2a, 0.6), foeDisc: add(0xff2020, 0.12),
+      plum: solid(0xff7a95), plumWhite: solid(0xfff2f5), plumCore: solid(0xffd257),
+      foeRing: add(0xff2a2a, 0.6),
     };
     return M;
   }
@@ -110,7 +114,7 @@ const Shots = (() => {
     else if (style === 'umbrella') { body.add(mesh(g.canopy, m.paper)); body.add(new THREE.LineSegments(g.ribs, m.rib)); body.add(mesh(g.stick, m.stick)); trail(m.paperTrail, 0.7, 1.2); }
     else if (style === 'wisp') {
       body.add(mesh(g.orb, m.wisp, 0, 0, 0, 0.76)); body.add(mesh(g.orb, m.wispFire));
-      P.spin = new THREE.Group(); body.add(P.spin); for (let k = 0; k < 3; k++) { const t = mesh(g.tongue, m.wispTongue); t.rotation.z = k * 2.1; t.rotation.y = k * 0.7; P.spin.add(t); }
+      P.spin = new THREE.Group(); body.add(P.spin); for (let k = 0; k < 2; k++) { const t = mesh(g.tongue, m.wispTongue); t.rotation.z = k * 3.1; t.rotation.y = k * 0.7; P.spin.add(t); }
       trail(m.wispTrail, 0.9, 1.6);
     }
     else if (style === 'thunder') {
@@ -120,12 +124,13 @@ const Shots = (() => {
     }
     else if (style === 'flame') { body.add(mesh(g.crescent, m.fire)); body.add(mesh(g.crescent, m.fireIn, 0, 0.02, -0.06, 0.72)); trail(m.fireTrail, 1.4, 1.6); }
     else if (style === 'rock') { body.add(mesh(g.rock, m.rock)); trail(m.rockTrail, 0.8, 1.0); }
+    else if (style === 'petal') { P.petal = mesh(g.blossom, m.plum); body.add(P.petal); body.add(mesh(g.gem, m.plumCore, 0, 0.03, 0, 0.18)); } // many at once: two meshes, no trail
     else { P.ballMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); body.add(mesh(g.ball, P.ballMat)); }
-    if (FOE_SHOTS.has(style)) { P.ring = new THREE.Group(); P.ring.add(mesh(g.ring, m.foeRing)); P.ring.add(mesh(g.disc, m.foeDisc)); root.add(P.ring); }
+    if (FOE_SHOTS.has(style) && style !== 'petal') { P.ring = mesh(g.ring, m.foeRing); root.add(P.ring); } // a blossom is itself the size of what it hits
     return P;
   }
   // visual size from the real hit radius, so what you see is what hits
-  const SIZE = { drop: 1.6, feather: 2.8, gale: 1.15, snow: 1.0, umbrella: 1.0, wisp: 1.0, thunder: 1.0, flame: 1.0, rock: 0.85 };
+  const SIZE = { drop: 1.6, feather: 2.8, gale: 1.15, snow: 1.0, umbrella: 1.0, wisp: 1.0, thunder: 1.0, flame: 1.0, rock: 0.85, petal: 1.0 };
   function make(style, radius, size, color) {
     if (!SHOT_STYLES.includes(style)) style = 'ball';
     const list = pool[style] || (pool[style] = []), P = list.pop() || build(style);
@@ -134,6 +139,7 @@ const Shots = (() => {
     P.body.scale.setScalar(s); P.body.rotation.set(0, 0, 0); P.root.rotation.set(0, 0, 0);
     if (P.trail) { const u = P.trail.userData; P.trail.scale.set(u.w * s, u.w * s, u.len); P.trail.position.z = -0.3 * s; }
     if (P.ballMat) P.ballMat.color.setHex(color || 0xffffff);
+    if (P.petal) P.petal.material = color === 0xffffff ? mats().plumWhite : mats().plum;
     if (P.ring) P.ring.scale.setScalar(radius);
     return P;
   }
@@ -151,16 +157,18 @@ const Shots = (() => {
     else if (P.style === 'thunder') { const k = Math.floor(t * 18) % 3; P.bolts.forEach((o, i) => { o.visible = i === k; }); P.bolts[k].rotation.set(t * 7, t * 5, t * 9); }
     else if (P.style === 'flame') { const s = 1 + Math.sin(t * 25) * 0.08 + Math.sin(t * 41) * 0.05; b.children[0].scale.set(s, 1, 2 - s); }
     else if (P.style === 'rock') b.rotation.set(t * 6, t * 2, t * 4.5);
+    else if (P.style === 'petal') b.rotation.set(-0.5, t * 4, 0);
     if (P.ring) P.ring.position.y = 0.05 - y;
   }
   // the color of the little bits it sheds
-  const DUST = { ball: null, drop: 0x8dffd8, feather: 0x9f86ff, gale: 0xd6c8ff, snow: 0xcfefff, umbrella: 0xff6fb5, wisp: 0xa060ff, thunder: 0xffe070, flame: 0xff6a2a, rock: 0x8a7a68 };
+  const DUST = { petal: 0xff9ab0, ball: null, drop: 0x8dffd8, feather: 0x9f86ff, gale: 0xd6c8ff, snow: 0xcfefff, umbrella: 0xff6fb5, wisp: 0xa060ff, thunder: 0xffe070, flame: 0xff6a2a, rock: 0x8a7a68 };
   function shed(fx, P, pos, color) {
     const c = DUST[P.style] ?? color, st = P.style;
     if (st === 'drop') { if (rnd() < 0.5) fx.small.emit(pos.x, pos.y, pos.z, rr(-0.4, 0.4), 0.4, rr(-0.4, 0.4), c, 0.35, 6); }
     else if (st === 'flame' || st === 'wisp') { if (rnd() < 0.8) fx.small.emit(pos.x + rr(-0.2, 0.2), pos.y, pos.z + rr(-0.2, 0.2), 0, 1.2, 0, c, 0.4); }
     else if (st === 'thunder') { if (rnd() < 0.5) fx.small.emit(pos.x + rr(-0.4, 0.4), pos.y + rr(-0.3, 0.3), pos.z + rr(-0.4, 0.4), 0, 0, 0, c, 0.12); }
     else if (st === 'gale' || st === 'feather') { if (rnd() < 0.35) fx.small.emit(pos.x, pos.y, pos.z, 0, 0.2, 0, c, 0.25); }
+    else if (st === 'petal') { if (rnd() < 0.08) fx.small.emit(pos.x, pos.y, pos.z, 0, -0.3, 0, c, 0.4); }
     else if (rnd() < 0.6) fx.small.emit(pos.x, pos.y, pos.z, 0, 0.3, 0, c, 0.3);
   }
   // as it leaves: `record` is false on the second phone, which receives the ring and slash parts as events
@@ -183,23 +191,32 @@ const Shots = (() => {
     else if (style === 'thunder') { fx.burst(pos, 0xfff6c0, 10, 5, 1, 0.25); }
     else if (style === 'flame') { fx.burst(pos, c, 10, 3, 2.5, 0.45); fx.burst(pos, 0xffd060, 4, 2, 2, 0.3); }
     else if (style === 'rock') { fx.burst(pos, c, 10, 4, 3, 0.55); }
+    else if (style === 'petal') { fx.burst(pos, 0xff9ab0, 6, 2, 1.5, 0.4); }
     else fx.burst(pos, color, 8, 3, 1.5, 0.35);
   }
   function fizzle(fx, style, pos, color) { fx.burst(pos, DUST[style] ?? color, 4, 1.5, 1, 0.3); }
-  // short-lived shapes that are not shots, such as the feathers that fall in テンジ's special
-  function fall(game, pos, style = 'feather', record = true) {
-    const P = make(style, 0.42, 0, 0); P.root.position.set(pos.x, 3.4, pos.z); P.root.rotation.y = rnd() * TAU; game.world.scene.add(P.root);
-    P.body.scale.setScalar(1.5);
-    live.push({ P, t: 0, life: 0.2, x: pos.x, z: pos.z, game });
-    if (record && game.netLog) game.rec('f', Math.round(pos.x * 10), Math.round(pos.z * 10));
+  // short-lived shapes that are not shots: テンジ's falling feathers, ガンテツ's falling and thrown rocks
+  const LAND = { feather: [0xe6dcff, 5, 2.5, 1.5, 0.4], rock: [0x8a7462, 16, 6, 3, 0.6] };
+  function fall(game, pos, style = 'feather', record = true, o = {}) {
+    const life = o.life || 0.2, h = o.height || 3.4, sc = o.scale || (style === 'rock' ? 1.2 : 1.5);
+    const P = make(style, 0.42, 0, 0); P.root.position.set(pos.x, h, pos.z); P.root.rotation.y = rnd() * TAU; game.world.scene.add(P.root);
+    P.body.scale.setScalar(sc); if (P.trail) P.trail.visible = style !== 'rock';
+    live.push({ P, t: 0, life, h, x: pos.x, z: pos.z, game, style });
+    if (record && game.netLog) game.rec('f', Math.round(pos.x * 10), Math.round(pos.z * 10), SHOT_STYLES.indexOf(style), Math.round(life * 100), Math.round(h * 10), Math.round(sc * 100));
+  }
+  function lob(game, from, to, dur, style = 'rock', sc = 1.1, record = true) {
+    const P = make(style, 0.42, 0, 0); P.body.scale.setScalar(sc); if (P.trail) P.trail.visible = false; P.root.position.copy(from); game.world.scene.add(P.root);
+    live.push({ P, t: 0, life: dur, lob: true, fx: from.x, fy: from.y, fz: from.z, x: to.x, z: to.z, game, style });
+    if (record && game.netLog) game.rec('k', Math.round(from.x * 10), Math.round(from.z * 10), Math.round(to.x * 10), Math.round(to.z * 10), Math.round(dur * 100), SHOT_STYLES.indexOf(style), Math.round(sc * 100));
   }
   function tick(dt) {
     for (let i = live.length - 1; i >= 0; i--) {
       const it = live[i]; it.t += dt; const f = Math.min(1, it.t / it.life), P = it.P;
-      P.root.position.y = 3.4 - 3.1 * f * f; P.body.rotation.x = -1.2 + f * 0.6; P.body.rotation.z = Math.sin(it.t * 30) * 0.5;
-      if (f >= 1) { it.game.world.fx.burst({ x: it.x, y: 0.3, z: it.z }, 0xe6dcff, 5, 2.5, 1.5, 0.4); release(P); live.splice(i, 1); }
+      if (it.lob) { P.root.position.set(lerp(it.fx, it.x, f), lerp(it.fy, 0.4, f) + Math.sin(f * Math.PI) * 2.6, lerp(it.fz, it.z, f)); P.body.rotation.set(it.t * 7, it.t * 3, it.t * 5); }
+      else { P.root.position.y = it.h - (it.h - 0.3) * f * f; if (it.style === 'rock') P.body.rotation.set(it.t * 6, it.t * 2, 0); else { P.body.rotation.x = -1.2 + f * 0.6; P.body.rotation.z = Math.sin(it.t * 30) * 0.5; } }
+      if (f >= 1) { const L = LAND[it.style] || LAND.feather; it.game.world.fx.burst({ x: it.x, y: 0.3, z: it.z }, L[0], L[1], L[2], L[3], L[4]); release(P); live.splice(i, 1); }
     }
   }
   function clearAll() { for (const it of live) release(it.P); live.length = 0; }
-  return { make, release, update, shed, launch, hit, fizzle, fall, tick, clearAll, styleIndex: s => Math.max(0, SHOT_STYLES.indexOf(s)), styleAt: i => SHOT_STYLES[i] || 'ball' };
+  return { make, release, update, shed, launch, hit, fizzle, fall, lob, tick, clearAll, styleIndex: s => Math.max(0, SHOT_STYLES.indexOf(s)), styleAt: i => SHOT_STYLES[i] || 'ball' };
 })();
