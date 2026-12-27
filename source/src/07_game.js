@@ -2,8 +2,8 @@
 const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' } };
 const WAVES = [
   { title: 'WAVE 1', sub: 'ボンボリの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
-  { title: 'WAVE 2', sub: 'ヒトツガサの鬼火に注意', spawns: [['kemurin', 5], ['hitotsume', 3, 1.5], ['kemurin', 4, 8]] },
-  { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 5, 1.5], ['hitotsume', 3, 6], ['dossun', 1, 12]] },
+  { title: 'WAVE 2', sub: 'ヒトツガサとヤブレ灯に注意', spawns: [['kemurin', 4], ['hitotsume', 3, 1.5], ['yabure', 2, 4], ['kemurin', 3, 8]] },
+  { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 4, 1.5], ['yabure', 2, 4], ['hitotsume', 3, 6], ['yabure', 2, 10], ['dossun', 1, 12]] },
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
 const TIME_LIMIT = 420;

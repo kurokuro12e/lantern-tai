@@ -132,7 +132,17 @@ class ConeG extends THREE.ConeGeometry { constructor(r, h, rs, hs, ...a) { super
 class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) { super(r, l, _seg(cs ?? 4, 2), _seg(rs ?? 8, 4), ...a); } }
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
+// textured bodies: game kind -> character file (bodies arrive from loadBodies; slow phones keep the procedural ones)
+const TEX_BODIES = {}, TEX_KINDS = { iwao: 'donbee', yabure: 'lantern' };
 function buildModel(def) {
+  const tb = TEX_BODIES[def.id];
+  if (tb && !def.noGlb && typeof CHARACTERS !== 'undefined') {
+    const c = CHARACTERS[TEX_KINDS[def.id]], m = buildTexturedModel({ THREE, toonGradient }, tb, Object.assign({}, c, { scale: (def.texScale || c.scale || 1) * (def.scale || 1) / (def.scale || 1) }));
+    m.textured = true;
+    // equipped weapons and charms still show in hand (the picture has none of its own)
+    (def.props || []).forEach(pr => { if (!pr.gear || !m.bones[pr.bone]) return; const obj = makeProp(pr, m.P); if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s); if (obj) m.bones[pr.bone].add(obj); });
+    return m;
+  }
   DETAIL_NOW = MODEL_DETAIL * (def.detail ?? 1);
   try { return buildModelInner(def); } finally { DETAIL_NOW = MODEL_DETAIL; }
 }
@@ -627,8 +637,8 @@ class Animator {
     this.ph = Math.random(); this.spr = {}; this.prevY = 0;
     this.g = Object.assign(this.style === 'heavy' ? { heavy: 1, cadence: 0.8 } : {}, model.gait || {});
   }
-  play(name, speedMul = 1) { const a = ANIMS[name]; if (!a) return; this.action = a; this.at = 0; this.aw = 1; this.aspeed = speedMul; this.aname = name; this.seq = (this.seq || 0) + 1; }
-  setLoop(name) { this.loopAction = name ? ANIMS[name] : null; this.loopName = name; if (name) this.lt = 0; }
+  play(name, speedMul = 1) { const a = (this.m.anims && this.m.anims[name]) || ANIMS[name]; if (!a) return; this.action = a; this.at = 0; this.aw = 1; this.aspeed = speedMul; this.aname = name; this.seq = (this.seq || 0) + 1; }
+  setLoop(name) { this.loopAction = name ? ((this.m.anims && this.m.anims[name]) || ANIMS[name]) : null; this.loopName = name; if (name) this.lt = 0; }
   spring(k, target, dt, K = 90, D = 11) { const s = this.spr[k] || (this.spr[k] = { x: target, v: 0 }); const h = Math.min(dt, 0.05); s.v += ((target - s.x) * K - s.v * D) * h; s.x += s.v * h; return s.x; }
   // walking and running: stride from speed (no sliding feet), real foot contact, heel-to-toe roll, hips that turn,
   // drop and shift over the standing leg, counter-turning shoulders, swinging arms and follow-through on tails and ears
@@ -759,5 +769,7 @@ class Animator {
       const h = this.baseHipsY * 0.6;
       B.root.position.set(0, h - h * Math.cos(P.rootRX), -h * Math.sin(P.rootRX));
     } else B.root.position.set(0, 0, 0);
+    // soft parts of textured characters (belly, tongue, tassels) trail behind the motion
+    if (this.m.spec) (this.soft || (this.soft = new SoftParts({ THREE }, this.m, this))).update(dt);
   }
 }

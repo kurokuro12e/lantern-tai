@@ -634,6 +634,12 @@ class EnemyAI {
           g.teleHit(tl, a, 1.0, { knock: 3 }); g.sfx('slash'); g.world.fx.slash(a.pos, a.facing, 0xc8a0ff, 2.0); } });
       a.tele = [tl];
       a.act(null, d.windup + 0.4, [[d.windup + 0.25, () => { a.dashing = false; a.tele = null; }]], { state: 'windup' });
+    } else if (a.kind === 'yabure') { // tongue whip: a long thin warning in front, then the lash
+      a.anim.setLoop('windup');
+      const tl = g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: a.facing, len: 2.6, w: 0.8, delay: d.windup, hurts: 0, color: 0xff7a5a,
+        onFire: tl => { a.anim.setLoop(null); a.anim.play('lunge'); g.teleHit(tl, a, 1.0, { knock: 3 }); g.sfx('slash'); } });
+      a.tele = [tl];
+      a.act(null, d.windup + 0.45, [[d.windup + 0.2, () => { a.tele = null; }]], { state: 'windup' });
     } else if (a.kind === 'hitotsume') {
       a.anim.setLoop('windup');
       const tl = g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: a.facing, len: 10, w: 0.8, delay: d.windup, hurts: -1, color: 0xff6fb5 });

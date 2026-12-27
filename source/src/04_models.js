@@ -167,6 +167,15 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'katana', c: 0xffe0d8, s: 1.6 }, { bone: 'head', t: 'blades', c: 0xff4a3a }],
     scale: 2.6, outline: 0.012, style: 'heavy',
   },
+  yabure: { // a torn red paper lantern on thin legs, one eye and a long whip of a tongue ("ヤブレ灯"); the painted body comes from the user's picture
+    detail: 0.7,
+    P: { thigh: 0.127, shin: 0.182, torso: 0.3, headR: 0.42, bodyW: 0.16, bodyD: 0.15, upper: 0.13, fore: 0.17, armR: 0.035, legR: 0.04, handR: 0.06, shoulderW: 0.27, hipW: 0.06, foot: [0.07, 0.05, 0.12] },
+    colors: { body: 0x2a1c16, skin: 0xc8361e, arm: 0x2a1c16, leg: 0x2a1c16, foot: 0x1b1210, hand: 0x2a1c16 },
+    headScale: [0.95, 1.2, 0.95],
+    head: [{ t: 'rings', c: 0x5a1a10 }, { t: 'lidcaps', c: 0x1b1612 }, { t: 'mouth', c: 0x1a0606, w: 0.42, h: 0.4, y: 0.4 }, { t: 'tongue', l: 1.0, y: 0.5 }],
+    eyes: { n: 1, y: 0.2, x: 0, size: 0.32, color: 0xd69a20, white: 0xfff4e0 },
+    props: [{ bone: 'handR', t: 'claw', s: 0.6, c: 0x2a1c16 }, { bone: 'handL', t: 'claw', s: 0.6, c: 0x2a1c16 }],
+  },
 };
 
 for (const k in MODELS) MODELS[k].id = k;
@@ -181,10 +190,10 @@ function heroModelDef(k, ids) {
     const pr = w.prop;
     if (pr.off) props = props.filter(p => p.bone !== 'handL');
     else props = props.filter(p => p.bone !== 'handR' && p.bone !== 'handL');
-    props.push(Object.assign({ bone: pr.off ? 'handL' : 'handR' }, pr));
-    if (pr.twin) props.push(Object.assign({}, pr, { bone: 'handL' }));
+    props.push(Object.assign({ bone: pr.off ? 'handL' : 'handR', gear: true }, pr));
+    if (pr.twin) props.push(Object.assign({}, pr, { bone: 'handL', gear: true }));
   }
-  if (c) props.push(Object.assign({ bone: 'hips' }, c.prop));
+  if (c) props.push(Object.assign({ bone: 'hips', gear: true }, c.prop));
   return Object.assign({}, base, { props });
 }
 
@@ -211,6 +220,7 @@ const HERO_ORDER = ['akari', 'iwao', 'mint', 'sora', 'hayate', 'gou', 'lulu', 'y
 const DEFAULT_PARTY = ['akari', 'iwao', 'mint', 'sora'];
 const ENEMIES = {
   kemurin: { name: 'ボンボリ', hp: 680, atk: 70, spd: 3.8, radius: 0.5, range: 1.6, windup: 0.6, cd: 1.8, gauge: 5 },
+  yabure: { name: 'ヤブレ灯', hp: 900, atk: 85, spd: 3.4, radius: 0.5, range: 2.4, windup: 0.7, cd: 2.2, gauge: 6 },
   hitotsume: { name: 'ヒトツガサ', hp: 760, atk: 80, spd: 3.0, radius: 0.5, range: 9, windup: 0.8, cd: 2.6, gauge: 6, ranged: true },
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },

@@ -316,6 +316,14 @@ async function loadBodies(app) {
     const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
   };
   let n = 0;
+  // painted characters made from the user's pictures: keep their uv and texture (general for every textured file)
+  await Promise.all(Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file)).map(async ([kind, file]) => {
+    try {
+      const body = bodyFromGLTF({ THREE }, await loader.parseAsync(await getBuf(file), ''));
+      if (!body.map || !body.map.image) return; // the picture could not be opened here: keep the procedural body
+      TEX_BODIES[kind] = body; n++;
+    } catch (e) { /* keep the procedural body */ }
+  }));
   await Promise.all(GLB_KINDS.filter(k => MODELS[k]).map(async k => {
     try {
       const gltf = await loader.parseAsync(await getBuf(k), '');
