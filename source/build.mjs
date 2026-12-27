@@ -15,7 +15,7 @@ function vendor() {
 const modelsDir = 'models', glbKinds = fs.existsSync(modelsDir) ? fs.readdirSync(modelsDir).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)) : [];
 const embed = () => 'window.__GLB = {' + glbKinds.map(k => `${JSON.stringify(k)}:${JSON.stringify(fs.readFileSync(`${modelsDir}/${k}.glb`).toString('base64'))}`).join(',') + '};';
 // node simulation bundle
-fs.writeFileSync('test/core.mjs', `import * as THREE from 'three';\nconst GLB_KINDS = [];\n${core}\nexport { MirrorGame, Game, HEROES, HERO_ORDER, seedRandom, WAVES, ENEMIES, MODELS, buildModel, BONES, THREE };\n`);
+fs.writeFileSync('test/core.mjs', `import * as THREE from 'three';\nconst GLB_KINDS = [];\n${core}\nexport { MirrorGame, Game, HEROES, HERO_ORDER, seedRandom, WAVES, ENEMIES, MODELS, buildModel, BONES, THREE, Animator };\n`);
 if (fs.existsSync('template.html')) {
   const tpl = fs.readFileSync('template.html', 'utf8');
   const kinds = `const GLB_KINDS = ${JSON.stringify(glbKinds)};`;

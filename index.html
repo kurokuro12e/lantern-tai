@@ -5418,7 +5418,7 @@ var MeshoptDecoder = (function() {
 
 return { GLTFLoader, MeshoptDecoder };
 })();
-const GLB_KINDS = ["akari","dossun","gou","hayate","hitotsume","iwao","kage","kemurin","kurayami","lulu","mint","raigou","sora","yasha","yuki"];
+const GLB_KINDS = [];
 // ===== util =====
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -5564,6 +5564,7 @@ const BONES = [
   ['thighL', 1], ['shinL', 12], ['footL', 13],
   ['thighR', 1], ['shinR', 15], ['footR', 16],
   ['tail', 1], ['tailTip', 18],
+  ['earL', 5], ['earR', 5], ['toeL', 14], ['toeR', 17],
 ];
 const BI = {}; BONES.forEach((b, i) => BI[b[0]] = i);
 
@@ -5589,32 +5590,40 @@ function bonePositions(P) {
     [P.hipW, -0.02, 0], [0, -P.thigh, 0], [0, -P.shin, 0],
     [-P.hipW, -0.02, 0], [0, -P.thigh, 0], [0, -P.shin, 0],
     [0, 0.02, -P.bodyD * 0.8], [0, -P.tail * 0.3, -P.tail * 0.7],
+    [P.headR * (P.earX ?? 0.55), P.headR * (0.85 + (P.earY ?? 0.66)), 0], [-P.headR * (P.earX ?? 0.55), P.headR * (0.85 + (P.earY ?? 0.66)), 0],
+    [0, -0.035, P.foot[2] * 0.5], [0, -0.035, P.foot[2] * 0.5],
   ];
 }
 
 // ---------- geometry helpers ----------
 const _v = new THREE.Vector3();
-function partGeo(geo, color, weightFn, matrix) {
+// color: a hex value or a function (v, i, geo) -> hex; weightFn (v, i, geo) -> [bone, w, bone, w...]
+// ol: how much of the ink outline this part gets (0 for eyes and other face details)
+function partGeo(geo, color, weightFn, matrix, ol = 1) {
   geo = geo.index ? geo.toNonIndexed() : geo;
   if (matrix) geo.applyMatrix4(matrix);
   const pos = geo.attributes.position, n = pos.count;
-  const col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-  const c = new THREE.Color(color);
+  const col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), ola = new Float32Array(n).fill(ol);
+  const fixed = typeof color === 'function' ? null : new THREE.Color(color), c = new THREE.Color();
+  const cen = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     _v.fromBufferAttribute(pos, i);
+    // patterned parts are colored per triangle (at its centre), so color borders stay crisp like painted cel shading
+    if (fixed) c.copy(fixed); else if (i % 3 === 0) { cen.set(0, 0, 0); for (let k = 0; k < 3 && i + k < n; k++) cen.add(_V3(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k))); cen.multiplyScalar(1 / 3); c.set(color(cen.clone(), i, geo)); }
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-    const w = weightFn(_v);
+    const w = weightFn(_v, i, geo);
     for (let k = 0; k < 4; k++) { si[i * 4 + k] = w[k * 2] || 0; sw[i * 4 + k] = w[k * 2 + 1] || 0; }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.setAttribute('ol', new THREE.BufferAttribute(ola, 1));
   return geo;
 }
 function mergeGeos(list) {
   let total = 0; list.forEach(g => total += g.attributes.position.count);
   const out = new THREE.BufferGeometry();
-  const names = ['position', 'normal', 'color', 'skinIndex', 'skinWeight'];
+  const names = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', 'ol'];
   names.forEach(nm => {
     const ref = list[0].attributes[nm], size = ref.itemSize;
     const arr = nm === 'skinIndex' ? new Uint16Array(total * size) : new Float32Array(total * size);
@@ -5663,14 +5672,15 @@ function outlineMaterial(width) {
   const m = new THREE.MeshBasicMaterial({ color: 0x14101f, side: THREE.BackSide });
   m.customProgramCacheKey = () => 'outline' + width.toFixed(4);
   m.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(objectNormal) * ${width.toFixed(4)};`);
+    sh.vertexShader = 'attribute float ol;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(objectNormal) * ${width.toFixed(4)} * ol;`);
   };
   return m;
 }
 
 // smoother shapes: every curved part of a character gets more segments (fewer on slow phones)
-const MODEL_DETAIL = (() => { if (typeof globalThis !== 'undefined' && globalThis.__MODEL_DETAIL) return globalThis.__MODEL_DETAIL; try { const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 8, mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return cores <= 4 || mem <= 2 ? 1.25 : 1.75; } catch (e) { return 1.5; } })();
-const _seg = (n, min) => Math.max(min, Math.round((n === undefined ? 12 : n) * MODEL_DETAIL));
+const MODEL_DETAIL = (() => { if (typeof globalThis !== 'undefined' && globalThis.__MODEL_DETAIL) return globalThis.__MODEL_DETAIL; try { const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 8, mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return cores <= 4 || mem <= 2 ? 1.0 : 1.35; } catch (e) { return 1.2; } })();
+let DETAIL_NOW = MODEL_DETAIL; // per model: small, numerous ghosts get fewer segments
+const _seg = (n, min) => Math.max(min, Math.round((n === undefined ? 12 : n) * DETAIL_NOW));
 class SphereG extends THREE.SphereGeometry { constructor(r, w, h, ...a) { super(r, _seg(w ?? 32, 4), _seg(h ?? 16, 3), ...a); } }
 class CylinderG extends THREE.CylinderGeometry { constructor(rt, rb, h, rs, hs, ...a) { super(rt, rb, h, _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
 class ConeG extends THREE.ConeGeometry { constructor(r, h, rs, hs, ...a) { super(r, h, rs !== undefined && rs <= 6 ? rs : _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
@@ -5678,6 +5688,10 @@ class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) {
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
 function buildModel(def) {
+  DETAIL_NOW = MODEL_DETAIL * (def.detail ?? 1);
+  try { return buildModelInner(def); } finally { DETAIL_NOW = MODEL_DETAIL; }
+}
+function buildModelInner(def) {
   const P = Object.assign({}, BASE_P, def.P || {});
   const offs = bonePositions(P);
   // world bind positions
@@ -5688,41 +5702,120 @@ function buildModel(def) {
   });
   const C = def.colors;
   const parts = [];
-  const add = (geo, color, wfn, m) => parts.push(partGeo(geo, color, wfn, m));
+  const add = (geo, color, wfn, m, ol) => parts.push(partGeo(geo, color, wfn, m, ol));
   const seg = 10;
 
-  // torso: blended ellipsoid from hips to neck
+  const st = def.st || {}, F = def.face;
+  const torsoW = v => {
+    const yH = wp[BI.hips].y, yN = wp[BI.neck].y, t = (v.y - yH) / (yN - yH + 1e-6);
+    if (t < 0.4) return [BI.hips, 1 - smoothstep(0.1, 0.4, t), BI.spine, smoothstep(0.1, 0.4, t)];
+    return [BI.spine, 1 - smoothstep(0.45, 0.75, t), BI.chest, smoothstep(0.45, 0.75, t)];
+  };
+  // torso: lofted from the crotch to the base of the neck (seat, waist, chest, sloped shoulders)
+  const tY0 = wp[BI.hips].y - P.legR * 1.1, tY1 = wp[BI.neck].y + 0.03;
   {
-    const yH = wp[BI.hips].y - 0.06, yN = wp[BI.neck].y + 0.02, h = yN - yH;
-    const g = new SphereG(1, 14, 12);
-    const m = trs([0, (yH + yN) / 2, 0], [0, 0, 0], [P.bodyW * P.belly, h / 2, P.bodyD * P.belly]);
-    add(g, C.body, v => {
-      const t = (v.y - yH) / h;
-      if (t < 0.4) return [BI.hips, 1 - smoothstep(0.15, 0.4, t), BI.spine, smoothstep(0.15, 0.4, t)];
-      return [BI.spine, 1 - smoothstep(0.45, 0.75, t), BI.chest, smoothstep(0.45, 0.75, t)];
-    }, m);
-    if (C.belt) add(new CylinderG(P.bodyW * P.belly * 0.98, P.bodyW * P.belly * 0.98, 0.07, 14, 1),
-      C.belt, rigid(BI.spine), trs([0, wp[BI.spine].y - 0.04, 0], null, [1, 1, P.bodyD / P.bodyW]));
+    const bp = st.bellyPatch, yH = wp[BI.hips].y;
+    const col = bp ? (v, i, geo) => { const t = geo.attributes.lt.getX(i), a = geo.attributes.la.getX(i), sn = Math.sin(a), cs = Math.cos(a);
+      return sn > 0 && gauss(cs / (bp.w ?? 0.55)) * gauss((t - (bp.t ?? 0.42)) / (bp.h ?? 0.26)) > 0.45 ? bp.c : C.body; } : C.body;
+    add(torsoGeo(tY0, tY1, P, st), col, torsoW);
+    if (C.belt) add(new CylinderG(1, 1, 0.07, 16, 1), C.belt, rigid(BI.spine),
+      trs([0, wp[BI.spine].y - 0.04, 0], null, [prof(torsoProfile(P, st), (wp[BI.spine].y - 0.04 - tY0) / (tY1 - tY0))[0] * 1.06, 1, prof(torsoProfile(P, st), (wp[BI.spine].y - 0.04 - tY0) / (tY1 - tY0))[1] * 1.08]));
   }
   // head
   const hc = wp[BI.head].clone().add(new THREE.Vector3(0, P.headR * 0.85, 0));
   const H = rigid(BI.head);
-  add(new SphereG(P.headR, 18, 14), C.skin, H, trs([hc.x, hc.y, hc.z], null, def.headScale || [1, 0.94, 0.96]));
-  // eyes
-  const eye = def.eyes || { n: 2, y: 0.0, x: 0.36, size: 0.17, color: 0x1b1530 };
-  const eyeList = eye.n === 1 ? [0] : eye.n === 4 ? [-1, 1, -0.45, 0.45] : [-1, 1];
-  eyeList.forEach((sx, i) => {
-    const up = eye.n === 4 && i >= 2 ? 0.28 : 0;
-    const ex = sx * eye.x * P.headR, ey = hc.y + (eye.y + up) * P.headR;
-    const ez = hc.z + Math.sqrt(Math.max(0.01, 1 - (sx * eye.x) ** 2 - (eye.y + up) ** 2)) * P.headR * 0.93;
-    const s = eye.size * P.headR * (up ? 0.7 : 1);
-    add(new SphereG(s, 10, 8), eye.white || 0xffffff, H, trs([ex, ey, ez - s * 0.2], null, [1, eye.tall || 1.25, 0.45]));
-    add(new SphereG(s * 0.62, 8, 6), eye.color, H, trs([ex, ey - s * 0.08, ez + s * 0.08], null, [1, eye.tall || 1.25, 0.45]));
-    add(new SphereG(s * 0.2, 6, 4), 0xffffff, H, trs([ex + s * 0.2, ey + s * 0.3, ez + s * 0.22], null, [1, 1, 0.5]));
-  });
+  if (F) {
+    const R = P.headR, skin = C.skin;
+    add(headGeo(hc, R, F), skin, H);
+    faceShells(F, C).forEach(sh => add(headGeo(hc, R, F, sh), sh.c, H, null, sh.ol));
+    addEyes((g, c, w, m) => add(g, c, w, m, 0), hc, R, F, def.eyes || {}, H);
+    if (F.mouth) addMouth((g, c, w, m) => add(g, c, w, m, 0), hc, R, F, F.mouth, H);
+    if (F.nose) { const ny = F.muzzle ? F.muzzle.y + 0.04 : -0.12, s = headSurf(hc, R, F, [0, ny, Math.sqrt(1 - ny * ny)], 0);
+      add(new SphereG(1, 10, 8), F.nose.c ?? 0x1b1612, H, decalM(s.p, s.n, R * (F.nose.w ?? 0.09), R * (F.nose.h ?? 0.065), R * (F.nose.d ?? 0.07)), F.nose.ol ?? 0); }
+    if (F.blush) [-1, 1].forEach(sx => { const s = headSurf(hc, R, F, [sx * 0.56, -0.24, 0.79], 0.004);
+      add(new SphereG(1, 10, 6), F.blush, H, decalM(s.p, s.n, R * 0.13, R * 0.07, R * 0.03), 0); });
+  } else {
+    add(new SphereG(P.headR, 18, 14), C.skin, H, trs([hc.x, hc.y, hc.z], null, def.headScale || [1, 0.94, 0.96]));
+    // eyes
+    const eye = def.eyes || { n: 2, y: 0.0, x: 0.36, size: 0.17, color: 0x1b1530 };
+    const eyeList = eye.n === 1 ? [0] : eye.n === 4 ? [-1, 1, -0.45, 0.45] : [-1, 1];
+    eyeList.forEach((sx, i) => {
+      const up = eye.n === 4 && i >= 2 ? 0.28 : 0;
+      const ex = sx * eye.x * P.headR, ey = hc.y + (eye.y + up) * P.headR;
+      const ez = hc.z + Math.sqrt(Math.max(0.01, 1 - (sx * eye.x) ** 2 - (eye.y + up) ** 2)) * P.headR * 0.93;
+      const s = eye.size * P.headR * (up ? 0.7 : 1);
+      add(new SphereG(s, 10, 8), eye.white || 0xffffff, H, trs([ex, ey, ez - s * 0.2], null, [1, eye.tall || 1.25, 0.45]), 0);
+      add(new SphereG(s * 0.62, 8, 6), eye.color, H, trs([ex, ey - s * 0.08, ez + s * 0.08], null, [1, eye.tall || 1.25, 0.45]), 0);
+      add(new SphereG(s * 0.2, 6, 4), 0xffffff, H, trs([ex + s * 0.2, ey + s * 0.3, ez + s * 0.22], null, [1, 1, 0.5]), 0);
+    });
+  }
   // hair / hat / horns / ears (head accessories)
+  const torsoAt = y => prof(torsoProfile(P, st), clamp((y - tY0) / (tY1 - tY0), 0, 1));
+  const FF = F || {};
+  const surf = (dir, lift) => headSurf(hc, P.headR, FF, dir, lift);
+  const lockTo = (d0, d1, d2, lift, r, c, opt = {}) => { // a curved lock of hair from the scalp outward
+    const R = P.headR, a0 = surf(d0, -0.04), a1 = surf(d1, lift * 0.8), a2 = d2.isVector3 ? { p: d2 } : surf(d2, lift);
+    const pts = [a0.p, a1.p, a2.p]; if (opt.tip) pts.push(a2.p.clone().add(opt.tip.clone().multiplyScalar(R)));
+    const g = curveLoft(pts, t => r * R * Math.pow(1 - t, opt.pow ?? 0.8) * (t < 0.1 ? 0.75 + t * 2.5 : 1), { fixed: true, n: 9, m: 7, wide: opt.wide ?? 1.5, flat: opt.flat ?? 0.42, S: opt.S || _V3(1, 0, 0), F: a1.n });
+    add(g, c, opt.w || (opt.chest ? (v, i, geo) => { const t = geo.attributes.lt.getX(i); return [BI.head, 1 - t * 0.45, BI.chest, t * 0.45]; } : H));
+  };
+  (def.head || []).forEach(a => {
+    const R = P.headR;
+    if (a.t === 'ears2') [['L', 1], ['R', -1]].forEach(([sd, sg]) => {
+      const base = wp[BI['ear' + sd]], h = (a.h ?? 0.8) * R, w = (a.w ?? 0.3) * R, out = _V3(sg, 0, 0), up = _V3(0, 1, 0), tilt = a.tilt ?? 0.35;
+      const style = a.style || 'fox';
+      const pts = style === 'fox' ? [base.clone().addScaledVector(out, -w * 0.4).addScaledVector(up, -w * 0.3), base.clone().addScaledVector(out, h * tilt * 0.3).addScaledVector(up, h * 0.45), base.clone().addScaledVector(out, h * tilt * 0.75).addScaledVector(up, h * 0.92).add(_V3(0, 0, -h * 0.06))]
+        : [base.clone().addScaledVector(out, -w * 0.3).addScaledVector(up, -w * 0.3), base.clone().addScaledVector(out, h * tilt * 0.3).addScaledVector(up, h * 0.4), base.clone().addScaledVector(out, h * tilt * 0.5).addScaledVector(up, h * 0.75)];
+      const rad = style === 'fox' ? t => w * Math.pow(1 - t, 0.85) * (t < 0.08 ? 0.85 : 1) : t => w * Math.pow(Math.sin(Math.min(1, 0.15 + t * 0.85) * Math.PI), 0.55);
+      const g = curveLoft(pts, rad, { n: 10, m: 10, wide: 1, flat: a.flat ?? 0.42, S: _V3(1, 0, 0), F: _V3(0, 0.3, 1), cap0: 0, cap1: style === 'fox' ? 0 : w * 0.2 });
+      add(g, (v, i, geo) => { const t = geo.attributes.lt.getX(i), an = geo.attributes.la.getX(i), sn = Math.sin(an), cs = Math.cos(an);
+        return a.c2 != null && sn > 0.25 && Math.abs(cs) < 0.75 && t > 0.08 && t < 0.88 ? a.c2 : (a.tip != null && t > 0.72 ? a.tip : a.c); },
+        (v, i, geo) => { const t = geo.attributes.lt.getX(i), k = smoothstep(0.02, 0.35, t); return [BI.head, 1 - k, BI['ear' + sd], k]; });
+    });
+    if (a.t === 'locks') {
+      const n = a.n ?? 5, c = a.c, L = a.len ?? 0.5, sp = a.spread ?? 0.62;
+      if (a.style === 'bangs') for (let i = 0; i < n; i++) { const x = n === 1 ? 0 : lerp(-sp, sp, i / (n - 1)), cr = (a.curl ?? 0.25) * Math.sign(x || 0.01);
+        lockTo([x * 0.5, 0.86, 0.12], [x * 0.95, 0.58, 0.72], [x * 1.12 + cr * 0.2, 0.42 - L, 0.9], a.lift ?? 0.1, a.r ?? 0.22, c, { tip: _V3(cr * 0.15, -0.05, 0.06), wide: a.wide ?? 1.6 }); }
+      if (a.style === 'hime') for (let i = 0; i < n; i++) { const x = lerp(-sp, sp, i / (n - 1)); // straight-cut fringe
+        lockTo([x * 0.5, 0.86, 0.1], [x * 0.98, 0.6, 0.74], [x * 1.08, 0.3 - L * 0.4, 0.94], a.lift ?? 0.09, a.r ?? 0.2, c, { wide: 1.9, pow: 0.25, flat: 0.38 }); }
+      if (a.style === 'side') [-1, 1].forEach(sx => { for (let k = 0; k < (a.n ?? 1); k++) lockTo([sx * 0.72, 0.5, 0.36 - k * 0.2], [sx * 1.0, 0.0, 0.35 - k * 0.22], [sx * 0.98, -0.55 - L, 0.3 - k * 0.25], a.lift ?? 0.1, a.r ?? 0.2, c, { S: _V3(0, 0, 1), wide: 1.4, chest: L > 0.6 }); });
+      if (a.style === 'back') for (let i = 0; i < n; i++) { const x = lerp(-0.8, 0.8, i / Math.max(1, n - 1));
+        lockTo([x * 0.55, 0.55, -0.6], [x * 0.95, -0.3, -1.0], [x * 0.9, -0.9 - L, -0.92], a.lift ?? 0.12, a.r ?? 0.26, c, { wide: 1.6, chest: true, pow: 0.5 }); }
+      if (a.style === 'spiky') for (let i = 0; i < n; i++) { const an = lerp(-1.1, 1.1, i / Math.max(1, n - 1)), sx = Math.sin(an), cz = a.back ?? -0.25;
+        lockTo([sx * 0.4, 0.9, cz + 0.2], [sx * 0.75, 0.95, cz], _V3(hc.x + sx * R * 1.05, hc.y + R * (1.25 + L * Math.cos(an)), hc.z + R * (cz - 0.35)), 0.1, a.r ?? 0.26, c, { wide: 1.15, flat: 0.75, pow: 1.1 }); }
+      if (a.style === 'tuft') lockTo([0.05, 0.92, 0.3], [0.15, 0.95, 0.75], [0.28 + (a.curl ?? 0.2), 0.62 - L, 1.0], a.lift ?? 0.18, a.r ?? 0.24, c, { tip: _V3(a.curl ?? 0.2, 0.12, 0.05), wide: 1.3 });
+      if (a.style === 'cheek') [-1, 1].forEach(sx => { for (let k = 0; k < (a.n ?? 2); k++) { const y = -0.18 - k * 0.2;
+        lockTo([sx * 0.8, y, 0.5], [sx * 1.0, y - 0.05, 0.25], _V3(hc.x + sx * R * (1.08 + L), hc.y + R * (y - 0.12 - k * 0.05), hc.z + R * (0.1 - k * 0.12)), 0.05, a.r ?? 0.2, c, { S: _V3(0, 1, 0), wide: 1.3, flat: 0.5 }); } });
+      if (a.style === 'fringe') for (let i = 0; i < n; i++) { const an = i / n * TAU, sx = Math.sin(an), cz = Math.cos(an);
+        lockTo([sx * 0.55, 0.82, cz * 0.55], [sx * 0.85, 0.5, cz * 0.85], [sx * 0.95, 0.25 - L, cz * 0.98], a.lift ?? 0.08, a.r ?? 0.2, c, { S: _V3(cz, 0, -sx), wide: 1.5 }); }
+      if (a.style === 'swept') for (let i = 0; i < n; i++) { const x = lerp(-sp, sp, i / Math.max(1, n - 1)); // swept back, pointing behind
+        lockTo([x * 0.5, 0.75, 0.55], [x * 0.85, 0.85, -0.2], _V3(hc.x + x * R * 0.9, hc.y + R * (0.7 - Math.abs(x) * 0.3), hc.z - R * (1.2 + L)), 0.14, a.r ?? 0.24, c, { wide: 1.4, flat: 0.55 }); }
+    }
+    if (a.t === 'horn2') [-1, 1].forEach(sx => { if (a.one && sx < 0) return;
+      const b = surf([sx * (a.x ?? 0.45), a.y ?? 0.78, a.z ?? 0.2], -0.08).p, h = (a.h ?? 0.7) * R, o = _V3(a.one ? 0 : sx, 0, 0);
+      const pts = [b, b.clone().add(_V3(0, h * 0.45, 0)).addScaledVector(o, h * (a.out ?? 0.18)), b.clone().add(_V3(0, h * 0.85, -h * (a.back ?? 0.1))).addScaledVector(o, h * (a.out ?? 0.18) * 1.5 + h * (a.curve ?? 0.1)), b.clone().add(_V3(0, h, -h * (a.back ?? 0.1) * 1.8)).addScaledVector(o, h * (a.curve ?? 0.1) * 2.2)];
+      add(curveLoft(pts, t => (a.w ?? 0.16) * R * Math.pow(1 - t, 0.9), { n: 10, m: 8, cap0: 0 }), (v, i, geo) => a.c2 != null && geo.attributes.lt.getX(i) < 0.18 ? a.c2 : a.c, H); });
+    if (a.t === 'nose2') { const s0 = surf([0, a.y ?? -0.06, 1], -0.06), L = (a.l ?? 0.8) * R, r0 = (a.r ?? 0.13) * R;
+      add(curveLoft([s0.p, s0.p.clone().add(_V3(0, L * 0.05, L * 0.5)), s0.p.clone().add(_V3(0, L * (a.up ?? 0.12), L))], t => r0 * (1 - 0.45 * t), { n: 8, m: 9, cap0: 0, cap1: r0 * 0.5 }), a.c, H); }
+    if (a.t === 'leaf') { // a little leaf on the head (a tanuki's shape-changing charm)
+      const b = surf([0.12, 0.98, 0.1], -0.02).p, L = R * 0.7;
+      const g = curveLoft([b, b.clone().add(_V3(L * 0.15, L * 0.35, -L * 0.05)), b.clone().add(_V3(L * 0.1, L * 0.75, -L * 0.25)), b.clone().add(_V3(-L * 0.05, L * 1.0, -L * 0.5))],
+        t => R * 0.28 * Math.pow(Math.sin(Math.min(1, 0.05 + t) * Math.PI), 0.7), { n: 10, m: 8, wide: 1, flat: 0.12, S: _V3(1, 0, 0), F: _V3(0, 0, 1) });
+      add(g, (v, i, geo) => { const an = geo.attributes.la.getX(i); return Math.abs(Math.cos(an)) < 0.25 ? a.c2 : a.c; }, H);
+    }
+    if (a.t === 'hood2') { // a round hood with an opening for the face and a soft rim
+      const g = headGeo(hc, R * (a.s ?? 1.2), Object.assign({}, FF, { hair: null, muzzle: null, cheek: 0.02, jaw: 0.05 }));
+      const p2 = g.attributes.position, op = a.open ?? 0.62;
+      for (let i = 0; i < p2.count; i++) { const v = _V3(p2.getX(i), p2.getY(i), p2.getZ(i)).sub(hc), d = v.clone().normalize();
+        const f = smoothstep(op - 0.3, op + 0.12, d.z - Math.max(0, -d.y - 0.1) * 0.4 + Math.max(0, d.y - 0.45) * 0.3); v.multiplyScalar(1 - f * 0.32); p2.setXYZ(i, hc.x + v.x, hc.y + v.y, hc.z + v.z); }
+      g.computeVertexNormals(); add(g, a.c, H);
+      if (a.rim) add(new TorusG(R * a.rim, R * 0.06, 8, 28), a.c2 ?? a.c, H, trs([hc.x, hc.y - R * 0.02, hc.z + R * 0.84], [-0.12, 0, 0], [1.02, 1.04, 0.7]));
+      if (a.pom) add(new SphereG(R * 0.22, 10, 8), a.pom, H, trs([hc.x, hc.y + R * 1.12, hc.z - R * 0.35]));
+    }
+  });
   (def.head || []).forEach(a => {
     const r = P.headR;
+
     if (a.t === 'cap') add(new SphereG(r * (a.s || 1.06), 16, 10, 0, TAU, 0, Math.PI * (a.cover || 0.5)), a.c, H,
       trs([hc.x, hc.y + r * (a.dy || 0.02), hc.z - r * (a.dz || 0.06)], [a.tilt || -0.25, 0, 0]));
     if (a.t === 'bangs') for (let i = -2; i <= 2; i++) add(new ConeG(r * 0.2, r * 0.5, 6), a.c, H,
@@ -5735,7 +5828,7 @@ function buildModel(def) {
       trs([hc.x + s * r * (a.x || 0.55), hc.y + r * (a.y || 0.75), hc.z], [0, 0, -s * (a.ang || 0.45)])));
     if (a.t === 'ears') [-1, 1].forEach(s => add(new ConeG(r * 0.28, r * 0.6, 4), a.c, H,
       trs([hc.x + s * r * 0.62, hc.y + r * 0.7, hc.z - r * 0.05], [0, 0.78, -s * 0.5])));
-    if (a.t === 'helmet') { add(new SphereG(r * 1.1, 16, 10, 0, TAU, 0, Math.PI * 0.55), a.c, H, trs([hc.x, hc.y + r * 0.05, hc.z]));
+    if (a.t === 'helmet') { add(new SphereG(r * 1.12, 16, 10, 0, TAU, 0, Math.PI * (F ? 0.44 : 0.55)), a.c, H, trs([hc.x, hc.y + r * (F ? 0.14 : 0.05), hc.z], F ? [-0.12, 0, 0] : null));
       add(new THREE.BoxGeometry(r * 0.18, r * 0.5, r * 0.18), a.c2 || a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z])); }
     if (a.t === 'hood') add(new ConeG(r * 1.18, r * 1.9, 12, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.55, hc.z - r * 0.1], [-0.15, 0, 0]));
     if (a.t === 'tophat') { add(new CylinderG(r * 0.5, r * 0.55, r * 0.8, 12), a.c, H, trs([hc.x, hc.y + r * 1.25, hc.z], [-0.1, 0, 0.1]));
@@ -5747,7 +5840,7 @@ function buildModel(def) {
       trs([hc.x + s * r * 0.12, hc.y - r * 0.42, hc.z + r * 0.86], [Math.PI, 0, 0])));
     if (a.t === 'scarf') add(new TorusG(P.bodyW * 0.85, 0.05, 6, 14), a.c, rigid(BI.chest),
       trs([0, wp[BI.neck].y - 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.1, 1]));
-    if (a.t === 'hachimaki') { add(new TorusG(r * 1.0, r * 0.09, 6, 22), a.c, H, trs([hc.x, hc.y + r * 0.32, hc.z], [Math.PI / 2 - 0.12, 0, 0], [1, 1.02, 1]));
+    if (a.t === 'hachimaki') { add(new TorusG(r * (F ? 0.99 : 1.0), r * (F ? 0.065 : 0.09), 6, 26), a.c, H, trs([hc.x, hc.y + r * (F ? 0.42 : 0.32), hc.z], [Math.PI / 2 - (F ? 0.2 : 0.12), 0, 0], F ? [1.0, 0.98, 1] : [1, 1.02, 1]));
       [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.12, r * 0.6, r * 0.04), a.c, H, trs([hc.x + s * r * 0.12, hc.y + r * 0.05, hc.z - r * 1.02], [0.4, 0, s * 0.35]))); }
     if (a.t === 'foxmask') { const x = hc.x + r * 0.72, y = hc.y + r * 0.45, z = hc.z + r * 0.35;
       add(new SphereG(r * 0.38, 12, 8), 0xfaf6ee, H, trs([x, y, z], [0, 0.9, -0.3], [1, 0.9, 0.55]));
@@ -5777,40 +5870,38 @@ function buildModel(def) {
     if (a.t === 'longnose') add(new ConeG(r * 0.13, r * (a.l || 0.9), 8), a.c, H, trs([hc.x, hc.y - r * 0.06, hc.z + r * (0.9 + (a.l || 0.9) / 2)], [Math.PI / 2, 0, 0]));
     if (a.t === 'tokin') add(new CylinderG(r * 0.18, r * 0.28, r * 0.3, 6), a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z + r * 0.2], [0.2, 0, 0]));
     if (a.t === 'brows') [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.3, r * 0.07, r * 0.05), a.c, H, trs([hc.x + s * r * 0.33, hc.y + r * 0.27, hc.z + r * 0.9], [0, 0, s * (a.ang || -0.3)])));
-    if (a.t === 'hairpin') add(new THREE.OctahedronGeometry(r * 0.16), a.c, H, trs([hc.x - r * 0.62, hc.y + r * 0.55, hc.z + r * 0.2], [0.3, 0.4, 0]));
+    if (a.t === 'hairpin') { const q = surf([-0.62, 0.55, 0.45], 0.04).p; add(new THREE.OctahedronGeometry(r * 0.15), a.c, H, trs([q.x, q.y, q.z], [0.3, 0.4, 0])); }
     if (a.t === 'blush') [-1, 1].forEach(s => add(new SphereG(r * 0.12, 8, 6), a.c, H,
       trs([hc.x + s * r * 0.55, hc.y - r * 0.25, hc.z + r * 0.75], null, [1, 0.55, 0.3])));
   });
 
-  // limbs (blended tubes)
-  const tube = (bA, bB, rA, rB, color, parentBone) => {
-    const pA = wp[bA], pB = wp[bB], len = pA.distanceTo(pB);
-    const g = new CylinderG(rB, rA, len, seg, 3);
-    const mid = pA.clone().add(pB).multiplyScalar(0.5);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
-    const m = M4().compose(mid, q, new THREE.Vector3(1, 1, 1));
-    add(g, color, segWeights(bA, bB, pA, pB, true, true, parentBone), m);
-    // joint ball
-    add(new SphereG(rA, 8, 6), color, rigid(bA), trs([pA.x, pA.y, pA.z]));
-  };
+  // limbs: one continuous shaped loft per arm and leg (no joint balls), hands and feet with their own shapes
   const armC = C.arm || C.body, legC = C.leg || C.body;
   ['L', 'R'].forEach(s => {
-    tube(BI['arm' + s], BI['fore' + s], P.armR, P.armR * 0.9, armC, BI.chest);
-    tube(BI['fore' + s], BI['hand' + s], P.armR * 0.9, P.armR * 0.8, C.fore || armC, BI['arm' + s]);
-    const hp = wp[BI['hand' + s]];
-    add(new SphereG(P.handR, 10, 8), C.hand || C.skin, rigid(BI['hand' + s]), trs([hp.x, hp.y - P.handR * 0.6, hp.z]));
-    tube(BI['thigh' + s], BI['shin' + s], P.legR, P.legR * 0.9, legC, BI.hips);
-    tube(BI['shin' + s], BI['foot' + s], P.legR * 0.9, P.legR * 0.8, C.shin || legC, BI['thigh' + s]);
-    const fp = wp[BI['foot' + s]], f = P.foot;
-    add(new SphereG(1, 10, 8), C.foot || 0x2b2433, rigid(BI['foot' + s]), trs([fp.x, fp.y - f[1] * 0.3, fp.z + f[2] * 0.3], null, f));
+    const sg = s === 'L' ? 1 : -1;
+    const aT = wp[BI['arm' + s]].clone().add(_V3(-sg * P.armR * 0.7, 0.03, 0)), aE = wp[BI['fore' + s]], aW = wp[BI['hand' + s]];
+    const A = armGeo(aT, aE, aW, P.armR, st.arm || {});
+    const cuff = st.arm && st.arm.sleeve ? st.arm.sleeve.to : A.eu + 0.04, foreC = C.fore || armC;
+    add(A.g, (v, i, geo) => geo.attributes.lt.getX(i) < cuff ? armC : foreC, chainWeights(BI['arm' + s], BI['fore' + s], BI['hand' + s], BI.chest, A.eu));
+    handGeo(add, aW, P.handR, sg, st, C.hand || C.skin, BI['hand' + s]);
+    const lT = wp[BI['thigh' + s]].clone().add(_V3(0, P.legR * 0.9, 0)), lK = wp[BI['shin' + s]], lA = wp[BI['foot' + s]];
+    const Lg = legGeo(lT, lK, lA, P.legR, st);
+    const shinFrom = st.shinFrom ?? (Lg.ku + 0.08), shinC = C.shin || legC;
+    add(Lg.g, (v, i, geo) => geo.attributes.lt.getX(i) < shinFrom ? legC : shinC, chainWeights(BI['thigh' + s], BI['shin' + s], BI['foot' + s], BI.hips, Lg.ku, 0.07));
+    if (st.wrap) add(new TorusG(P.legR * 0.62, P.legR * 0.12, 5, 16), st.wrap, rigid(BI['shin' + s]), trs([lA.x, lA.y + P.shin * 0.12, lA.z], [Math.PI / 2, 0, 0]));
+    footGeo(add, lA, P.foot, st, C, BI['foot' + s], BI['toe' + s]);
   });
   if (P.tail > 0) {
-    const pA = wp[BI.tail], pB = wp[BI.tailTip];
-    const g = new ConeG(P.tail * 0.22, pA.distanceTo(pB) * 1.6, 8);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
-    const mid = pA.clone().lerp(pB, 0.75);
-    add(g, C.tail || C.body, v => { const t = clamp((v.distanceTo(pA)) / (pA.distanceTo(pB) * 1.6), 0, 1); return [BI.tail, 1 - t, BI.tailTip, t]; },
-      M4().compose(mid, q, new THREE.Vector3(1, 1, 1)));
+    const pA = wp[BI.tail], pB = wp[BI.tailTip], dir = pB.clone().sub(pA), L = dir.length(), ts = st.tail || {};
+    const kind = ts.t || 'brush', up = _V3(0, 1, 0);
+    const pts = [pA.clone().add(_V3(0, 0.02, P.bodyD * 0.15)), pA.clone().addScaledVector(dir, 0.45).addScaledVector(up, L * 0.05), pB.clone().addScaledVector(up, L * (ts.curl ?? 0.15)), pB.clone().addScaledVector(dir, 0.55).addScaledVector(up, L * (ts.curl ?? 0.15) * 2.4)];
+    const big = P.tail * (ts.r ?? (kind === 'brush' ? 0.3 : kind === 'ringed' ? 0.3 : 0.14));
+    const rad = kind === 'slim' ? t => big * Math.sqrt(Math.max(0, 1 - t)) * (0.8 + 0.4 * Math.sin(t * Math.PI))
+      : t => big * Math.pow(Math.sin(Math.min(1, t * 1.05) * Math.PI), 0.65) * (t < 0.12 ? 0.5 + t * 4 : 1);
+    const tg = curveLoft(pts, rad, { n: 14, m: 10, cap0: big * 0.2, cap1: 0 });
+    const tipC = C.tailTip, ringC = ts.ring;
+    add(tg, (v, i, geo) => { const t = geo.attributes.lt.getX(i); if (tipC != null && t > (ts.tipFrom ?? 0.72)) return tipC; if (ringC != null && Math.sin(t * Math.PI * 2 * (ts.rings ?? 3)) > 0.55 && t > 0.15) return ringC; return C.tail || C.body; },
+      (v, i, geo) => { const t = geo.attributes.lt.getX(i); const k = smoothstep(0.2, 0.75, t); return [BI.tail, 1 - k, BI.tailTip, k]; });
   }
   // body extras
   (def.body || []).forEach(a => {
@@ -5818,8 +5909,13 @@ function buildModel(def) {
     if (a.t === 'cape') add(new ConeG(P.bodyW * 1.5, (wp[BI.neck].y - hp.y) * 1.5, 14, 4, true, Math.PI * 0.6, Math.PI * 0.8), a.c,
       v => { const t = clamp((wp[BI.neck].y - v.y) / ((wp[BI.neck].y - hp.y) * 1.5), 0, 1); return [BI.chest, 1 - t * 0.6, BI.hips, t * 0.6]; },
       trs([0, wp[BI.neck].y - (wp[BI.neck].y - hp.y) * 0.65, -P.bodyD * 0.4]));
-    if (a.t === 'skirt') add(new CylinderG(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
-      v => [BI.hips, 1], trs([0, hp.y - (a.h || 0.25) * 0.4, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
+    if (a.t === 'skirt' || a.t === 'hakama') { // pleated, flaring from the waist
+      const top = a.t === 'skirt' ? hp.y + 0.02 : sp.y - 0.02, h = a.h || (a.t === 'skirt' ? 0.25 : P.thigh + P.shin * 0.6), [w0, d0] = torsoAt(top), fl = a.flare || (a.t === 'skirt' ? 1.45 : 1.9);
+      const pl = a.pleats ?? (a.t === 'hakama' ? 10 : 12);
+      const g = loftGeo(8, 28, t => ({ c: _V3(0, top - t * h, -t * 0.02), rx: w0 * 1.06 * lerp(1, fl, Math.pow(t, 0.8)), rz: d0 * 1.1 * lerp(1, fl * 0.92, Math.pow(t, 0.8)),
+        k: (cs, sn) => 1 + 0.035 * t * Math.cos(Math.atan2(sn, cs) * pl) }), { cap0: 0.001, cap1: 0.001 });
+      add(g, (v, i, geo) => a.hem != null && geo.attributes.lt.getX(i) > 0.88 ? a.hem : a.c, (v, i, geo) => { const t = geo.attributes.lt.getX(i); return [BI.hips, 1 - t * 0.55, v.x > 0 ? BI.thighL : BI.thighR, t * 0.55]; });
+    }
     if (a.t === 'drumring') { const cy = ch.y + P.torso * 0.3, cz = -P.bodyD - P.bodyW * 0.45, R = P.bodyW * 1.35;
       add(new TorusG(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
       for (let i = 0; i < 8; i++) { const ang = i / 8 * TAU;
@@ -5835,19 +5931,24 @@ function buildModel(def) {
       rigid(i < 2 ? BI.chest : BI.spine), trs([0, ch.y + 0.1 - i * P.torso * 0.22, -P.bodyD * 0.95], [-1.2, 0, 0]));
     if (a.t === 'ghostTail') add(new ConeG(P.bodyW * 0.9, P.thigh * 2.2, 12, 1), a.c, rigid(BI.hips),
       trs([0, hp.y - P.thigh * 0.9, -0.05], [Math.PI + 0.25, 0, 0]));
-    if (a.t === 'happi') { const top = wp[BI.neck].y, bot = hp.y - 0.12, h = top - bot;
-      add(new CylinderG(P.bodyW * P.belly * 1.12, P.bodyW * P.belly * 1.3, h, 14, 3, true, Math.PI * 0.12, Math.PI * 1.76), a.c,
-        v => { const t = clamp((top - v.y) / h, 0, 1); return t < 0.5 ? [BI.chest, 1 - t, BI.spine, t] : [BI.spine, 1.5 - t, BI.hips, t - 0.5]; },
-        trs([0, bot + h / 2, 0], null, [1, 1, P.bodyD / P.bodyW + 0.12]));
-      if (a.trim) add(new TorusG(P.bodyW * P.belly * 1.28, 0.025, 4, 18), a.trim, rigid(BI.hips), trs([0, bot + 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.12, 1])); }
-    if (a.t === 'hakama') add(new CylinderG(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
+    if (a.t === 'happi') { // a festival jacket: follows the torso, open V collar with a trim, flared hem
+      const bot = hp.y - (a.len ?? 0.13), top = wp[BI.neck].y + 0.02, y0 = tY0, H2 = tY1 - tY0;
+      const ow = t => 0.04 + 0.4 * smoothstep(0.3, 1, t);
+      const g = loftGeo(24, 36, t => { const y = lerp(bot, top, t), [rx, rz] = torsoAt(y), fl = 1 + 0.18 * smoothstep(0.35, 0, t);
+        return { c: _V3(0, y, 0.004), rx: rx * 1.09 * fl + 0.01, rz: rz * 1.12 * fl + 0.01,
+          k: (cs, sn) => { const dv = Math.abs(Math.atan2(sn, cs) - Math.PI / 2); return 1 - 0.13 * smoothstep(ow(t) + 0.07, ow(t) - 0.03, dv) + 0.025 * smoothstep(ow(t) + 0.3, ow(t) + 0.1, dv) * (dv > ow(t) ? 1 : 0); } }; }, { cap0: 0.001, cap1: 0.001 });
+      add(g, (v, i, geo) => { const t = geo.attributes.lt.getX(i), dv = Math.abs(geo.attributes.la.getX(i) - Math.PI / 2);
+        return a.trim != null && (dv < ow(t) + 0.24 || t < 0.06) ? a.trim : a.c; }, torsoW);
+    }
+    if (false) add(new CylinderG(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
       v => { const t = clamp((hp.y - v.y) / (a.h || (P.thigh + P.shin * 0.6)), 0, 1); return [BI.hips, 1 - t * 0.5, v.x > 0 ? BI.thighL : BI.thighR, t * 0.5]; },
       trs([0, hp.y - (a.h || (P.thigh + P.shin * 0.6)) * 0.45, 0], null, [1, 1, P.bodyD / P.bodyW * 1.15]));
     if (a.t === 'obiBow') { [-1, 1].forEach(s => add(new SphereG(P.bodyW * 0.38, 8, 6), a.c, rigid(BI.spine), trs([s * P.bodyW * 0.35, sp.y - 0.03, -P.bodyD * 1.05], null, [1.2, 0.8, 0.45])));
       add(new SphereG(P.bodyW * 0.18, 6, 5), a.c, rigid(BI.spine), trs([0, sp.y - 0.03, -P.bodyD * 1.15])); }
     if (a.t === 'tiger') { add(new CylinderG(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
       for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU; add(new THREE.BoxGeometry(0.03, 0.18, 0.02), 0x1a1410, rigid(BI.hips), trs([Math.sin(ang) * P.bodyW * 1.12, hp.y - 0.06, Math.cos(ang) * P.bodyD * 1.18], [0, ang, 0.3])); } }
-    if (a.t === 'tasuki') [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, (wp[BI.neck].y - sp.y) * 2.3, P.bodyD * 2.2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.08, 0], [0, 0, s * 0.55])));
+    if (a.t === 'tasuki') { const [w0, d0] = torsoAt(sp.y + P.torso * 0.25); [1].forEach(sg => add(new TorusG(1, 0.035 / Math.max(w0, 0.1), 5, 30), a.c, v => [BI.chest, 0.6, BI.spine, 0.4],
+      trs([0, sp.y + P.torso * 0.22, 0], [Math.PI / 2, sg * 0.62, 0], [w0 * 1.12, d0 * 1.2, w0 * 1.12]))); }
     if (a.t === 'shell') { add(new SphereG(P.bodyW * 1.1, 14, 10, 0, TAU, 0, Math.PI / 2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], [-Math.PI / 2, 0, 0], [1, 0.6, 1.15]));
       add(new TorusG(P.bodyW * 1.08, 0.025, 4, 18), a.c2 || 0xd9c49a, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], null, [1, 1.15, 1])); }
     if (a.t === 'wings') [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) add(new ConeG(0.07, 0.55 - k * 0.1, 4), a.c, rigid(BI.chest),
@@ -5885,7 +5986,7 @@ function buildModel(def) {
     if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
     if (obj) B[pr.bone].add(obj);
   });
-  return { group, mesh, outline, bones: B, P, mat, lean: def.lean || 0, height: (wp[BI.head].y + P.headR * 1.8) * scale };
+  return { group, mesh, outline, bones: B, P, mat, lean: def.lean || 0, gait: def.gait, height: (wp[BI.head].y + P.headR * 1.8) * scale };
 }
 
 const _propMats = {};
@@ -6047,7 +6148,7 @@ const ANIMS = {
   victory: { dur: 1.2, loop: true, keys: [[0, { armR: [-3.0, 0, -0.3], armL: [-0.3, 0, 0.4], rootY: 0 }], [0.5, { armR: [-3.1, 0, -0.5], armL: [-0.3, 0, 0.6], rootY: 0.18, head: [-0.2, 0, 0] }], [1, { armR: [-3.0, 0, -0.3], armL: [-0.3, 0, 0.4], rootY: 0 }]] },
   wave: { dur: 1.0, loop: true, keys: [[0, { armR: [-2.6, 0, -0.6], foreR: [-0.6, 0, 0] }], [0.5, { armR: [-2.6, 0, -0.9], foreR: [-0.2, 0, 0], head: [0, 0, 0.15] }], [1, { armR: [-2.6, 0, -0.6], foreR: [-0.6, 0, 0] }]] },
 };
-const ANIM_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail', 'tailTip'];
+const ANIM_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail', 'tailTip', 'earL', 'earR', 'toeL', 'toeR'];
 
 function samplePose(anim, t, out, w) {
   const keys = anim.keys;
@@ -6072,30 +6173,96 @@ class Animator {
     this.t = Math.random() * 10; this.speed = 0; this.action = null; this.at = 0; this.aw = 0;
     this.loopAction = null; this.lw = 0; this.pose = {};
     this.baseHipsY = model.bones.hips.position.y;
+    this.ph = Math.random(); this.spr = {}; this.prevY = 0;
+    this.g = Object.assign(this.style === 'heavy' ? { heavy: 1, cadence: 0.8 } : {}, model.gait || {});
   }
   play(name, speedMul = 1) { const a = ANIMS[name]; if (!a) return; this.action = a; this.at = 0; this.aw = 1; this.aspeed = speedMul; this.aname = name; this.seq = (this.seq || 0) + 1; }
   setLoop(name) { this.loopAction = name ? ANIMS[name] : null; this.loopName = name; if (name) this.lt = 0; }
+  spring(k, target, dt, K = 90, D = 11) { const s = this.spr[k] || (this.spr[k] = { x: target, v: 0 }); const h = Math.min(dt, 0.05); s.v += ((target - s.x) * K - s.v * D) * h; s.x += s.v * h; return s.x; }
+  // walking and running: stride from speed (no sliding feet), real foot contact, heel-to-toe roll, hips that turn,
+  // drop and shift over the standing leg, counter-turning shoulders, swinging arms and follow-through on tails and ears
+  walk(dt, P) {
+    const g = this.g, M = this.m.P, sc = this.m.group.scale.x || 1, t = this.t;
+    const Lm = M.thigh + M.shin, L = Lm * sc, v = this.speed;
+    const move = smoothstep(0.05, Math.max(0.35, L * 0.9), v), runB = smoothstep(L * 3.2, L * 6, v);
+    const beta = lerp(0.6, 0.36, runB);
+    const f = clamp((g.cadence ?? 1) * 1.07 * Math.sqrt(Math.max(0, v) / L), 0, 5.5);
+    this.ph = (this.ph + f * dt) % 1;
+    const S = f > 0.01 ? v / f : 0, theta = Math.asin(clamp(S * beta / (2 * L), 0, 0.85)) * move;
+    const kS = lerp(0.1, 0.42, runB) * move + (g.crouch || 0) * 0.5, kW = (lerp(0.7, 1.75, runB) * (0.5 + theta)) * move;
+    const lean = (this.m.lean || 0) + runB * 0.16 + move * 0.04 + (g.crouch || 0) * 0.25;
+    const pushoff = lerp(0.35, 0.7, runB) * move;
+    const leg = p => {
+      let h, k, fw, toe = 0, stance = p < beta, sw = 0;
+      if (stance) { const u = p / beta; h = theta * (1 - 2 * u); k = kS * Math.sin(Math.PI * Math.min(1, u * 1.3)) + (g.crouch || 0) * 0.3;
+        fw = u < 0.18 ? lerp(-0.32 * move, 0, u / 0.18) : u > 0.6 ? smooth((u - 0.6) / 0.4) * pushoff : 0; toe = -Math.max(0, fw) * 0.95; }
+      else { const u = (p - beta) / (1 - beta); h = -theta + 2 * theta * smooth(u) * (1 + 0.06 * Math.sin(Math.PI * u)); k = kW * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 1.1) + (g.crouch || 0) * 0.3;
+        fw = lerp(pushoff * 0.7, -0.3 * move, smooth(Math.min(1, u * 1.3))); sw = Math.sin(Math.PI * u); }
+      const vert = M.thigh * Math.cos(h) + M.shin * Math.cos(h - k) + (stance ? Math.max(0, fw) * M.foot[2] * 0.45 : 0);
+      return { h, k, fw, toe, stance, sw, vert };
+    };
+    const pL = this.ph, pR = (this.ph + 0.5) % 1, A = leg(pL), B = leg(pR);
+    // body height from the standing leg(s); a little hop between steps when running
+    let hip;
+    if (A.stance && B.stance) hip = Math.min(A.vert, B.vert); else if (A.stance) hip = A.vert; else if (B.stance) hip = B.vert;
+    else { const q = (pL % 0.5 - beta) / (0.5 - beta); hip = lerp(M.thigh * Math.cos(theta) + M.shin * Math.cos(theta), M.thigh * Math.cos(-theta) + M.shin * Math.cos(-theta), q) + Math.sin(Math.PI * clamp(q, 0, 1)) * Lm * 0.07 * (g.bounce ?? 1) * runB; }
+    const rootY = (hip - Lm) - (g.crouch || 0) * Lm * 0.1 + (1 - move) * Math.sin(t * 2.2) * 0.006;
+    const stL = smooth(A.stance ? 1 - Math.abs(pL / beta - 0.5) * 0.6 : 0), stR = smooth(B.stance ? 1 - Math.abs(pR / beta - 0.5) * 0.6 : 0);
+    const sway = (g.sway ?? 1) * move, heavy = g.heavy || 0;
+    const hipYaw = -(A.h - B.h) * 0.35 * sway * (1 - runB * 0.3);
+    const hipRoll = -(A.sw - B.sw) * 0.07 * sway * (1 - runB * 0.5) * (1 + heavy);
+    const shift = (stL - stR) * 0.03 * Lm * sway * (1 - runB * 0.6) * (1 + heavy) * (g.narrow ? 0.6 : 1);
+    const waddle = -(g.waddle || 0) * (stL - stR) * move;
+    P.hips = [0, hipYaw, hipRoll];
+    P.spine = [lean * 0.2, -hipYaw * 0.4, -hipRoll * 0.6 - waddle * 0.4];
+    P.chest = [runB * 0.06 + (1 - move) * 0.025 * Math.sin(t * 2.1), -hipYaw * 1.15, -hipRoll * 0.3 - heavy * (A.sw - B.sw) * 0.05];
+    const legs = [['L', A, 1], ['R', B, -1]];
+    for (const [s, Q, sg] of legs) {
+      const spread = sg * (0.035 + heavy * 0.06 - (g.narrow ? 0.03 : 0)) * (1 - move * 0.5) - shift / Lm;
+      P['thigh' + s] = [-Q.h - lean - 0 * hipRoll, 0, spread + (sg > 0 ? -hipRoll : -hipRoll) * 0.0];
+      P['shin' + s] = [Q.k, 0, 0];
+      P['foot' + s] = [Q.fw - (-Q.h + Q.k), 0, -spread * 0.5];
+      P['toe' + s] = [Q.toe, 0, 0];
+      // arms swing against the legs; elbows bend more when running and trail a little behind the shoulder
+      const lagH = leg(((s === 'L' ? pL : pR) - 0.06 + 1) % 1).h;
+      const am = (g.arm ?? 1) * lerp(0.75, 1.15, runB) * move;
+      P['arm' + s] = [Q.h * am * 1.1 + (1 - move) * 0.03 * Math.sin(t * 2.1), 0, sg * (0.1 + heavy * 0.12 + runB * 0.08)];
+      P['fore' + s] = [-(lerp(0.22, 1.3, runB) * (0.4 + 0.6 * move) + Math.max(0, -lagH) * am * 0.6 + (1 - move) * 0.12), 0, 0];
+    }
+    P.head = [-lean * 0.75 - P.spine[0] * 0.6 - (rootY - this.prevY) * 0, -(hipYaw + P.spine[1] + P.chest[1]) * 0.9, -(P.spine[2] + waddle) * 0.7];
+    // tail: swings with the hips, the tip later; raised when running
+    const tb = this.spring('tail', Math.sin(this.ph * TAU - 0.7) * 0.35 * move, dt, 60, 9), tt = this.spring('tip', tb * 1.4, dt, 40, 7);
+    P.tail = [0.25 + runB * 0.3 + 0.12 * Math.sin(t * 2.4) * (1 - move), tb + Math.sin(t * 1.7) * 0.25 * (1 - move), 0];
+    P.tailTip = [0.3 + runB * 0.2, tt + Math.sin(t * 1.7 - 0.8) * 0.3 * (1 - move), 0];
+    // ears lag behind the bounce of the head and fold back in a fast run
+    const ey = this.spring('ear', rootY, dt, 70, 8), flop = (rootY - ey) * 9;
+    P.earL = [-0.35 * runB + flop, 0, -flop * 0.6 + 0.04 * Math.sin(t * 1.3) * (1 - move)]; P.earR = [-0.35 * runB + flop, 0, flop * 0.6 - 0.04 * Math.sin(t * 1.3 + 1) * (1 - move)];
+    P.rootY = rootY; P.rootRX = lean; P.rootRZ = waddle; P.hipX = shift;
+    this.prevY = rootY;
+  }
+  // floating characters: no steps, a slow hover, legs dangling and trailing behind, arms out for balance
+  float(dt, P) {
+    const t = this.t, v = this.speed, mv = smoothstep(0.1, 3, v), lean = (this.m.lean || 0) + mv * 0.22;
+    P.rootY = 0.12 + Math.sin(t * 2.6) * 0.06; P.rootRX = lean; P.rootRZ = Math.sin(t * 1.3) * 0.05 * (1 - mv);
+    for (const [s, sg, o] of [['L', 1, 0], ['R', -1, 1.7]]) {
+      const kick = Math.sin(t * 3.2 + o);
+      P['thigh' + s] = [0.12 + mv * 0.35 + kick * (0.12 + mv * 0.1), 0, sg * 0.06];
+      P['shin' + s] = [0.35 + mv * 0.3 + Math.sin(t * 3.2 + o + 0.9) * 0.18, 0, 0];
+      P['foot' + s] = [0.45, 0, 0];
+      P['arm' + s] = [mv * 0.35 + Math.sin(t * 2.6 + o) * 0.1, 0, sg * (0.22 + mv * 0.15)];
+      P['fore' + s] = [-0.35 - Math.sin(t * 2.6 + o + 0.6) * 0.12, 0, 0];
+    }
+    P.chest = [0.04 * Math.sin(t * 2.6), 0, 0]; P.spine = [0, 0, 0];
+    P.head = [-lean * 0.8 + 0.06 * Math.sin(t * 2.6 + 0.5), 0, 0.06 * Math.sin(t * 1.3)];
+    const ey = this.spring('ear', P.rootY, dt, 50, 6);
+    P.earL = [(P.rootY - ey) * 8, 0, 0]; P.earR = P.earL.slice();
+    P.tail = [0.3, Math.sin(t * 2) * 0.4, 0]; P.tailTip = [0.3, Math.sin(t * 2 - 1) * 0.5, 0];
+  }
   update(dt, speed) {
     this.t += dt;
-    this.speed = lerp(this.speed, speed, clamp(dt * 10, 0, 1));
+    this.speed = lerp(this.speed, speed, clamp(dt * 8, 0, 1));
     const P = this.pose; for (const k in P) delete P[k];
-    const run = clamp(this.speed / 5, 0, 1), t = this.t;
-    const ghost = this.style === 'ghost', heavy = this.style === 'heavy';
-    // locomotion
-    const fr = (heavy ? 7 : 11) * (0.6 + run * 0.6);
-    const s = Math.sin(t * fr), c = Math.cos(t * fr);
-    const sw = ghost ? 0.25 * run : (heavy ? 0.6 : 0.95) * run;
-    const idle = Math.sin(t * 2.2);
-    P.thighL = [-s * sw, 0, 0.03]; P.thighR = [s * sw, 0, -0.03];
-    P.shinL = [Math.max(0, c) * sw * 1.2, 0, 0]; P.shinR = [Math.max(0, -c) * sw * 1.2, 0, 0];
-    P.armL = [s * sw * 0.9, 0, 0.12 + (1 - run) * 0.05 * idle]; P.armR = [-s * sw * 0.9, 0, -0.12 - (1 - run) * 0.05 * idle];
-    P.foreL = [-0.3 - run * 0.5, 0, 0]; P.foreR = [-0.3 - run * 0.5, 0, 0];
-    P.chest = [0.06 * idle * (1 - run) + run * 0.12, 0, 0]; P.spine = [run * 0.08, -s * 0.12 * run, 0];
-    P.head = [-0.04 * idle, 0, 0];
-    P.tail = [0.3 + 0.2 * Math.sin(t * 3), Math.sin(t * 4) * 0.5, 0]; P.tailTip = [0.3, Math.sin(t * 4 + 1) * 0.4, 0];
-    P.rootY = Math.abs(s) * 0.08 * run + idle * 0.012 + (ghost ? 0.12 + Math.sin(t * 2.6) * 0.07 : 0);
-    P.rootRX = run * (ghost ? 0.3 : 0.12) + (this.m.lean || 0); P.rootRY = 0;
-    if (this.m.lean) { P.head = [-0.04 * idle - this.m.lean * 0.9, 0, 0]; } // keep a leaning body's face looking ahead
+    if (this.style === 'ghost' || this.g.float) this.float(dt, P); else this.walk(dt, P);
     // looping action layer (windup, stun, victory, guard...)
     if (this.loopAction) {
       this.lw = Math.min(1, this.lw + dt * 8); this.lt = (this.lt + dt / this.loopAction.dur) % 1;
@@ -6112,9 +6279,10 @@ class Animator {
     }
     // apply
     const B = this.m.bones;
-    for (const name of ANIM_BONES) { const r = P[name]; const b = B[name]; if (r) b.rotation.set(r[0], r[1], r[2]); else b.rotation.set(0, 0, 0); }
+    for (const name of ANIM_BONES) { const r = P[name]; const b = B[name]; if (!b) continue; if (r) b.rotation.set(r[0], r[1], r[2]); else b.rotation.set(0, 0, 0); }
     B.hips.position.y = this.baseHipsY + (P.rootY || 0);
-    B.root.rotation.set(P.rootRX || 0, P.rootRY || 0, 0);
+    B.hips.position.x = P.hipX || 0;
+    B.root.rotation.set(P.rootRX || 0, P.rootRY || 0, P.rootRZ || 0);
     // pivot the body pitch around the hips so rolls look right
     if (P.rootRX) {
       const h = this.baseHipsY * 0.6;
@@ -6123,77 +6291,414 @@ class Animator {
   }
 }
 
+// ===== shaped body parts =====
+// Characters are no longer fused spheres and tubes: limbs and torsos are lofted along the bones with
+// real radius profiles (thigh, knee, calf, ankle...), heads are sculpted from a sphere (cheeks, jaw,
+// brow, muzzle), hair is made of curved locks, and hands and feet have their own shapes.
+const _V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const gauss = x => Math.exp(-x * x);
+// piecewise-smooth profile: pts [[t, a, b...]] -> values at t (smooth between keys)
+function prof(pts, t) {
+  if (t <= pts[0][0]) return pts[0].slice(1);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (t <= b[0]) { const f = smooth((t - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, k) => lerp(v, b[k + 1], f)); }
+  }
+  return pts[pts.length - 1].slice(1);
+}
+// rings along a path. sample(t) -> { c, rx, rz, S?, F?, k?(cs, sn) }. Returns an indexed geometry with smooth
+// normals and the attributes lt (0..1 along the path) and la (angle around: 0 side, PI/2 front).
+function loftGeo(n, m, sample, opts = {}) {
+  n = Math.max(3, Math.round(n * (opts.fixed ? 1 : DETAIL_NOW))); m = Math.max(5, Math.round(m * (opts.fixed ? 1 : DETAIL_NOW)));
+  const fwd = opts.fwd || _V3(0, 0, 1), side0 = opts.side || _V3(1, 0, 0);
+  const R = []; for (let i = 0; i <= n; i++) R.push(sample(i / n));
+  const N = (n + 1) * m + 2, pos = new Float32Array(N * 3), lt = new Float32Array(N), la = new Float32Array(N);
+  const T = new THREE.Vector3(), S = new THREE.Vector3(), F = new THREE.Vector3(), Fp = new THREE.Vector3(), ends = [];
+  for (let i = 0; i <= n; i++) {
+    const r = R[i], a = R[Math.max(0, i - 1)].c, b = R[Math.min(n, i + 1)].c;
+    T.subVectors(b, a); if (T.lengthSq() < 1e-12) T.set(0, 1, 0); T.normalize();
+    const sref = r.S || side0;
+    S.copy(sref).addScaledVector(T, -sref.dot(T)); if (S.lengthSq() < 1e-8) S.set(0, 0, 1).addScaledVector(T, -T.z); S.normalize();
+    F.crossVectors(T, S);
+    // keep the frame continuous along the path (no flips when the path runs along the reference direction)
+    if (i === 0 || Math.abs(F.dot(r.F || fwd)) > 0.35) { if (F.dot(r.F || fwd) < 0) F.negate(); } else if (F.dot(Fp) < 0) F.negate();
+    Fp.copy(F);
+    for (let j = 0; j < m; j++) {
+      const th = j / m * TAU, cs = Math.cos(th), sn = Math.sin(th), k = r.k ? r.k(cs, sn) : 1, o = (i * m + j);
+      pos[o * 3] = r.c.x + (S.x * cs * r.rx + F.x * sn * r.rz) * k;
+      pos[o * 3 + 1] = r.c.y + (S.y * cs * r.rx + F.y * sn * r.rz) * k;
+      pos[o * 3 + 2] = r.c.z + (S.z * cs * r.rx + F.z * sn * r.rz) * k;
+      lt[o] = i / n; la[o] = th;
+    }
+    if (i === 0 || i === n) ends.push(T.clone());
+  }
+  const cap = (o, c, t, dir, d) => { pos[o * 3] = c.x + dir.x * d; pos[o * 3 + 1] = c.y + dir.y * d; pos[o * 3 + 2] = c.z + dir.z * d; lt[o] = t; la[o] = 0; };
+  const ce0 = opts.cap0 ?? Math.min(R[0].rx, R[0].rz) * 0.5, ce1 = opts.cap1 ?? Math.min(R[n].rx, R[n].rz) * 0.5;
+  cap(N - 2, R[0].c, 0, ends[0], -ce0); cap(N - 1, R[n].c, 1, ends[1], ce1);
+  const idx = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const a = i * m + j, b = i * m + (j + 1) % m, c = (i + 1) * m + j, d = (i + 1) * m + (j + 1) % m;
+    idx.push(a, c, b, b, c, d);
+  }
+  for (let j = 0; j < m; j++) { idx.push(N - 2, j, (j + 1) % m); idx.push(N - 1, n * m + (j + 1) % m, n * m + j); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('lt', new THREE.BufferAttribute(lt, 1)); g.setAttribute('la', new THREE.BufferAttribute(la, 1));
+  g.setIndex(idx); g.computeVertexNormals();
+  // make sure the faces point outward
+  const mi = Math.floor(n / 2) * m, nr = g.attributes.normal, c0 = R[Math.floor(n / 2)].c;
+  let dot = 0; for (let j = 0; j < m; j++) { const o = mi + j; dot += (pos[o * 3] - c0.x) * nr.getX(o) + (pos[o * 3 + 1] - c0.y) * nr.getY(o) + (pos[o * 3 + 2] - c0.z) * nr.getZ(o); }
+  if (dot < 0) { const ia = g.index.array; for (let q = 0; q < ia.length; q += 3) { const t = ia[q + 1]; ia[q + 1] = ia[q + 2]; ia[q + 2] = t; } g.computeVertexNormals(); }
+  return g;
+}
+// a smooth curve through points, lofted with a tapering, optionally flattened section (hair locks, horns, ears, tails)
+function curveLoft(pts, rad, opts = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => p.isVector3 ? p : _V3(...p)), false, 'centripetal');
+  return loftGeo(opts.n || 10, opts.m || 8, t => {
+    const r = typeof rad === 'function' ? rad(t) : lerp(rad, 0, Math.pow(t, opts.pow || 1.4));
+    return { c: curve.getPoint(t), rx: r * (opts.wide || 1), rz: r * (opts.flat || 1), S: opts.S && (typeof opts.S === 'function' ? opts.S(t) : opts.S), F: opts.F, k: opts.k };
+  }, { side: opts.S && !opts.S.call ? opts.S : undefined, fwd: opts.F, cap0: opts.cap0 ?? 0, cap1: opts.cap1 ?? 0, fixed: opts.fixed });
+}
+
+// ----- limbs -----
+// a leg lofted from inside the hip down through the knee to the ankle, with a real thigh, kneecap, calf and ankle
+function legGeo(top, knee, ankle, R, st) {
+  const kind = st.leg || 'human';
+  const L1 = top.distanceTo(knee), L2 = knee.distanceTo(ankle), Lt = L1 + L2, ku = L1 / Lt;
+  // [t, side radius, depth radius] as multiples of R
+  const keys = kind === 'paw' ? [[0, 1.5, 1.45], [ku * 0.45, 1.42, 1.38], [ku * 0.92, 0.9, 0.95], [ku + (1 - ku) * 0.18, 0.95, 1.05], [0.9, 0.62, 0.66], [1, 0.58, 0.6]]
+    : kind === 'stub' ? [[0, 1.35, 1.3], [ku, 1.0, 1.0], [0.85, 0.85, 0.86], [1, 0.72, 0.74]]
+    : kind === 'heavy' ? [[0, 1.45, 1.4], [ku * 0.4, 1.38, 1.32], [ku * 0.95, 0.95, 0.95], [ku + (1 - ku) * 0.25, 1.12, 1.12], [0.88, 0.72, 0.74], [1, 0.66, 0.68]]
+    : [[0, 1.32, 1.25], [ku * 0.35, 1.2, 1.16], [ku * 0.85, 0.9, 0.92], [ku, 0.8, 0.84], [ku + (1 - ku) * 0.22, 0.92, 0.98], [ku + (1 - ku) * 0.55, 0.76, 0.76], [0.93, 0.56, 0.58], [1, 0.54, 0.56]];
+  const at = t => t < ku ? top.clone().lerp(knee, t / ku) : knee.clone().lerp(ankle, (t - ku) / (1 - ku));
+  const g = loftGeo(14, 12, t => {
+    const [rx, rz] = prof(keys, t);
+    const calf = gauss((t - (ku + (1 - ku) * 0.25)) / 0.12), cap = gauss((t - ku) / 0.05), quad = gauss((t - ku * 0.45) / 0.2);
+    return { c: at(t), rx: rx * R, rz: rz * R, k: (cs, sn) => 1 + (sn < 0 ? -sn * calf * (kind === 'stub' ? 0.05 : 0.2) : sn * (cap * 0.12 + quad * 0.07)) + (st.outer || 0) * cs * quad };
+  }, { cap1: R * 0.3, cap0: R * 0.6 });
+  return { g, ku };
+}
+// an arm from inside the shoulder through the elbow to the wrist: deltoid, biceps, elbow, forearm, slim wrist.
+// sleeve: { to (0..1 along the arm), flare } makes the upper part a wider kimono / jacket sleeve
+function armGeo(top, elbow, wrist, R, st) {
+  const L1 = top.distanceTo(elbow), L2 = elbow.distanceTo(wrist), eu = L1 / (L1 + L2);
+  const at = t => t < eu ? top.clone().lerp(elbow, t / eu) : elbow.clone().lerp(wrist, (t - eu) / (1 - eu));
+  const bulk = st.bulk || 1, sl = st.sleeve;
+  const keys = [[0, 1.3, 1.25], [eu * 0.25, 1.22 * bulk, 1.18 * bulk], [eu * 0.6, 1.0 * bulk, 1.05 * bulk], [eu, 0.8, 0.84], [eu + (1 - eu) * 0.25, 0.95 * bulk, 0.92 * bulk], [0.92, 0.64, 0.6], [1, 0.62, 0.58]];
+  const g = loftGeo(14, 12, t => {
+    let [rx, rz] = prof(keys, t);
+    if (sl) { const s = 1 + (sl.flare || 0.5) * smoothstep(0, sl.to, t) * (t < sl.to ? 1 : 0) + (t < sl.to ? 0.22 : 0); rx *= s; rz *= s * (sl.deep || 1.15); }
+    const bi = gauss((t - eu * 0.55) / 0.18) * (st.muscle || 0.06);
+    return { c: at(t), rx: rx * R, rz: rz * R, k: (cs, sn) => 1 + (sn > 0 ? sn * bi : 0) + (sl && t < sl.to && sn < 0 ? -sn * 0.18 * smoothstep(sl.to * 0.4, sl.to, t) : 0) };
+  }, { cap1: R * 0.25, cap0: R * 0.5 });
+  return { g, eu };
+}
+// weights that run down a two-bone chain by the loft parameter
+function chainWeights(b0, b1, b2, parent, u, blend = 0.08) {
+  return (v, i, geo) => {
+    const t = geo.attributes.lt.getX(i);
+    const top = parent != null ? (1 - smoothstep(0, 0.16, t)) * 0.55 : 0;
+    const mid = smoothstep(u - blend, u + blend, t), end = smoothstep(0.86, 1.02, t) * 0.5;
+    const w = [b0, (1 - mid) * (1 - top), b1, mid * (1 - end), b2, mid * end];
+    if (top > 0) w.push(parent, top);
+    return w;
+  };
+}
+
+// ----- hands -----
+function handGeo(add, hp, R, side, st, color, bone) {
+  const W = rigid(bone), kind = st.hand || 'mitten', s = side; // s: +1 left hand (palm faces -x), -1 right hand
+  const c = [hp.x, hp.y - R * 0.55, hp.z];
+  if (kind === 'paw') {
+    add(new SphereG(R * 0.95, 10, 8), color, W, trs(c, null, [0.82, 0.95, 1.0]));
+    for (let i = -1; i <= 1; i++) add(new SphereG(R * 0.34, 8, 6), color, W, trs([c[0] - s * R * 0.12, c[1] - R * 0.78, c[2] + i * R * 0.42], null, [0.9, 1, 0.9]));
+    add(new SphereG(R * 0.32, 8, 6), color, W, trs([c[0] - s * R * 0.3, c[1] - R * 0.2, c[2] + R * 0.7], [0.6, 0, 0]));
+    return;
+  }
+  if (kind === 'fist') {
+    add(new SphereG(R * 1.0, 10, 8), color, W, trs(c, null, [0.85, 0.95, 1.05]));
+    add(new CapsuleG(R * 0.34, R * 1.1, 4, 8), color, W, trs([c[0] - s * R * 0.2, c[1] - R * 0.7, c[2]], [Math.PI / 2, 0, 0]));
+    add(new CapsuleG(R * 0.26, R * 0.35, 3, 8), color, W, trs([c[0] - s * R * 0.55, c[1] - R * 0.2, c[2] + R * 0.6], [0.5, 0, 0]));
+    return;
+  }
+  // mitten: palm, a curled block of fingers and a thumb
+  add(new SphereG(R * 0.8, 10, 8), color, W, trs(c, null, [0.62, 1.0, 1.0]));
+  add(new CapsuleG(R * 0.36, R * 0.7, 4, 8), color, W, trs([c[0] - s * R * 0.12, c[1] - R * 0.72, c[2] + R * 0.05], [Math.PI / 2, 0, -s * 0.25], [0.9, 1, 1]));
+  add(new CapsuleG(R * 0.22, R * 0.45, 3, 8), color, W, trs([c[0] - s * R * 0.32, c[1] - R * 0.15, c[2] + R * 0.62], [0.9, 0, s * 0.4]));
+}
+
+// ----- feet -----
+// a shaped foot: flat sole, rounded heel, tapered toe box, instep rising to the ankle. The front third follows the toe bone.
+function footGeo(add, fp, f, st, C, bFoot, bToe) {
+  const kind = st.foot || 'shoe', w = f[0], h = f[1], l = f[2];
+  const bottom = fp.y - 0.05, cz = fp.z + l * 0.32, toeZ = fp.z + l * 0.5;
+  const W = v => { const t = smoothstep(toeZ - l * 0.12, toeZ + l * 0.08, v.z); return [bFoot, 1 - t, bToe, t]; };
+  const shape = (geo, sx, sy, sz, cy, cz2, taper) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (y < 0) y *= 0.32;
+      if (z > 0) { x *= 1 - taper * 0.3 * z; if (y > 0) y *= 1 - taper * 0.45 * z; }
+      if (z < -0.2 && y > 0) y *= 1 + 0.5 * (-z - 0.2);
+      p.setXYZ(i, x * sx, cy + y * sy, cz2 + z * sz);
+    }
+    geo.computeVertexNormals(); return geo;
+  };
+  if (kind === 'paw') {
+    add(shape(new SphereG(1, 12, 9), w * 1.1, h * 1.2, l * 0.62, bottom + h * 0.32, cz, 0.3), C.foot, W);
+    for (let i = -1; i <= 1; i++) add(new SphereG(w * 0.42, 8, 6), C.foot, W, trs([fp.x + i * w * 0.62, bottom + w * 0.3, cz + l * 0.5 - Math.abs(i) * l * 0.08], null, [1, 0.8, 1.1]));
+    return;
+  }
+  if (kind === 'geta') { // a single-tooth wooden sandal under a tabi sock (tengu)
+    add(shape(new SphereG(1, 12, 9), w, h, l * 0.55, bottom + h * 0.62, cz, 1), C.foot, W);
+    add(new THREE.BoxGeometry(w * 1.9, h * 0.32, l * 1.15), C.sole || 0x8a5a2e, W, trs([fp.x, bottom + h * 0.36, cz]));
+    add(new THREE.BoxGeometry(w * 1.5, h * 0.55, l * 0.18), C.sole || 0x6a4020, rigid(bFoot), trs([fp.x, bottom - h * 0.02, cz]));
+    add(new THREE.BoxGeometry(w * 0.3, h * 0.5, l * 0.6), C.strap || 0xc8361e, W, trs([fp.x, bottom + h * 0.85, cz + l * 0.1], [0.5, 0, 0]));
+    return;
+  }
+  // shoe / tabi boot
+  add(shape(new SphereG(1, 13, 9), w, h * 1.05, l * 0.6, bottom + h * 0.4, cz, 1), C.foot, W);
+  if (C.sole) add(shape(new SphereG(1, 16, 6, 0, TAU, Math.PI * 0.55, Math.PI * 0.45), w * 1.08, h * 0.9, l * 0.64, bottom + h * 0.33, cz, 0.8), C.sole, W);
+}
+
+// ----- torso -----
+// lofted from the crotch to the neck: round seat, narrow waist, full chest, sloped shoulders
+function torsoProfile(P, st) {
+  const hipHalf = Math.max(P.bodyW * 0.92, P.hipW + P.legR * 1.15) * P.belly, bw = P.bodyW * P.belly, bd = P.bodyD * P.belly;
+  const waist = st.waist ?? 0.86, chest = st.chest ?? 1.0, sh = Math.max(P.bodyW * 0.95, P.shoulderW * 0.82);
+  return [[0, hipHalf * 0.55, bd * 0.55], [0.1, hipHalf * 0.95, bd * 0.95], [0.22, hipHalf, bd], [0.42, bw * waist, bd * 0.9 * (st.belly ? 1.12 : 1)],
+    [0.66, bw * chest, bd * 1.02], [0.82, sh, bd * 0.9], [0.93, sh * 0.72, bd * 0.7], [1, P.armR * 1.25, P.armR * 1.15]];
+}
+function torsoGeo(y0, y1, P, st, grow = 1, z0 = 0) {
+  const keys = torsoProfile(P, st), h = y1 - y0;
+  return loftGeo(16, 16, t => {
+    const [rx, rz] = prof(keys, t);
+    const pec = gauss((t - 0.68) / 0.1) * (st.pec || 0), belly = gauss((t - 0.38) / 0.16) * (st.belly || 0), seat = gauss((t - 0.15) / 0.1) * 0.08;
+    return { c: _V3(0, y0 + t * h, z0 + (st.sway ?? 0.02) * Math.sin(t * Math.PI)), rx: rx * grow, rz: rz * grow,
+      k: (cs, sn) => 1 + (sn > 0 ? sn * (pec + belly) : -sn * (seat - (st.flatBack ?? 0.06))) };
+  }, { side: _V3(1, 0, 0), cap0: P.legR * 0.4, cap1: 0.01 });
+}
+
+// ----- head -----
+// the face spec bends a sphere: fuller cranium, jaw and chin, cheeks, brow, and an animal muzzle or beak
+function headShape(d, F) {
+  const x = d.x, y = d.y, z = d.z;
+  const low = smoothstep(0.05, 0.95, -y), front = smoothstep(-0.1, 0.8, z);
+  const jaw = 1 - (F.jaw ?? 0.2) * low * (0.6 + 0.4 * front);
+  const cheek = (F.cheek ?? 0.08) * gauss((Math.abs(x) - 0.6) / 0.28) * gauss((y + 0.25) / 0.3) * front;
+  const chin = (F.chin ?? 0.04) * gauss((y + 0.82) / 0.22) * smoothstep(0.2, 0.9, z);
+  const brow = (F.brow ?? 0.02) * gauss((y - 0.3) / 0.12) * smoothstep(0.55, 0.95, z) * gauss(x / 0.7);
+  const crown = 1 + (F.crown ?? 0.04) * smoothstep(0.1, 0.9, y);
+  const back = 1 - (F.flatBack ?? 0.04) * smoothstep(0.3, 0.95, -z);
+  const temple = 1 - (F.temple ?? 0.03) * gauss((Math.abs(x) - 0.85) / 0.2) * gauss((y - 0.15) / 0.25) * front;
+  let px = x * (F.w ?? 1) * jaw * crown * temple * (1 + cheek), py = y * (F.h ?? 0.95) * crown, pz = z * (F.d ?? 0.96) * back * (1 + chin + brow);
+  // square jaw (oni, generals): keep the lower face wide and flat at the front
+  if (F.square) { const sq = F.square * low * front; px = px * (1 + sq * 0.6); pz += sq * 0.08; }
+  const M = F.muzzle;
+  if (M) { // muzzle / snout / beak: pushed forward from below the eyes, tapered toward the nose
+    const mw = muzzleW(d, M);
+    pz += M.len * Math.pow(mw, M.sharp ?? 1.2); py -= M.drop * mw;
+    px *= 1 - (M.pinch ?? 0.15) * mw;
+  }
+  return _V3(px, py, pz);
+}
+function muzzleW(d, M) { return Math.exp(-((d.x / M.w) ** 2) - (((d.y - M.y) / M.h) ** 2)) * smoothstep(0.25, 0.85, d.z); }
+function headGeo(hc, R, F, shell) {
+  const g = loftGeo(28, 34, t => { const a = t * Math.PI; return { c: _V3(0, -Math.cos(a), 0), rx: Math.sin(a), rz: Math.sin(a) }; }, { side: _V3(1, 0, 0), cap0: 0, cap1: 0 });
+  const p = g.attributes.position, wv = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) {
+    const d = _V3(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    const q = headShape(d, F);
+    // a shell (hair, muzzle, face markings) dips under the skin outside its region, so its border is a clean curved edge
+    if (shell) { const w = shell.w(d); wv[i] = w; q.multiplyScalar(lerp(shell.dip ?? 0.95, 1 + (shell.puff ?? 0.015), w)); }
+    p.setXYZ(i, hc.x + q.x * R, hc.y + q.y * R, hc.z + q.z * R);
+  }
+  if (shell) { // keep only the triangles near the region
+    const ia = g.index.array, keep = [];
+    for (let k = 0; k < ia.length; k += 3) if (wv[ia[k]] > 0.01 || wv[ia[k + 1]] > 0.01 || wv[ia[k + 2]] > 0.01) keep.push(ia[k], ia[k + 1], ia[k + 2]);
+    g.setIndex(keep);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// the shells a face spec asks for: hair cap, muzzle color, lighter lower face, eye mask
+function faceShells(F, C) {
+  const out = [];
+  if (F.hair) out.push({ c: F.hair.c, w: d => hairW(d, F.hair, 0.2), puff: F.hair.puff ?? 0.07, dip: 0.9, ol: 1 });
+  if (F.lower) { const y0 = F.lower.y ?? -0.2, z0 = F.lower.z ?? 0.1;
+    out.push({ c: F.lower.c, w: d => smoothstep(0.1, -0.1, d.y - (y0 + 0.12 * Math.abs(d.x))) * smoothstep(z0 - 0.15, z0 + 0.15, d.z), puff: 0.012, ol: 0 }); }
+  if (F.muzzle && F.muzzle.c != null) out.push({ c: F.muzzle.c, w: d => smoothstep(0.18, 0.45, muzzleW(d, F.muzzle)), puff: 0.02, ol: 0 });
+  if (F.mask) { const M = F.mask, r = M.r ?? 0.24;
+    out.push({ c: M.c, w: d => smoothstep(0.25, 0.55, gauss((Math.abs(d.x) - (M.x ?? 0.34)) / r) * gauss((d.y - (M.y ?? 0.02)) / (r * 0.85)) * smoothstep(0.2, 0.6, d.z)), puff: 0.016, ol: 0 }); }
+  return out;
+}
+// 0..1: how far inside the hairline a head direction is
+function hairW(d, H, soft = 0.06) {
+  const fr = H.front ?? 0.45, sd = H.side ?? 0.0, bk = H.back ?? -0.5;
+  const zf = smoothstep(-0.4, 0.75, d.z), side = gauss(d.x / 0.95);
+  let line = lerp(bk, lerp(sd, fr, Math.pow(Math.abs(d.z) * side, 0.7) * (d.z > 0 ? 1 : 0)), zf);
+  if (H.part && d.z > 0.3) line += H.part * gauss(d.x / 0.15); // a centre part lifts the hairline
+  return smoothstep(line - soft, line + soft, d.y);
+}
+// a point on the sculpted head surface (model space) and its outward normal, for placing eyes, mouths, ears
+function headSurf(hc, R, F, dir, lift = 0) {
+  const d = _V3(...dir).normalize(), q = headShape(d, F);
+  if (F.hair) q.multiplyScalar(1 + (F.hair.puff ?? 0.07) * hairW(d, F.hair));
+  const e = 0.02, a = new THREE.Vector3(), b = new THREE.Vector3();
+  const t1 = Math.abs(d.y) < 0.9 ? _V3(0, 1, 0).cross(d).normalize() : _V3(1, 0, 0);
+  const t2 = d.clone().cross(t1).normalize();
+  a.copy(headShape(d.clone().addScaledVector(t1, e).normalize(), F)).sub(headShape(d.clone().addScaledVector(t1, -e).normalize(), F));
+  b.copy(headShape(d.clone().addScaledVector(t2, e).normalize(), F)).sub(headShape(d.clone().addScaledVector(t2, -e).normalize(), F));
+  const n = a.cross(b).normalize(); if (n.dot(d) < 0) n.negate();
+  return { p: q.multiplyScalar(R).add(hc).addScaledVector(n, lift * R), n };
+}
+// orient a flat decal (eye, mouth) so its +z faces along the surface normal and +x stays horizontal
+function decalM(p, n, sx, sy, sz, roll = 0) {
+  const zA = n.clone().normalize(), xA = _V3(0, 1, 0).cross(zA); if (xA.lengthSq() < 1e-6) xA.set(1, 0, 0); xA.normalize();
+  const yA = zA.clone().cross(xA);
+  const m = new THREE.Matrix4().makeBasis(xA, yA, zA);
+  if (roll) m.multiply(new THREE.Matrix4().makeRotationZ(roll));
+  m.multiply(new THREE.Matrix4().makeScale(sx, sy, sz)); m.setPosition(p);
+  return m;
+}
+
+// expressive eyes: white, a big two-tone iris, pupil, two catch-lights, a thick upper lid line (and lashes or a wing)
+function addEyes(add, hc, R, F, E, W) {
+  const n = E.n ?? 2, list = n === 1 ? [0] : n === 4 ? [-1, 1, -0.5, 0.5] : [-1, 1];
+  list.forEach((sx, i) => {
+    const up = n === 4 && i >= 2 ? 0.3 : 0, sm = up ? 0.65 : 1;
+    const ex = sx * (E.x ?? 0.34), ey = (E.y ?? 0.0) + up;
+    const s = headSurf(hc, R, F, [ex, ey, Math.sqrt(Math.max(0.05, 1 - ex * ex - ey * ey))], 0.0);
+    const w = (E.size ?? 0.16) * R * sm, h = w * (E.tall ?? 1.25), tilt = (E.tilt ?? 0) * (sx >= 0 ? 1 : -1) * (sx === 0 ? 0 : 1);
+    const at = (dx, dy, dz) => s.p.clone().add(_V3(0, 0, 0)).addScaledVector(s.n, dz * w);
+    const off = (dx, dy, dz) => { const m = decalM(at(0, 0, dz), s.n, 1, 1, 1, tilt); return _V3(dx, dy, 0).applyMatrix4(new THREE.Matrix4().extractRotation(m)).add(at(0, 0, dz)); };
+    const piece = (geo, col, dx, dy, dz, sx2, sy2, sz2, roll = 0) => add(geo, col, W, decalM(off(dx * w, dy * w, dz), s.n, sx2, sy2, sz2, tilt + roll));
+    const style = E.style || 'round';
+    if (style !== 'dot') piece(new THREE.SphereGeometry(1, 12, 8), E.white ?? 0xffffff, 0, 0, 0.02, w, h, w * 0.32);
+    piece(new THREE.SphereGeometry(1, 10, 8), E.color, (E.look || 0) * 0.15, -0.08, 0.14, w * (E.iris ?? 0.72), h * 0.82, w * 0.3);
+    if (E.color2 !== null) piece(new THREE.SphereGeometry(1, 8, 6), E.color2 ?? shade(E.color, 1.55), (E.look || 0) * 0.15, -0.38, 0.22, w * (E.iris ?? 0.72) * 0.7, h * 0.32, w * 0.26);
+    piece(new THREE.SphereGeometry(1, 8, 6), E.pupil ?? 0x0c0a14, (E.look || 0) * 0.15, -0.02, 0.26, w * (E.slit ? 0.14 : 0.32), h * (E.slit ? 0.62 : 0.4), w * 0.26);
+    piece(new THREE.SphereGeometry(1, 6, 4), 0xffffff, 0.28 * (sx || 1) , 0.38, 0.36, w * 0.24, w * 0.26, w * 0.2);
+    if (style !== 'sharp') piece(new THREE.SphereGeometry(1, 5, 3), 0xffffff, -0.22 * (sx || 1), -0.42, 0.36, w * 0.1, w * 0.1, w * 0.18);
+    // upper lid line, flatter and angled for a sharp look, arched with lashes for a cute look
+    const lid = E.lid ?? 0x1b1424, arc = style === 'sharp' ? 1.5 : 2.4;
+    piece(new THREE.TorusGeometry(1, 0.13, 4, 12, arc), lid, 0, style === 'sharp' ? -0.05 : 0, 0.3, w * 1.06, h * (style === 'sharp' ? 0.62 : 0.88), w * 0.5, Math.PI / 2 - arc / 2);
+    if (style === 'sharp') piece(new THREE.ConeGeometry(0.14, 0.7, 5), lid, 1.05 * (sx || 1), 0.42, 0.28, w, w, w * 0.4, -(sx || 1) * 1.15);
+    if (style === 'lash') [0.7, 1.0].forEach(k => piece(new THREE.ConeGeometry(0.12, 0.5, 4), lid, k * (sx || 1), 0.55 + (1 - k) * 0.5, 0.28, w, w, w * 0.4, -(sx || 1) * (0.7 + k * 0.4)));
+    if (E.lower) piece(new THREE.TorusGeometry(1, 0.08, 4, 12, 1.2), lid, 0, 0, 0.3, w * 0.9, h * 0.82, w * 0.4, -Math.PI / 2 - 0.6);
+    if (E.brow) { const b = E.brow; piece(new THREE.CapsuleGeometry(0.16, 1.1, 2, 6), b.c, 0.05 * (sx || 1), (b.y ?? 1.55), 0.24, w * (b.w ?? 1), w, w * 0.45, Math.PI / 2 + (b.ang ?? 0.15) * (sx || 1)); }
+  });
+}
+function shade(hex, k) { const c = new THREE.Color(hex); c.r = Math.min(1, c.r * k + 0.04); c.g = Math.min(1, c.g * k + 0.04); c.b = Math.min(1, c.b * k + 0.04); return c.getHex(); }
+// a small expressive mouth on the face surface
+function addMouth(add, hc, R, F, Mo, W) {
+  const kind = Mo.t || 'smile', y = Mo.y ?? -0.42, s = headSurf(hc, R, F, [0, y, Math.sqrt(1 - y * y)], 0.01), w = (Mo.w ?? 0.16) * R;
+  const col = Mo.c ?? 0x3a1420;
+  if (kind === 'smile' || kind === 'smirk') add(new THREE.TorusGeometry(1, 0.16, 5, 14, kind === 'smirk' ? 1.6 : 2.2), col, W, decalM(s.p, s.n, w, w * 0.8, w * 0.5, kind === 'smirk' ? -Math.PI / 2 - 0.5 : -Math.PI / 2 - 1.1));
+  if (kind === 'open' || kind === 'grin' || kind === 'roar') {
+    const hgt = kind === 'roar' ? 0.75 : kind === 'grin' ? 0.42 : 0.55;
+    add(new THREE.SphereGeometry(1, 12, 8, 0, TAU, Math.PI * 0.5, Math.PI * 0.5), col, W, decalM(s.p.clone().addScaledVector(s.n, 0.004), s.n, w * 1.05, w * hgt * 1.6, w * 0.28));
+    if (Mo.tongue) add(new THREE.SphereGeometry(1, 8, 6), 0xd8556a, W, decalM(s.p.clone().addScaledVector(s.n, 0.012).add(_V3(0, -w * hgt * 0.9, 0)), s.n, w * 0.55, w * 0.3, w * 0.2));
+    if (kind !== 'open') add(new THREE.BoxGeometry(1, 1, 1), 0xfffaf0, W, decalM(s.p.clone().addScaledVector(s.n, 0.01).add(_V3(0, -w * 0.12, 0)), s.n, w * 1.7, w * 0.22, w * 0.12));
+  }
+  if (Mo.fang) [-1, 1].forEach(k => { if (Mo.fang === 1 && k < 0) return; add(new THREE.ConeGeometry(1, 1, 5), 0xfffaf0, W, decalM(s.p.clone().addScaledVector(s.n, 0.012).add(_V3(k * w * 0.55, -w * 0.32, 0)), s.n, w * 0.16, w * 0.38, w * 0.12, Math.PI)); });
+}
+
 // ===== character designs (all original) — every one reuses the same skeleton =====
 const PACK = { t: 'pack', c: 0x6b4a2f, glow: 0xffd77a };
 const MODELS = {
   // ----- heroes: a night-watch troupe in festival and travel clothes -----
   akari: { // attacker: fox spirit swordsman with a flame-tipped tail ("ホムラ")
-    P: { tail: 0.75, headR: 0.3, thigh: 0.36, shin: 0.34, torso: 0.5, upper: 0.28, fore: 0.26, shoulderW: 0.23 },
-    colors: { body: 0xc8361e, skin: 0xf0a050, arm: 0xc8361e, fore: 0xf0a050, leg: 0x23253a, shin: 0xf6efe0, foot: 0x3a2618, belt: 0x1b1612, hand: 0xf6efe0, tail: 0xf0a050 },
-    head: [{ t: 'pointyEars', c: 0xf0a050, c2: 0xfff1dc, w: 0.28, h: 0.8 }, { t: 'snout', c: 0xfff1dc, w: 0.3, l: 1.2 }, { t: 'brows', c: 0xc8361e, ang: -0.35 }, { t: 'hachimaki', c: 0xf6f1e6 }],
+    P: { tail: 0.75, headR: 0.3, thigh: 0.36, shin: 0.34, torso: 0.5, upper: 0.28, fore: 0.26, shoulderW: 0.23, earX: 0.5, earY: 0.5, foot: [0.1, 0.075, 0.21] },
+    colors: { body: 0xf6efe0, skin: 0xe8893a, arm: 0xc8361e, fore: 0xe8893a, leg: 0x23253a, shin: 0xf6efe0, foot: 0x3a2618, sole: 0x1b1612, belt: 0x1b1612, hand: 0xfff1dc, tail: 0xe8893a, tailTip: 0xfff6e8 },
+    st: { arm: { sleeve: { to: 0.5, flare: 0.35 } }, tail: { t: 'brush', curl: 0.25, r: 0.3 }, waist: 0.8, chest: 1.05, shinFrom: 0.62, wrap: 0x1b1612 },
+    face: { jaw: 0.24, cheek: 0.1, chin: 0.03, brow: 0.03, muzzle: { len: 0.55, w: 0.33, h: 0.24, y: -0.2, drop: 0.07, sharp: 1.25, c: 0xfff6e8 }, lower: { c: 0xfff6e8, y: -0.32, z: 0.2 }, nose: { c: 0x1b1612, w: 0.08, h: 0.06 }, mouth: { t: 'smirk', y: -0.52, w: 0.12 } },
+    head: [{ t: 'ears2', style: 'fox', c: 0xe8893a, c2: 0xfff1dc, tip: 0x3a2618, h: 0.85, w: 0.3, tilt: 0.3 }, { t: 'locks', style: 'cheek', c: 0xfff6e8, n: 2, len: 0.06, r: 0.13 }, { t: 'hachimaki', c: 0xf6f1e6 }],
     body: [PACK, { t: 'happi', c: 0xc8361e, trim: 0xf6f1e6 }],
-    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.15, color: 0x7a1a08, tall: 0.9 },
+    eyes: { style: 'sharp', size: 0.155, tall: 1.0, x: 0.37, y: 0.05, color: 0xa8400e, color2: 0xffb446, tilt: 0.22, brow: { c: 0xb83a1a, ang: -0.32 } },
     props: [{ bone: 'handR', t: 'katana' }, { bone: 'tailTip', t: 'flame', c: 0xffb040, s: 1.2 }],
+    gait: { stride: 1.7, bounce: 1.0, arm: 1.0, sway: 1.0 },
   },
   iwao: { // tank: tanuki guardian in drum armour ("ドンベエ")
-    P: { bodyW: 0.34, bodyD: 0.3, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.16, shin: 0.14, torso: 0.36, headR: 0.4, belly: 1.25, upper: 0.18, fore: 0.16, tail: 0.5, foot: [0.14, 0.09, 0.22] }, scale: 0.92,
-    colors: { body: 0x2f3f62, skin: 0x8a6a4a, arm: 0x5a4030, fore: 0x5a4030, leg: 0x3a2a20, shin: 0x3a2a20, foot: 0x2b1d14, belt: 0xd9b44a, hand: 0x3a2a20, tail: 0x7a5a3a },
-    head: [{ t: 'roundEars', c: 0x5a4030 }, { t: 'patches', c: 0x2a1e16 }, { t: 'snout', c: 0xe8d8c0, w: 0.3, l: 0.9, y: 0.22 }, { t: 'crest', c: 0xd9b44a }],
-    body: [PACK, { t: 'pads', c: 0x2f3f62 }, { t: 'belly', c: 0xe8d8c0 }],
-    eyes: { n: 2, y: -0.02, x: 0.34, size: 0.13, color: 0x1b1612 },
+    P: { bodyW: 0.34, bodyD: 0.3, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.16, shin: 0.14, torso: 0.36, headR: 0.4, belly: 1.25, upper: 0.18, fore: 0.16, tail: 0.5, foot: [0.13, 0.09, 0.2], earX: 0.6, earY: 0.58 }, scale: 0.92,
+    colors: { body: 0x7a5a3a, skin: 0x8a6a4a, arm: 0x2f3f62, fore: 0x6a4e34, leg: 0x6a4e34, shin: 0x5a4030, foot: 0x3a2a20, belt: 0xd9b44a, hand: 0x3a2a20, tail: 0x7a5a3a },
+    st: { leg: 'heavy', foot: 'paw', hand: 'paw', arm: { sleeve: { to: 0.45, flare: 0.25 }, bulk: 1.1 }, bellyPatch: { c: 0xf0e2c6, w: 0.62, t: 0.38, h: 0.3 }, belly: 0.12, waist: 1.02, tail: { t: 'ringed', ring: 0x3a2a1e, rings: 3, r: 0.34, curl: 0.05 } },
+    face: { w: 1.08, h: 0.92, jaw: 0.1, cheek: 0.16, chin: 0.02, crown: 0.02, muzzle: { len: 0.3, w: 0.4, h: 0.27, y: -0.24, drop: 0.04, sharp: 0.9, c: 0xf0e2c6 }, mask: { c: 0x3a2a1e, x: 0.34, y: 0.0, r: 0.22 }, nose: { c: 0x1b1612, w: 0.1, h: 0.07 }, mouth: { t: 'smile', y: -0.5, w: 0.12 } },
+    head: [{ t: 'ears2', style: 'round', c: 0x5a4030, c2: 0x2a1e16, h: 0.42, w: 0.22, tilt: 0.25 }, { t: 'leaf', c: 0x5aa04a, c2: 0x3a7a32 }],
+    body: [PACK, { t: 'pads', c: 0x2f3f62 }],
+    eyes: { size: 0.125, tall: 1.15, x: 0.34, y: 0.0, color: 0x3a2214, color2: 0x8a5a30 },
     props: [{ bone: 'handL', t: 'taiko' }, { bone: 'handR', t: 'kine' }],
+    gait: { stride: 1.9, bounce: 0.8, waddle: 0.11, arm: 0.6, sway: 1.4, cadence: 0.85 },
   },
   mint: { // healer: river kappa with a water dish ("サラ")
-    P: { bodyW: 0.22, bodyD: 0.19, headR: 0.38, thigh: 0.2, shin: 0.18, torso: 0.34, upper: 0.19, fore: 0.17 }, scale: 0.88,
-    colors: { body: 0x4fae7a, skin: 0x7ad09a, arm: 0x7ad09a, fore: 0x7ad09a, leg: 0x7ad09a, shin: 0x7ad09a, foot: 0x4f9e6a, hand: 0x7ad09a, belt: 0xf2c84a },
-    head: [{ t: 'dish', c: 0xeaf6ff, c2: 0x9fd0e8, hair: 0x2a6a4a }, { t: 'beak', c: 0xf2c84a }, { t: 'blush', c: 0xff9ab0 }],
-    body: [PACK, { t: 'shell', c: 0x2f7a4f, c2: 0xd9c49a }, { t: 'belly', c: 0xf0e8b8 }],
-    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.19, color: 0x1f3b2d, tall: 1.2 },
+    P: { bodyW: 0.22, bodyD: 0.19, headR: 0.38, thigh: 0.2, shin: 0.18, torso: 0.34, upper: 0.19, fore: 0.17, foot: [0.1, 0.07, 0.17] }, scale: 0.88,
+    colors: { body: 0x5fbe8a, skin: 0x7ad09a, arm: 0x7ad09a, fore: 0x7ad09a, leg: 0x7ad09a, shin: 0x7ad09a, foot: 0x5aae7a, hand: 0x7ad09a, belt: 0xf2c84a },
+    st: { leg: 'stub', foot: 'paw', hand: 'paw', bellyPatch: { c: 0xf4ecc0, w: 0.6, t: 0.4, h: 0.3 }, belly: 0.06 },
+    face: { w: 1.04, jaw: 0.14, cheek: 0.14, crown: 0.06, muzzle: { len: 0.3, w: 0.36, h: 0.14, y: -0.2, drop: 0.02, sharp: 0.7, pinch: 0.04, c: 0xf2c84a }, mouth: { t: 'smile', y: -0.47, w: 0.1 }, blush: 0xff9ab0 },
+    head: [{ t: 'dish', c: 0xeaf6ff, c2: 0x9fd0e8, hair: 0x2a7a4a }, { t: 'locks', style: 'fringe', c: 0x2a7a4a, n: 11, len: 0.16, r: 0.17 }],
+    body: [PACK, { t: 'shell', c: 0x2f7a4f, c2: 0xd9c49a }],
+    eyes: { style: 'lash', size: 0.2, tall: 1.25, x: 0.36, y: 0.03, color: 0x1f5a3d, color2: 0x5ac8a0 },
     props: [{ bone: 'handR', t: 'gohei' }],
+    gait: { stride: 1.5, bounce: 1.3, waddle: 0.08, arm: 1.2, cadence: 1.25 },
   },
   sora: { // ranger: young tengu archer with little black wings ("テンジ")
-    P: { bodyW: 0.19, bodyD: 0.15, thigh: 0.42, shin: 0.4, torso: 0.56, headR: 0.27, shoulderW: 0.24, upper: 0.3, fore: 0.28 }, scale: 1.1,
-    colors: { body: 0xf6f1e6, skin: 0xd8463a, arm: 0xf6f1e6, fore: 0xd8463a, leg: 0x2a2440, shin: 0x2a2440, foot: 0x8a5a2e, belt: 0x4a3270, hand: 0xd8463a },
-    head: [{ t: 'cap', c: 0xf6f1e6, cover: 0.45, s: 1.06 }, { t: 'longnose', c: 0xd8463a, l: 0.8 }, { t: 'tokin', c: 0x1b1612 }, { t: 'brows', c: 0xf6f1e6, ang: -0.4 }],
-    body: [PACK, { t: 'happi', c: 0x4a3270, trim: 0xd9b44a }, { t: 'wings', c: 0x1b1612 }],
-    eyes: { n: 2, y: 0.05, x: 0.34, size: 0.14, color: 0x1b1612, tall: 0.9 },
+    P: { bodyW: 0.19, bodyD: 0.15, thigh: 0.42, shin: 0.4, torso: 0.56, headR: 0.27, shoulderW: 0.24, upper: 0.3, fore: 0.28, foot: [0.085, 0.07, 0.2] }, scale: 1.1,
+    colors: { body: 0xf6f1e6, skin: 0xd8463a, arm: 0x4a3270, fore: 0xd8463a, leg: 0x2a2440, shin: 0xf6f1e6, foot: 0xf6f1e6, sole: 0x8a5a2e, strap: 0xc8361e, belt: 0xd9b44a, hand: 0xd8463a },
+    st: { foot: 'geta', arm: { sleeve: { to: 0.55, flare: 0.5 } }, waist: 0.78, chest: 1.05, shinFrom: 0.6 },
+    face: { jaw: 0.3, cheek: 0.04, chin: 0.06, brow: 0.05, h: 1.0, hair: { c: 0xf4f0e8, front: 0.72, side: 0.5, back: -0.35, puff: 0.06 }, mouth: { t: 'smirk', y: -0.5, w: 0.11 } },
+    head: [{ t: 'nose2', c: 0xd8463a, l: 0.78, r: 0.12, up: 0.14, y: -0.08 }, { t: 'locks', style: 'swept', c: 0xf4f0e8, n: 6, len: 0.2, spread: 0.75, r: 0.2 }, { t: 'tokin', c: 0x1b1612 }],
+    body: [PACK, { t: 'happi', c: 0x4a3270, trim: 0xd9b44a, len: 0.2 }, { t: 'wings', c: 0x1b1612 }],
+    eyes: { style: 'sharp', size: 0.14, tall: 0.95, x: 0.35, y: 0.08, color: 0x7a4a08, color2: 0xf2c84a, tilt: 0.3, brow: { c: 0xf4f0e8, ang: -0.38 } },
     props: [{ bone: 'handL', t: 'yumi' }],
+    gait: { stride: 1.8, bounce: 0.9, arm: 0.9, cadence: 0.9 },
   },
   hayate: { // swift attacker: wind weasel with twin sickles ("カマチ")
-    P: { bodyW: 0.18, bodyD: 0.2, thigh: 0.2, shin: 0.18, torso: 0.58, headR: 0.29, armR: 0.055, legR: 0.065, upper: 0.24, fore: 0.22, tail: 0.55 }, lean: 0.3,
-    colors: { body: 0x1f4a4a, skin: 0xd8b07a, arm: 0xd8b07a, fore: 0xd8b07a, leg: 0x1a2f36, shin: 0xd8b07a, foot: 0xd8b07a, belt: 0xd9b44a, hand: 0xd8b07a, tail: 0xd8b07a },
-    head: [{ t: 'roundEars', c: 0xd8b07a, s: 0.18 }, { t: 'snout', c: 0xfff1dc, w: 0.26, l: 1.3 }, { t: 'scarf', c: 0xc8361e }, { t: 'brows', c: 0x6a4a2a, ang: -0.4 }],
-    body: [PACK, { t: 'belly', c: 0xfff1dc }],
-    eyes: { n: 2, y: 0.03, x: 0.35, size: 0.13, color: 0x1b1612, tall: 0.85 },
+    P: { bodyW: 0.18, bodyD: 0.2, thigh: 0.2, shin: 0.18, torso: 0.58, headR: 0.29, armR: 0.055, legR: 0.065, upper: 0.24, fore: 0.22, tail: 0.55, earX: 0.62, earY: 0.45, foot: [0.08, 0.06, 0.17] }, lean: 0.3,
+    colors: { body: 0xd8b07a, skin: 0xd8b07a, arm: 0x1f4a4a, fore: 0xd8b07a, leg: 0x1a2f36, shin: 0xd8b07a, foot: 0xc89a64, belt: 0xd9b44a, hand: 0xd8b07a, tail: 0xc89a64, tailTip: 0x6a4a2a },
+    st: { leg: 'paw', foot: 'paw', hand: 'paw', arm: { sleeve: { to: 0.4, flare: 0.2 } }, bellyPatch: { c: 0xfff1dc, w: 0.5, t: 0.55, h: 0.45 }, tail: { t: 'slim', curl: 0.3, r: 0.17, tipFrom: 0.8 }, waist: 0.8 },
+    face: { w: 0.92, h: 0.93, d: 1.0, jaw: 0.22, cheek: 0.06, muzzle: { len: 0.45, w: 0.27, h: 0.2, y: -0.18, drop: 0.04, sharp: 1.4, c: 0xfff1dc }, lower: { c: 0xfff1dc, y: -0.3, z: 0.25 }, nose: { c: 0x2a1a12, w: 0.07, h: 0.05 }, mouth: { t: 'smirk', y: -0.5, w: 0.1, fang: 1 } },
+    head: [{ t: 'ears2', style: 'round', c: 0xd8b07a, c2: 0xfff1dc, h: 0.36, w: 0.19, tilt: 0.5 }, { t: 'locks', style: 'cheek', c: 0xd8b07a, n: 2, len: 0.1, r: 0.15 }, { t: 'scarf', c: 0xc8361e }],
+    body: [PACK],
+    eyes: { style: 'sharp', size: 0.13, tall: 0.9, x: 0.35, y: 0.04, color: 0x1a4a4a, color2: 0x5ab0a0, tilt: 0.35, brow: { c: 0x6a4a2a, ang: -0.4 } },
     props: [{ bone: 'handR', t: 'sickle' }, { bone: 'handL', t: 'sickle' }],
+    gait: { stride: 2.0, bounce: 0.7, arm: 0.7, crouch: 0.25, cadence: 1.1 },
   },
   gou: { // grappler tank: young blue oni with big gauntlets ("アオジ")
-    P: { bodyW: 0.36, bodyD: 0.26, shoulderW: 0.36, armR: 0.12, legR: 0.11, handR: 0.17, thigh: 0.3, shin: 0.28, torso: 0.6, headR: 0.3, upper: 0.32, fore: 0.3, belly: 1.08, foot: [0.15, 0.1, 0.24] }, scale: 1.15,
-    colors: { body: 0x4a7ac8, skin: 0x5a8ad8, arm: 0x5a8ad8, fore: 0x5a8ad8, leg: 0x4a7ac8, shin: 0x4a7ac8, foot: 0x2a3a6a, belt: 0x1b1612, hand: 0x6b4a2f },
-    head: [{ t: 'cap', c: 0xf2c84a, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0xf2c84a, n: 3 }, { t: 'horns', c: 0xf6efe0, w: 0.15, h: 0.55, x: 0.4, y: 0.88, ang: 0.2 }, { t: 'mouth', c: 0x2a1a3a, w: 0.22, h: 0.35 }, { t: 'fangs' }],
+    P: { bodyW: 0.36, bodyD: 0.26, shoulderW: 0.36, armR: 0.12, legR: 0.11, handR: 0.17, thigh: 0.3, shin: 0.28, torso: 0.6, headR: 0.3, upper: 0.32, fore: 0.3, belly: 1.08, foot: [0.14, 0.1, 0.24] }, scale: 1.15,
+    colors: { body: 0x4a7ac8, skin: 0x5a8ad8, arm: 0x5a8ad8, fore: 0x5a8ad8, leg: 0x3a5a9a, shin: 0x5a8ad8, foot: 0x2a3a6a, sole: 0x1b1612, belt: 0x1b1612, hand: 0x6b4a2f },
+    st: { leg: 'heavy', hand: 'fist', arm: { bulk: 1.25, muscle: 0.14 }, chest: 1.12, pec: 0.1, waist: 0.92, shinFrom: 0.75 },
+    face: { w: 1.04, jaw: 0.04, square: 0.5, cheek: 0.05, brow: 0.08, chin: 0.05, hair: { c: 0xf2c84a, front: 0.55, side: 0.12, back: -0.35, puff: 0.1 }, mouth: { t: 'grin', y: -0.48, w: 0.16, fang: 2 } },
+    head: [{ t: 'locks', style: 'spiky', c: 0xf2c84a, n: 5, len: 0.3, r: 0.28 }, { t: 'locks', style: 'bangs', c: 0xf2c84a, n: 3, len: 0.1, spread: 0.4, curl: 0.3 }, { t: 'horn2', c: 0xf6efe0, x: 0.45, y: 0.72, h: 0.62, w: 0.17, out: 0.22, curve: 0.04 }],
     body: [PACK, { t: 'tiger' }, { t: 'tasuki', c: 0xc8361e }],
-    eyes: { n: 2, y: -0.04, x: 0.34, size: 0.15, color: 0x1b1612, white: 0xfff6d0 },
+    eyes: { style: 'sharp', size: 0.15, tall: 1.05, x: 0.35, y: -0.02, color: 0x1b1612, color2: 0x4a6aa8, white: 0xfff6d0, tilt: 0.12, brow: { c: 0xd8a830, ang: -0.45, w: 1.2 } },
     props: [{ bone: 'handR', t: 'fist' }, { bone: 'handL', t: 'fist' }],
+    gait: { stride: 1.8, bounce: 1.1, arm: 0.9, sway: 1.3, heavy: 0.6 },
   },
   lulu: { // healer: long-necked lantern-light girl with a bell ("ノビコ")
-    P: { bodyW: 0.18, bodyD: 0.15, headR: 0.28, thigh: 0.4, shin: 0.38, torso: 0.5, neck: 0.42, armR: 0.055, upper: 0.28, fore: 0.26 }, scale: 1.05,
-    colors: { body: 0xe07aa8, skin: 0xfff0e6, arm: 0xe07aa8, fore: 0xfff0e6, leg: 0xe07aa8, shin: 0xfff0e6, foot: 0x8a2a4a, hand: 0xfff0e6, belt: 0xf2c84a },
-    head: [{ t: 'cap', c: 0x1b1612, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0x1b1612 }, { t: 'longhair', c: 0x1b1612, h: 1.2 }, { t: 'blush', c: 0xff8fb8 }],
-    body: [PACK, { t: 'longneck', c: 0xfff0e6 }, { t: 'hakama', c: 0xe07aa8, flare: 1.5, h: 0.42 }, { t: 'obiBow', c: 0xf2c84a }],
-    eyes: { n: 2, y: -0.04, x: 0.35, size: 0.17, color: 0x8a1a5a, tall: 1.3, white: 0xfffbe8 },
+    P: { bodyW: 0.18, bodyD: 0.15, headR: 0.28, thigh: 0.4, shin: 0.38, torso: 0.5, neck: 0.42, armR: 0.055, upper: 0.28, fore: 0.26, foot: [0.075, 0.065, 0.17] }, scale: 1.05,
+    colors: { body: 0xe07aa8, skin: 0xfff0e6, arm: 0xe07aa8, fore: 0xfff0e6, leg: 0xb8487a, shin: 0xfaf4ee, foot: 0x8a2a4a, sole: 0x5a3020, hand: 0xfff0e6, belt: 0xf2c84a },
+    st: { arm: { sleeve: { to: 0.62, flare: 0.75 } }, waist: 0.76, shinFrom: 0.8 },
+    face: { jaw: 0.26, cheek: 0.12, chin: 0.04, crown: 0.05, hair: { c: 0x1b1612, front: 0.5, side: -0.05, back: -0.7, puff: 0.05 }, mouth: { t: 'smile', y: -0.5, w: 0.09 }, blush: 0xff9ac0 },
+    head: [{ t: 'locks', style: 'hime', c: 0x1b1612, n: 7, len: 0.5, spread: 0.7 }, { t: 'locks', style: 'side', c: 0x1b1612, n: 1, len: 0.5, r: 0.15 }, { t: 'locks', style: 'back', c: 0x1b1612, n: 5, len: 0.8, r: 0.2 }, { t: 'hairpin', c: 0xf2c84a }],
+    body: [PACK, { t: 'longneck', c: 0xfff0e6 }, { t: 'hakama', c: 0xe07aa8, flare: 1.55, h: 0.62, hem: 0xb8487a }, { t: 'obiBow', c: 0xf2c84a }],
+    eyes: { style: 'lash', size: 0.17, tall: 1.35, x: 0.35, y: -0.03, color: 0x8a1a5a, color2: 0xe880b8, white: 0xfffbf2 },
     props: [{ bone: 'handR', t: 'bell' }],
+    gait: { stride: 1.4, bounce: 0.6, arm: 0.5, sway: 0.7, narrow: 1 },
   },
   yuki: { // snow ranger: a tiny floating snow-spirit child in a round snowball hood ("ユキメ")
-    P: { bodyW: 0.2, bodyD: 0.18, thigh: 0.12, shin: 0.1, torso: 0.3, headR: 0.36, upper: 0.17, fore: 0.15 }, scale: 0.82,
-    colors: { body: 0xcfe8ff, skin: 0xf4fbff, arm: 0xcfe8ff, fore: 0xf4fbff, leg: 0xcfe8ff, shin: 0xf4fbff, foot: 0x8fc8f0, belt: 0x5aa0e0, hand: 0xf4fbff },
-    head: [{ t: 'cap', c: 0xffffff, cover: 0.46, s: 1.1 }, { t: 'bangs', c: 0xffffff }, { t: 'hairpin', c: 0x8fd8ff }, { t: 'blush', c: 0xa8c8ff }],
-    body: [PACK, { t: 'skirt', c: 0x9ccff6, flare: 1.9, h: 0.3 }],
-    eyes: { n: 2, y: -0.06, x: 0.33, size: 0.16, color: 0x1f4f90, white: 0xf4fbff },
+    P: { bodyW: 0.2, bodyD: 0.18, thigh: 0.12, shin: 0.1, torso: 0.3, headR: 0.36, upper: 0.17, fore: 0.15, foot: [0.08, 0.06, 0.13] }, scale: 0.82,
+    colors: { body: 0xcfe8ff, skin: 0xf6fbff, arm: 0xcfe8ff, fore: 0xf6fbff, leg: 0xf6fbff, shin: 0xf6fbff, foot: 0x8fc8f0, belt: 0x5aa0e0, hand: 0xf6fbff },
+    st: { leg: 'stub', arm: { sleeve: { to: 0.7, flare: 0.5 } } },
+    face: { jaw: 0.2, cheek: 0.16, crown: 0.08, hair: { c: 0xb8dcff, front: 0.5, side: 0.1, back: -0.3, puff: 0.06 }, mouth: { t: 'open', y: -0.5, w: 0.07 }, blush: 0xb0c8ff },
+    head: [{ t: 'locks', style: 'bangs', c: 0xb8dcff, n: 5, len: 0.28, spread: 0.6, curl: 0.2 }, { t: 'hood2', c: 0xffffff, c2: 0xdff0ff, pom: 0x9fd8ff, s: 1.13, open: 0.55 }],
+    body: [PACK, { t: 'skirt', c: 0x9ccff6, flare: 1.9, h: 0.3, hem: 0xffffff }],
+    eyes: { size: 0.17, tall: 1.3, x: 0.34, y: -0.05, color: 0x2f6fc0, color2: 0x8fd0ff, white: 0xffffff },
     props: [{ bone: 'handR', t: 'fan', c: 0xdff4ff }],
-    style: 'ghost',
+    style: 'ghost', gait: { float: 1 },
   },
   // ----- yokai of the night town (all original designs) -----
   kemurin: { // paper-lantern ghost (shown as "ボンボリ")
+    detail: 0.7,
     P: { thigh: 0.14, shin: 0.12, torso: 0.22, headR: 0.5, bodyW: 0.2, bodyD: 0.18, upper: 0.15, fore: 0.13, armR: 0.045, legR: 0.06, handR: 0.07, shoulderW: 0.17, foot: [0.08, 0.05, 0.12] },
     colors: { body: 0x3a2a1c, skin: 0xf2c06a, arm: 0x3a2a1c, leg: 0x3a2a1c, foot: 0x2b1d14, hand: 0xf2c06a },
     headScale: [0.95, 1.15, 0.95],
@@ -6202,6 +6707,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'claw', s: 0.7, c: 0x2a1a10 }, { bone: 'handL', t: 'claw', s: 0.7, c: 0x2a1a10 }],
   },
   hitotsume: { // one-eyed old-umbrella ghost (shown as "ヒトツガサ")
+    detail: 0.7,
     P: { thigh: 0.22, shin: 0.2, torso: 0.3, headR: 0.32, bodyW: 0.16, bodyD: 0.15, upper: 0.18, fore: 0.16, armR: 0.04, legR: 0.045, handR: 0.06, shoulderW: 0.17, hipW: 0.03, foot: [0.07, 0.06, 0.13] },
     colors: { body: 0x7a2a3e, skin: 0x8c3048, arm: 0x5a3a2a, leg: 0x5a3a2a, foot: 0x3a2a1c, hand: 0x5a3a2a },
     head: [{ t: 'canopy', c: 0x8c3048, c2: 0x3a2a1c }, { t: 'mouth', c: 0x2a0a14, w: 0.4, h: 0.3, y: 0.42 }, { t: 'tongue', l: 0.9, y: 0.48 }],
@@ -6210,48 +6716,60 @@ const MODELS = {
     style: 'ghost',
   },
   dossun: { // red oni with an iron club (shown as "ドンガラ")
+    detail: 0.85,
     P: { thigh: 0.24, shin: 0.22, torso: 0.62, headR: 0.3, bodyW: 0.42, bodyD: 0.34, upper: 0.34, fore: 0.32, armR: 0.13, legR: 0.13, handR: 0.17, shoulderW: 0.42, hipW: 0.16, belly: 1.05, foot: [0.16, 0.1, 0.24] },
     colors: { body: 0xb8382a, skin: 0xc8452e, arm: 0xb8382a, fore: 0xc8452e, leg: 0xb8382a, foot: 0x3a1a10, hand: 0xc8452e, belt: 0x1a1410 },
-    head: [{ t: 'cap', c: 0x1a1410, cover: 0.4, s: 1.06 }, { t: 'horns', c: 0xf0e6c8, w: 0.18, h: 0.85, x: 0.35, y: 0.85, ang: 0.25 }, { t: 'mouth', c: 0x2a0a08, w: 0.36, h: 0.35, y: 0.38 }, { t: 'fangs' }],
-    body: [{ t: 'tiger' }, { t: 'belly', c: 0xd8664a }],
-    eyes: { n: 2, y: 0.05, x: 0.35, size: 0.14, color: 0x1a1410, white: 0xffe082 },
+    st: { leg: 'heavy', hand: 'fist', arm: { bulk: 1.3, muscle: 0.15 }, chest: 1.1, pec: 0.12, belly: 0.1, bellyPatch: { c: 0xe0784e, w: 0.6, t: 0.42, h: 0.28 } },
+    face: { w: 1.05, jaw: 0.02, square: 0.6, brow: 0.1, cheek: 0.04, chin: 0.06, hair: { c: 0x1a1410, front: 0.62, side: 0.2, back: -0.3, puff: 0.1 }, mouth: { t: 'roar', y: -0.46, w: 0.2, fang: 2, tongue: 1 } },
+    head: [{ t: 'locks', style: 'spiky', c: 0x1a1410, n: 6, len: 0.3, r: 0.26 }, { t: 'horn2', c: 0xf0e6c8, c2: 0xc8b48a, x: 0.42, y: 0.74, h: 0.85, w: 0.18, out: 0.25, curve: 0.08 }],
+    body: [{ t: 'tiger' }],
+    eyes: { style: 'sharp', n: 2, y: 0.04, x: 0.36, size: 0.14, color: 0x1a1410, color2: 0x8a2a10, white: 0xffe082, tilt: 0.2, brow: { c: 0x1a1410, ang: -0.5, w: 1.2 } },
     props: [{ bone: 'handR', t: 'kanabo' }],
     scale: 1.55,
     style: 'heavy',
   },
   kage: { // ink-shadow double the boss conjures
+    detail: 0.8,
     P: { thigh: 0.28, shin: 0.26, torso: 0.62, headR: 0.36, bodyW: 0.36, bodyD: 0.28, upper: 0.38, fore: 0.36, armR: 0.11, legR: 0.12, handR: 0.15, shoulderW: 0.38, hipW: 0.15, foot: [0.14, 0.09, 0.24] },
     colors: { body: 0x0e0a12, skin: 0x1a1420, arm: 0x0e0a12, fore: 0x1a1420, leg: 0x0e0a12, foot: 0x08060e, hand: 0x1a1420 },
-    head: [{ t: 'horns', c: 0x3a3048, w: 0.14, h: 0.9, x: 0.5, y: 0.7, ang: 0.5 }, { t: 'longhair', c: 0x08060e, h: 2.2 }, { t: 'mouth', c: 0xc8361e, w: 0.4, h: 0.3, y: 0.42 }],
+    st: { leg: 'heavy', hand: 'fist', arm: { bulk: 1.2 }, chest: 1.1, waist: 0.8 },
+    face: { jaw: 0.3, chin: 0.1, brow: 0.08, cheek: 0.02, mouth: { t: 'grin', y: -0.45, w: 0.18, c: 0xc8361e, fang: 2 } },
+    head: [{ t: 'horn2', c: 0x3a3048, x: 0.5, y: 0.65, h: 1.0, w: 0.13, out: 0.3, curve: 0.2 }, { t: 'locks', style: 'back', c: 0x08060e, n: 7, len: 1.2, r: 0.24 }, { t: 'locks', style: 'side', c: 0x08060e, n: 1, len: 0.7, r: 0.16 }],
     body: [{ t: 'cape', c: 0x1a1420 }],
-    eyes: { n: 2, y: 0.0, x: 0.38, size: 0.17, color: 0xc8361e, white: 0x2a0a10 },
+    eyes: { style: 'sharp', n: 2, y: 0.0, x: 0.38, size: 0.16, color: 0xff3a1e, color2: 0xffb040, white: 0x2a0a10, lid: 0x000000, tilt: 0.3 },
     props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xc8361e }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xc8361e }],
     scale: 2.0, outline: 0.014, style: 'heavy',
   },
   kurayami: { // boss: the Shadow Lord of the night town, pale masked face and floating talismans
     P: { thigh: 0.28, shin: 0.26, torso: 0.62, headR: 0.36, bodyW: 0.36, bodyD: 0.28, upper: 0.38, fore: 0.36, armR: 0.11, legR: 0.12, handR: 0.15, shoulderW: 0.38, hipW: 0.15, foot: [0.14, 0.09, 0.24] },
     colors: { body: 0x231a3a, skin: 0xeee6d2, arm: 0x231a3a, fore: 0x3a2a5a, leg: 0x1a1428, foot: 0x120d20, hand: 0x3a2a5a, belt: 0xd9b44a },
-    head: [{ t: 'longhair', c: 0x0c0a14, h: 2.6 }, { t: 'horns', c: 0xd9b44a, w: 0.14, h: 1.0, x: 0.45, y: 0.8, ang: 0.35 }, { t: 'mouth', c: 0x8a1020, w: 0.4, h: 0.28, y: 0.42 }, { t: 'fangs' }],
+    st: { leg: 'heavy', arm: { sleeve: { to: 0.55, flare: 0.6 } }, chest: 1.1, waist: 0.82 },
+    face: { jaw: 0.32, chin: 0.1, brow: 0.06, cheek: 0.02, hair: { c: 0x0c0a14, front: 0.6, side: 0.1, back: -0.6, puff: 0.06 }, mouth: { t: 'grin', y: -0.46, w: 0.18, c: 0x8a1020, fang: 2 } },
+    head: [{ t: 'locks', style: 'back', c: 0x0c0a14, n: 8, len: 1.6, r: 0.26 }, { t: 'locks', style: 'side', c: 0x0c0a14, n: 2, len: 0.9, r: 0.17 }, { t: 'locks', style: 'bangs', c: 0x0c0a14, n: 3, len: 0.25, spread: 0.5, curl: 0.3, r: 0.18 }, { t: 'horn2', c: 0xd9b44a, x: 0.46, y: 0.72, h: 1.05, w: 0.15, out: 0.25, curve: 0.15 }],
     body: [{ t: 'cape', c: 0x4a1a3a }, { t: 'pads', c: 0xd9b44a }, { t: 'hakama', c: 0x231a3a, flare: 1.6 }],
-    eyes: { n: 4, y: 0.0, x: 0.38, size: 0.15, color: 0xc8361e, white: 0xfff0c0 },
+    eyes: { style: 'sharp', n: 4, y: 0.0, x: 0.38, size: 0.15, color: 0xc8361e, color2: 0xff8a3a, white: 0xfff0c0, tilt: 0.25 },
     props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'head', t: 'ofuda' }],
     scale: 3.0, outline: 0.012, style: 'heavy',
   },
   raigou: { // boss: the thunder-drum general, a towering oni with a ring of drums on his back (original design)
     P: { thigh: 0.3, shin: 0.27, torso: 0.66, headR: 0.34, bodyW: 0.42, bodyD: 0.32, upper: 0.38, fore: 0.36, armR: 0.13, legR: 0.13, handR: 0.16, shoulderW: 0.44, hipW: 0.16, belly: 1.05, foot: [0.16, 0.1, 0.26] },
     colors: { body: 0x2a3048, skin: 0x3aa89a, arm: 0x3aa89a, fore: 0x3aa89a, leg: 0x2a3048, shin: 0x3aa89a, foot: 0x12141f, hand: 0x3aa89a, belt: 0xd9b44a },
-    head: [{ t: 'longhair', c: 0xf6f1e6, h: 2.0 }, { t: 'horns', c: 0xd9b44a, w: 0.17, h: 1.1, x: 0.42, y: 0.82, ang: 0.3 }, { t: 'crest', c: 0xd9b44a }, { t: 'brows', c: 0xf6f1e6, ang: -0.5 }, { t: 'mouth', c: 0x2a0a08, w: 0.42, h: 0.32, y: 0.4 }, { t: 'fangs' }],
+    st: { leg: 'heavy', hand: 'fist', arm: { bulk: 1.3, muscle: 0.15 }, chest: 1.12, pec: 0.12, belly: 0.06 },
+    face: { w: 1.04, jaw: 0.02, square: 0.55, brow: 0.1, chin: 0.06, hair: { c: 0xf6f1e6, front: 0.6, side: 0.15, back: -0.4, puff: 0.09 }, mouth: { t: 'roar', y: -0.46, w: 0.2, fang: 2, tongue: 1 } },
+    head: [{ t: 'locks', style: 'swept', c: 0xf6f1e6, n: 7, len: 0.6, r: 0.26, spread: 0.8 }, { t: 'locks', style: 'back', c: 0xf6f1e6, n: 5, len: 0.7, r: 0.24 }, { t: 'horn2', c: 0xd9b44a, x: 0.42, y: 0.75, h: 1.1, w: 0.17, out: 0.22, curve: 0.1 }, { t: 'crest', c: 0xd9b44a }],
     body: [{ t: 'drumring', c: 0x8a2a1e, c2: 0xd9b44a }, { t: 'pads', c: 0xd9b44a }, { t: 'tiger' }, { t: 'cape', c: 0x1a2a5a }],
-    eyes: { n: 2, y: 0.04, x: 0.36, size: 0.15, color: 0x1b1612, white: 0xfff04a },
+    eyes: { style: 'sharp', n: 2, y: 0.04, x: 0.36, size: 0.15, color: 0x1b1612, color2: 0x3aa89a, white: 0xfff04a, tilt: 0.2, brow: { c: 0xf6f1e6, ang: -0.5, w: 1.25 } },
     props: [{ bone: 'handR', t: 'hammer', c: 0xd9b44a, s: 0.85 }, { bone: 'handL', t: 'flame', c: 0xfff06a, s: 1.6 }],
     scale: 2.9, outline: 0.012, style: 'heavy',
   },
   yasha: { // boss: the crimson-masked demon samurai, black lacquer armour and a ring of floating swords (original design)
     P: { thigh: 0.34, shin: 0.32, torso: 0.6, headR: 0.31, bodyW: 0.3, bodyD: 0.24, upper: 0.36, fore: 0.34, armR: 0.09, legR: 0.1, handR: 0.12, shoulderW: 0.38, hipW: 0.13, foot: [0.12, 0.08, 0.24] },
     colors: { body: 0x16101c, skin: 0xc8261e, arm: 0x16101c, fore: 0x2a1a26, leg: 0x16101c, shin: 0x2a1a26, foot: 0x0a080e, hand: 0x2a1a26, belt: 0xd9b44a },
-    head: [{ t: 'longhair', c: 0x8a8aa8, h: 1.7 }, { t: 'helmet', c: 0x16101c }, { t: 'horns', c: 0xd9b44a, w: 0.09, h: 1.5, x: 0.34, y: 0.9, ang: 0.62 }, { t: 'brows', c: 0xd9b44a, ang: -0.55 }, { t: 'mouth', c: 0x0a0408, w: 0.36, h: 0.24, y: 0.42 }, { t: 'fangs' }],
+    st: { leg: 'human', arm: { bulk: 1.1 }, chest: 1.08, waist: 0.8 },
+    face: { jaw: 0.2, square: 0.25, brow: 0.08, chin: 0.06, mouth: { t: 'grin', y: -0.46, w: 0.17, c: 0x0a0408, fang: 2 } },
+    head: [{ t: 'locks', style: 'back', c: 0x8a8aa8, n: 6, len: 0.9, r: 0.24 }, { t: 'helmet', c: 0x16101c }, { t: 'horn2', c: 0xd9b44a, x: 0.3, y: 0.85, z: 0.35, h: 1.4, w: 0.09, out: 0.55, curve: -0.08, back: 0.05 }],
     body: [{ t: 'pads', c: 0xa81e18 }, { t: 'cape', c: 0x7a1018 }, { t: 'hakama', c: 0x1c1424, flare: 1.8 }],
-    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.14, color: 0xffd040, white: 0x2a0a10, tall: 0.7 },
+    eyes: { style: 'sharp', n: 2, y: -0.06, x: 0.36, size: 0.14, color: 0xffd040, color2: 0xfff0a0, white: 0x2a0a10, tall: 0.75, tilt: 0.3, lid: 0x000000, brow: { c: 0xd9b44a, ang: -0.55 } },
     props: [{ bone: 'handR', t: 'katana', c: 0xffe0d8, s: 1.6 }, { bone: 'head', t: 'blades', c: 0xff4a3a }],
     scale: 2.6, outline: 0.012, style: 'heavy',
   },

@@ -1,0 +1,92 @@
+import { JSDOM } from 'jsdom';
+import fs from 'fs';
+import * as THREE_REAL from 'three';
+const html = fs.readFileSync('dist/index.html', 'utf8');
+const dom = new JSDOM(html.replace(/<script type="module">[\s\S]*?<\/script>/, ''), { pretendToBeVisual: true, url: 'https://example.test/' });
+const w = dom.window;
+global.window = w; global.document = w.document; global.localStorage = w.localStorage; global.getComputedStyle = w.getComputedStyle;
+global.innerWidth = +(process.env.W||844); global.innerHeight = +(process.env.H||390); global.addEventListener = w.addEventListener.bind(w); 
+let rafCb = null; global.requestAnimationFrame = cb => { rafCb = cb; };
+// canvas 2d stub for textures
+w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (t, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (typeof k === 'string' ? (() => {}) : undefined), set: () => true }); };
+const THREE = Object.assign({}, THREE_REAL);
+THREE.WebGLRenderer = class { constructor() { this.domElement = w.document.createElement('canvas'); } setPixelRatio() {} setSize() {} render() {} };
+THREE.CanvasTexture = class extends THREE_REAL.Texture {};
+const src = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/m, '');
+const errors = [];
+w.console.error = (...a) => errors.push(a.join(' '));
+const fn = new Function('THREE', src + '\n;return window.__app;');
+const app = fn(THREE);
+const t0 = () => performance.now();
+let now = 0; const frame = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { now += dt * 1000; const cb = rafCb; rafCb = null; cb && cb(now); } };
+frame(5);
+const vis = id => !w.document.getElementById(id).classList.contains('hide');
+console.log('title visible', vis('title'), 'boot hidden', !vis('boot'));
+w.document.getElementById('goSelect').click(); frame(30);
+console.log('select visible', vis('select'), 'cards', w.document.querySelectorAll('.card').length);
+w.document.querySelector('.card[data-k="sora"]').click(); frame(2); w.document.querySelector('.card[data-k="sora"]').click(); frame(2);
+console.log('party after removing sora', app.party.join(','), 'go disabled', w.document.getElementById('goPlay').disabled);
+w.document.querySelector('.card[data-k="yuki"]').click(); frame(2); w.document.querySelector('.card[data-k="yuki"]').click(); frame(2);
+w.document.querySelector('.slot[data-k="yuki"]').click(); frame(2);
+console.log('info panel', w.document.getElementById('heroInfo').textContent.slice(0, 60));
+console.log('party', app.party.join(','), 'leader', app.party[0], 'go', w.document.getElementById('goPlay').textContent);
+// crafting with seeded materials
+localStorage.setItem('lantern_u1_mats', JSON.stringify({ cloth: 20, fang: 5, crystal: 10, horn: 3, gold: 1 }));
+w.document.getElementById('craftBtn2').click(); frame(1);
+const cb = [...w.document.querySelectorAll('#recipes button')].filter(b => !b.disabled);
+console.log('craftable', cb.length); cb[0].click(); frame(1);
+w.document.querySelector('#recipes button[data-id="c_cloth"]').click(); frame(1);
+console.log('items', localStorage.getItem('lantern_u1_items'), 'equip', localStorage.getItem('lantern_u1_equip'));
+w.document.getElementById('craftClose').click();
+w.document.getElementById('equipBtn').click(); frame(1);
+console.log('equip rows', w.document.querySelectorAll('.eqi').length);
+w.document.querySelector('#eqTabs button[data-k="iwao"]').click(); w.document.querySelector('.eqi').click(); frame(1);
+console.log('equip after move', localStorage.getItem('lantern_u1_equip'));
+w.document.getElementById('equipClose').click();
+w.document.getElementById('goPlay').click(); frame(2);
+console.log('howto shown', vis('howto'));
+w.document.getElementById('howOk').click(); frame(2);
+console.log('hud visible', vis('hud'), 'player', app.game.player.kind);
+// press buttons via pointer events
+const pe = (el, type, id = 1) => el.dispatchEvent(new w.PointerEvent ? new w.Event(type, { bubbles: true }) : null);
+const btn = w.document.getElementById('bAtk');
+const ev = (type, id) => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.pointerId = id; e.clientX = 700; e.clientY = 300; return e; };
+btn.dispatchEvent(ev('pointerdown', 3)); frame(60); console.log('attack held -> player dmg', Math.round(app.game.player.stats.dmg));
+btn.dispatchEvent(ev('pointerup', 3));
+// joystick
+const ctl = w.document.getElementById('ctl');
+const j = (type, x, y) => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.pointerId = 7; e.clientX = x; e.clientY = y; return e; };
+const p0 = app.game.player.pos.clone();
+ctl.dispatchEvent(j('pointerdown', 120, 300)); ctl.dispatchEvent(j('pointermove', 120, 220)); frame(30);
+console.log('moved z by', (app.game.player.pos.z - p0.z).toFixed(2), '(should be negative)');
+ctl.dispatchEvent(j('pointerup', 120, 220));
+w.document.getElementById('bSk').dispatchEvent(ev('pointerdown', 4)); frame(30); w.document.getElementById('bSk').dispatchEvent(ev('pointerup', 4));
+console.log('skill cd', app.game.player.cd.skill.toFixed(2));
+console.log('player maxHp with gear', app.game.player.kind, app.game.player.maxHp, 'iwao atk', app.game.heroes.find(h=>h.kind==='iwao').atk.toFixed(1));
+frame(80); w.document.getElementById('bSwap').dispatchEvent(ev('pointerdown', 9)); frame(2); w.document.getElementById('bSwap').dispatchEvent(ev('pointerup', 9));
+console.log('after swap button player', app.game.player.kind, 'me class', w.document.querySelector('.pm.me').id);
+const pmEl = w.document.getElementById('pm_iwao'); const pd = new w.Event('pointerdown', { bubbles: true, cancelable: true }); frame(80); pmEl.dispatchEvent(pd); frame(2);
+console.log('after portrait tap player', app.game.player.kind);
+// autopilot the rest
+app.game.player.ai = new (app.game.heroes[0].ai.constructor)(app.game.player);
+let frames = 0, revSeen = 0, downs = 0;
+// knock out an ally next to the player to try the revive button
+const ally = app.game.heroes.find(h => h !== app.game.player);
+ally.pos.copy(app.game.player.pos).add(new (app.game.player.pos.constructor)(0.8, 0, 0)); app.game.player.ai = null; app.game.kill(ally, null); frame(2);
+console.log('revive button shown', !w.document.getElementById('bRev').classList.contains('hide'));
+for (let i = 0; i < 16; i++) { const e = new w.Event('pointerdown', { bubbles: true, cancelable: true }); e.pointerId = 20 + i; w.document.getElementById('bRev').dispatchEvent(e); frame(3); const u = new w.Event('pointerup', { bubbles: true }); u.pointerId = 20 + i; w.document.getElementById('bRev').dispatchEvent(u); }
+console.log('ally revived by tapping', !ally.downed, 'hp', Math.round(ally.hp));
+app.game.player.ai = new (app.game.heroes.find(h => h.ai).ai.constructor)(app.game.player);
+while (app.game.state === 'play' && frames < 60 * 400) { frame(1); frames++; }
+console.log('state', app.game.state, 'clock', Math.round(app.game.clock), 'nums in DOM', w.document.querySelectorAll('.num').length);
+await new Promise(r => setTimeout(r, 2500)); frame(2);
+console.log('result visible', vis('result'), w.document.getElementById('resTitle').textContent, w.document.getElementById('resRank').textContent);
+console.log(w.document.getElementById('resBars').textContent.slice(0, 200));
+console.log('levels shown', w.document.getElementById('resLv').textContent.slice(0, 80));
+console.log('loot shown', w.document.getElementById('resLoot').textContent, 'mats stored', localStorage.getItem('lantern_u1_mats'));
+w.document.getElementById('again').click(); frame(30);
+console.log('restarted state', app.game.state, 'bossbar hidden', !vis('bossbar'));
+w.document.getElementById('pauseBtn').click(); frame(5); console.log('paused', app.paused, vis('pause'));
+w.document.getElementById('toTitle').click(); frame(5); console.log('title again', vis('title'));
+console.log('errors', errors.length, errors.slice(0, 5));
+process.exit(0);
