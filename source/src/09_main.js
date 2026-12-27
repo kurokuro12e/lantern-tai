@@ -105,6 +105,7 @@ class App {
     Sound.music('calm');
   }
   beginMirror() {
+    this.lobbyFocus = null; $('online').classList.remove('lobby');
     if (!this.mirror) this.mirror = new MirrorGame({ ui: this.ui });
     this.mirror.reset(); this.mirror.gid = null;
     this.game = this.mirror; this.mode = 'mirror'; this.paused = false;
@@ -166,13 +167,15 @@ class App {
   menuCam(dt) {
     const t = this.menuT;
     let target, pos;
-    if (this.mode === 'select') {
-      const h = this.game.heroes.find(h => h.kind === this.focus) || this.game.heroes[0];
+    if (this.mode === 'select' || (this.lobbyFocus && !$('online').classList.contains('hide'))) {
+      const h = this.game.heroes.find(h => h.kind === (this.mode === 'select' ? this.focus : this.lobbyFocus)) || this.game.heroes[0];
       for (const o of this.game.actors) o.model.group.visible = o === h;
-      h.facing = Math.sin(t * 0.6) * 0.5;
+      h.facing = t * 0.9; // slow turntable so the whole figure can be seen
       // landscape: hero sits in the left half beside the roster; portrait: in the top area above it
-      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 1.15), this.portrait ? 0.15 : 0.85, h.pos.z);
-      pos = new THREE.Vector3(target.x, this.portrait ? 1.6 : 1.35, h.pos.z + (this.portrait ? 6.8 : 4.6));
+      const lobby = this.mode !== 'select';
+      // closer framing: the character fills most of the free area beside the panel
+      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 0.95), this.portrait ? (lobby ? -0.25 : 0.35) : 0.95, h.pos.z);
+      pos = new THREE.Vector3(target.x, this.portrait ? 1.55 : 1.3, h.pos.z + (this.portrait ? 4.9 : 3.5));
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
       target = new THREE.Vector3(0, 1.2, 0);

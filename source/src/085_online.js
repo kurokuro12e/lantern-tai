@@ -72,7 +72,7 @@ class Online {
     $('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') this.join($('onCode').value); });
     tap('onGo', () => this.startHostGame());
     tap('onLeave', () => this.leave());
-    tap('onClose', () => { $('online').classList.add('hide'); });
+    tap('onClose', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
     $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
   }
@@ -82,8 +82,12 @@ class Online {
     this.ready.then(r => { if (!r && !this.named) this.msg(STANDALONE ? '通信の部品を読みこめませんでした。電波のよい所でページを開き直してください。' : 'このページでは2台プレイの接続が使えません。共有されたページを、Claudeにログインした状態で開いてください。'); });
   }
   msg(t) { $('onMsg').textContent = t || ''; }
-  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); }
-  showLobby() { $('onStart').classList.add('hide'); $('onLobby').classList.remove('hide'); this.renderLobby(); }
+  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null; }
+  showLobby() { $('onStart').classList.add('hide'); $('onLobby').classList.remove('hide'); $('online').classList.add('lobby'); this.preview(); this.renderLobby(); }
+  preview() { // show the chosen character in 3D beside the lobby panel
+    if (this.app.mode !== 'title') return;
+    this.app.lobbyFocus = this.hero; this.app.focusHero(this.hero, true);
+  }
   async enter(code, role) {
     const room = await this.ready;
     if (!room) { this.msg('接続できませんでした。ページを開き直してみてください。'); return false; }
@@ -121,7 +125,7 @@ class Online {
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
     this.named.presence(p).catch(() => {});
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
@@ -144,8 +148,16 @@ class Online {
     const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
     $('onMembers').innerHTML = `<div class="mem you">あなた（${this.role === 'host' ? 'ホスト' : 'なかま'}）: <b>${HEROES[this.hero].name}</b></div>` +
       `<div class="mem">${other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: <b>${oh || 'えらび中'}</b>` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
-    $('onHeroes').innerHTML = HERO_ORDER.map(k => `<button data-k="${k}" style="--c:${HEROES[k].color}" class="${k === this.hero ? 'on' : ''}">${HEROES[k].name}</button>`).join('');
-    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.renderLobby(); this.sendLobby(); }));
+    const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
+    $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
+      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><b>${h.name}</b><span class="lv">Lv${levelOf(k).lv}</span><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
+    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
+    this.app.ui.renderInfo(this.hero, 'onInfo');
+    if (mate) {
+      const h = HEROES[mate], [seal, rc] = ROLE_SEAL[h.role], lv = clamp(other.presence.lv | 0 || 1, 1, MAX_LV);
+      $('onMate').innerHTML = `<span class="rseal" style="--rc:${rc}">${seal}</span><div><b>${h.name}</b> ${h.role}Lv${lv}<br>技 ${h.skill}：${h.skillDesc}<br>奥義 ${h.special}：${h.specialDesc}</div>`;
+    } else $('onMate').innerHTML = '';
+    $('onMateHead').classList.toggle('hide', !mate);
     $('onHostOnly').classList.toggle('hide', this.role !== 'host');
     $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
     const go = $('onGo'); go.classList.toggle('hide', this.role !== 'host');
@@ -172,7 +184,7 @@ class Online {
     const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
     const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
-    $('online').classList.add('hide');
+    $('online').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
     this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();

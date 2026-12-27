@@ -190,7 +190,17 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 .joinrow input{width:8em;min-height:46px;border-radius:2px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 22px/1 var(--body);text-align:center;letter-spacing:.2em}
 .code{font:400 18px var(--brush);margin-bottom:8px}.code b{font:700 34px var(--body);color:var(--shu);letter-spacing:.15em;margin-left:8px}
 .mem{border:2px solid rgba(28,23,18,.4);border-radius:2px;padding:6px 10px;margin-bottom:5px;font-size:14px}.mem.you{border-color:var(--shu)}
+#online.lobby{background:linear-gradient(90deg,transparent 35%,rgba(8,8,18,.55));justify-items:end}
+#online.lobby .box{width:min(470px,100%)}
+.oninfo{width:100%;padding:8px 0 2px;border-top:2px solid rgba(28,23,18,.25);margin-top:8px}
+.oninfo h3{color:var(--ink)}
+.mate{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.45}.mate:empty{display:none}
+.mate .rseal{width:38px;height:38px;font-size:22px}.mate b{font:400 19px var(--brush)}
+#onHeroes .card{min-height:52px}#onHeroes .card i{display:none}
 @media (orientation:portrait){
+  #online.lobby{background:linear-gradient(180deg,transparent 30%,rgba(8,8,18,.55));align-items:end;justify-items:stretch}
+  #online.lobby .box{width:100%;max-height:66vh}
+  .oninfo p.desc{display:none}
   #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:stretch}
   .preview{align-items:flex-end}.info{width:100%;padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
   .roster{max-height:52vh}
@@ -302,8 +312,11 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="code">ルームコード <b id="onCodeShow"></b></div>
     <div class="btns" style="margin-top:0;justify-content:flex-start"><button class="ghost hide" id="onShare">招待リンクを送る</button><span class="note" id="onShareMsg"></span></div>
     <div id="onMembers"></div>
-    <div class="eqslot">あなたのキャラ</div>
-    <div class="tabs" id="onHeroes"></div>
+    <div class="eqslot">あなたのキャラ（札をタップ）</div>
+    <div class="cards" id="onHeroes"></div>
+    <div class="info oninfo" id="onInfo"></div>
+    <div class="eqslot" id="onMateHead">なかまのキャラ</div>
+    <div class="mate" id="onMate"></div>
     <div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div></div>
     <p class="note" id="onStatus" style="text-align:left"></p>
     <div class="btns"><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button></div>
@@ -673,6 +686,20 @@ function buildModel(def) {
     if (a.t === 'canopy') { add(new THREE.ConeGeometry(r * 1.9, r * 1.3, 10, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.9, hc.z]));
       for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.CylinderGeometry(r * 0.03, r * 0.03, r * 2.0, 4), a.c2 || 0x3a2a1c, H, trs([hc.x + Math.sin(ang) * r * 0.95, hc.y + r * 0.88, hc.z + Math.cos(ang) * r * 0.95], [Math.cos(ang) * 1.0, 0, -Math.sin(ang) * 1.0])); }
       add(new THREE.CylinderGeometry(r * 0.06, r * 0.06, r * 0.7, 5), a.c2 || 0x3a2a1c, H, trs([hc.x, hc.y + r * 1.75, hc.z])); }
+    if (a.t === 'snout') { add(new THREE.SphereGeometry(r * (a.w || 0.34), 12, 8), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.18), hc.z + r * 0.86], null, [1, 0.75, a.l || 1.1]));
+      add(new THREE.SphereGeometry(r * 0.09, 8, 6), a.n || 0x1b1612, H, trs([hc.x, hc.y - r * (a.y || 0.18) + r * 0.05, hc.z + r * (0.86 + 0.32 * (a.l || 1.1))])); }
+    if (a.t === 'pointyEars') [-1, 1].forEach(s => { add(new THREE.ConeGeometry(r * (a.w || 0.3), r * (a.h || 0.75), 5), a.c, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.82, hc.z - r * 0.05], [0, 0, -s * 0.35]));
+      add(new THREE.ConeGeometry(r * (a.w || 0.3) * 0.55, r * (a.h || 0.75) * 0.6, 5), a.c2 || 0xffe0c8, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.76, hc.z + r * 0.06], [0, 0, -s * 0.35])); });
+    if (a.t === 'roundEars') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * (a.s || 0.24), 10, 8), a.c, H, trs([hc.x + s * r * 0.7, hc.y + r * 0.72, hc.z - r * 0.05], null, [1, 1, 0.55])));
+    if (a.t === 'patches') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.24, 10, 8), a.c, H, trs([hc.x + s * r * 0.34, hc.y - r * 0.02, hc.z + r * 0.8], [0, 0, s * 0.4], [1.25, 0.9, 0.35])));
+    if (a.t === 'dish') { add(new THREE.CylinderGeometry(r * 0.55, r * 0.5, r * 0.1, 16), a.c || 0xf4f8ff, H, trs([hc.x, hc.y + r * 0.95, hc.z]));
+      add(new THREE.TorusGeometry(r * 0.56, r * 0.05, 5, 18), a.c2 || 0xc8d8e8, H, trs([hc.x, hc.y + r * 1.0, hc.z], [Math.PI / 2, 0, 0]));
+      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.ConeGeometry(r * 0.13, r * 0.4, 4), a.hair || 0x2a6a3a, H, trs([hc.x + Math.sin(ang) * r * 0.72, hc.y + r * 0.7, hc.z + Math.cos(ang) * r * 0.72], [Math.cos(ang) * 0.9, 0, -Math.sin(ang) * 0.9])); } }
+    if (a.t === 'beak') add(new THREE.ConeGeometry(r * 0.2, r * 0.42, 6), a.c || 0xf2c84a, H, trs([hc.x, hc.y - r * 0.22, hc.z + r * 1.0], [Math.PI / 2, 0, 0], [1.3, 1, 0.6]));
+    if (a.t === 'longnose') add(new THREE.ConeGeometry(r * 0.13, r * (a.l || 0.9), 8), a.c, H, trs([hc.x, hc.y - r * 0.06, hc.z + r * (0.9 + (a.l || 0.9) / 2)], [Math.PI / 2, 0, 0]));
+    if (a.t === 'tokin') add(new THREE.CylinderGeometry(r * 0.18, r * 0.28, r * 0.3, 6), a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z + r * 0.2], [0.2, 0, 0]));
+    if (a.t === 'brows') [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.3, r * 0.07, r * 0.05), a.c, H, trs([hc.x + s * r * 0.33, hc.y + r * 0.27, hc.z + r * 0.9], [0, 0, s * (a.ang || -0.3)])));
+    if (a.t === 'hairpin') add(new THREE.OctahedronGeometry(r * 0.16), a.c, H, trs([hc.x - r * 0.62, hc.y + r * 0.55, hc.z + r * 0.2], [0.3, 0.4, 0]));
     if (a.t === 'blush') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.12, 8, 6), a.c, H,
       trs([hc.x + s * r * 0.55, hc.y - r * 0.25, hc.z + r * 0.75], null, [1, 0.55, 0.3])));
   });
@@ -739,6 +766,12 @@ function buildModel(def) {
     if (a.t === 'tiger') { add(new THREE.CylinderGeometry(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
       for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU; add(new THREE.BoxGeometry(0.03, 0.18, 0.02), 0x1a1410, rigid(BI.hips), trs([Math.sin(ang) * P.bodyW * 1.12, hp.y - 0.06, Math.cos(ang) * P.bodyD * 1.18], [0, ang, 0.3])); } }
     if (a.t === 'tasuki') [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, (wp[BI.neck].y - sp.y) * 2.3, P.bodyD * 2.2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.08, 0], [0, 0, s * 0.55])));
+    if (a.t === 'shell') { add(new THREE.SphereGeometry(P.bodyW * 1.1, 14, 10, 0, TAU, 0, Math.PI / 2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], [-Math.PI / 2, 0, 0], [1, 0.6, 1.15]));
+      add(new THREE.TorusGeometry(P.bodyW * 1.08, 0.025, 4, 18), a.c2 || 0xd9c49a, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], null, [1, 1.15, 1])); }
+    if (a.t === 'wings') [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) add(new THREE.ConeGeometry(0.07, 0.55 - k * 0.1, 4), a.c, rigid(BI.chest),
+      trs([s * (0.12 + k * 0.05), ch.y + 0.05 - k * 0.08, -P.bodyD - 0.1], [-0.4, 0, s * (1.0 + k * 0.35)], [1, 1, 0.35])); });
+    if (a.t === 'longneck') { const n0 = wp[BI.neck], n1 = wp[BI.head], len = n1.y - n0.y + 0.08;
+      add(new THREE.CylinderGeometry(P.armR * 1.15, P.armR * 1.3, len, 10, 4), a.c, v => { const t = clamp((v.y - n0.y) / len, 0, 1); return [BI.neck, 1 - t, BI.head, t]; }, trs([0, n0.y + len / 2 - 0.04, 0])); }
     if (a.t === 'belly') add(new THREE.SphereGeometry(P.bodyW * 0.7, 12, 8), a.c, v => [BI.spine, 0.6, BI.hips, 0.4],
       trs([0, sp.y - 0.03, P.bodyD * 0.55], null, [1, 1.1, 0.5]));
   });
@@ -860,6 +893,11 @@ function makeProp(pr, P) {
       const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.2), new THREE.MeshBasicMaterial({ color: 0xc8361e, side: THREE.DoubleSide })); mark.position.z = 0.002; o.add(mark);
       const ang = i / 3 * TAU; o.position.set(Math.sin(ang) * 0.55, 0.3 + i * 0.12, Math.cos(ang) * 0.55); o.rotation.y = ang; g.add(o); }
     g.userData.spin = true; g.position.y = 0.3;
+  }
+  if (pr.t === 'sickle') {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6), propMat(0x5a3a22));
+    const bl = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 4, 12, Math.PI * 0.9), propMat(0xe8fbff, true)); bl.position.set(0.12, 0.17, 0); bl.rotation.z = Math.PI * 0.1;
+    g.add(h, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'dagger') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6), propMat(0x2b1d14));
@@ -997,67 +1035,68 @@ class Animator {
 const PACK = { t: 'pack', c: 0x6b4a2f, glow: 0xffd77a };
 const MODELS = {
   // ----- heroes: a night-watch troupe in festival and travel clothes -----
-  akari: { // attacker: vermilion happi coat, headband, lantern-lit blade
-    colors: { body: 0xc8361e, skin: 0xffdcc0, arm: 0xc8361e, fore: 0xffdcc0, leg: 0x23253a, shin: 0xf0e8d8, foot: 0xb88a4a, belt: 0x1b1612, hand: 0xffdcc0 },
-    head: [{ t: 'cap', c: 0x1b1612, cover: 0.55, s: 1.08 }, { t: 'spikes', c: 0x1b1612, n: 5 }, { t: 'bangs', c: 0x1b1612 }, { t: 'hachimaki', c: 0xf6f1e6 }, { t: 'blush', c: 0xff9a8a }],
+  akari: { // attacker: fox spirit swordsman with a flame-tipped tail ("ホムラ")
+    P: { tail: 0.75 },
+    colors: { body: 0xc8361e, skin: 0xf0a050, arm: 0xc8361e, fore: 0xf0a050, leg: 0x23253a, shin: 0xf6efe0, foot: 0x3a2618, belt: 0x1b1612, hand: 0xf6efe0, tail: 0xf0a050 },
+    head: [{ t: 'pointyEars', c: 0xf0a050, c2: 0xfff1dc, w: 0.28, h: 0.8 }, { t: 'snout', c: 0xfff1dc, w: 0.3, l: 1.2 }, { t: 'brows', c: 0xc8361e, ang: -0.35 }, { t: 'hachimaki', c: 0xf6f1e6 }],
     body: [PACK, { t: 'happi', c: 0xc8361e, trim: 0xf6f1e6 }],
-    eyes: { n: 2, y: -0.05, x: 0.36, size: 0.18, color: 0x5a1a0e },
-    props: [{ bone: 'handR', t: 'katana' }],
+    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.15, color: 0x7a1a08, tall: 0.9 },
+    props: [{ bone: 'handR', t: 'katana' }, { bone: 'tailTip', t: 'flame', c: 0xffb040, s: 1.2 }],
   },
-  iwao: { // tank: indigo armour, horned crest, drum shield and mallet
-    P: { bodyW: 0.3, bodyD: 0.22, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.28, shin: 0.26, torso: 0.5, headR: 0.34, belly: 1.05, foot: [0.14, 0.09, 0.23] },
-    colors: { body: 0x2f3f62, skin: 0xf1c7a3, arm: 0x2f3f62, fore: 0x7a5230, leg: 0x2a2433, shin: 0x7a5230, foot: 0x2b2a33, belt: 0xd9b44a, hand: 0x7a5230 },
-    head: [{ t: 'helmet', c: 0x2f3f62, c2: 0xd9b44a }, { t: 'crest', c: 0xd9b44a }, { t: 'mouth', c: 0x7a3b2e, w: 0.16, h: 0.3 }],
-    body: [PACK, { t: 'pads', c: 0x2f3f62 }, { t: 'hakama', c: 0x4a3a2a, flare: 1.5, h: 0.32 }],
-    eyes: { n: 2, y: -0.1, x: 0.34, size: 0.15, color: 0x1d2a44 },
+  iwao: { // tank: tanuki guardian in drum armour ("ドンベエ")
+    P: { bodyW: 0.32, bodyD: 0.26, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.26, shin: 0.24, torso: 0.5, headR: 0.36, belly: 1.15, tail: 0.5, foot: [0.14, 0.09, 0.22] },
+    colors: { body: 0x2f3f62, skin: 0x8a6a4a, arm: 0x5a4030, fore: 0x5a4030, leg: 0x3a2a20, shin: 0x3a2a20, foot: 0x2b1d14, belt: 0xd9b44a, hand: 0x3a2a20, tail: 0x7a5a3a },
+    head: [{ t: 'roundEars', c: 0x5a4030 }, { t: 'patches', c: 0x2a1e16 }, { t: 'snout', c: 0xe8d8c0, w: 0.3, l: 0.9, y: 0.22 }, { t: 'crest', c: 0xd9b44a }],
+    body: [PACK, { t: 'pads', c: 0x2f3f62 }, { t: 'belly', c: 0xe8d8c0 }],
+    eyes: { n: 2, y: -0.02, x: 0.34, size: 0.13, color: 0x1b1612 },
     props: [{ bone: 'handL', t: 'taiko' }, { bone: 'handR', t: 'kine' }],
   },
-  mint: { // healer: white top, green hakama, paper-streamer wand
-    P: { bodyW: 0.2, bodyD: 0.16, headR: 0.37, thigh: 0.28, shin: 0.27 },
-    colors: { body: 0xf6f1e6, skin: 0xffe3cc, arm: 0xf6f1e6, fore: 0xffe3cc, leg: 0x2f7a4f, shin: 0xf6f1e6, foot: 0x8a5a2e, hand: 0xffe3cc },
-    head: [{ t: 'cap', c: 0x1b1612, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0x1b1612 }, { t: 'longhair', c: 0x1b1612, h: 1.9 }, { t: 'hachimaki', c: 0x3fae6a }, { t: 'blush', c: 0xffa3b1 }],
-    body: [PACK, { t: 'hakama', c: 0x2f7a4f }],
-    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.19, color: 0x1f4b2d, tall: 1.35 },
+  mint: { // healer: river kappa with a water dish ("サラ")
+    P: { bodyW: 0.21, bodyD: 0.18, headR: 0.37, thigh: 0.27, shin: 0.26 },
+    colors: { body: 0x4fae7a, skin: 0x7ad09a, arm: 0x7ad09a, fore: 0x7ad09a, leg: 0x7ad09a, shin: 0x7ad09a, foot: 0x4f9e6a, hand: 0x7ad09a, belt: 0xf2c84a },
+    head: [{ t: 'dish', c: 0xeaf6ff, c2: 0x9fd0e8, hair: 0x2a6a4a }, { t: 'beak', c: 0xf2c84a }, { t: 'blush', c: 0xff9ab0 }],
+    body: [PACK, { t: 'shell', c: 0x2f7a4f, c2: 0xd9c49a }, { t: 'belly', c: 0xf0e8b8 }],
+    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.19, color: 0x1f3b2d, tall: 1.2 },
     props: [{ bone: 'handR', t: 'gohei' }],
   },
-  sora: { // ranger: wide straw hat, dusk-purple haori, longbow
+  sora: { // ranger: young tengu archer with little black wings ("テンジ")
     P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.33, shin: 0.31, torso: 0.44, headR: 0.34, shoulderW: 0.21 },
-    colors: { body: 0x4a3270, skin: 0xf6d1b5, arm: 0x4a3270, fore: 0xf6d1b5, leg: 0x232036, shin: 0xf0e8d8, foot: 0xb88a4a, belt: 0xd9b44a, hand: 0xf6d1b5 },
-    head: [{ t: 'cap', c: 0xdfe6f5, cover: 0.55, s: 1.07 }, { t: 'spikes', c: 0xdfe6f5, n: 3 }, { t: 'kasa', c: 0xc9a86a }, { t: 'blush', c: 0xf7a3a3 }],
-    body: [PACK, { t: 'happi', c: 0x2a2440, trim: 0xd9b44a }],
-    eyes: { n: 2, y: -0.06, x: 0.34, size: 0.16, color: 0x3a2270 },
+    colors: { body: 0xf6f1e6, skin: 0xd8463a, arm: 0xf6f1e6, fore: 0xd8463a, leg: 0x2a2440, shin: 0x2a2440, foot: 0x8a5a2e, belt: 0x4a3270, hand: 0xd8463a },
+    head: [{ t: 'cap', c: 0xf6f1e6, cover: 0.45, s: 1.06 }, { t: 'longnose', c: 0xd8463a, l: 0.8 }, { t: 'tokin', c: 0x1b1612 }, { t: 'brows', c: 0xf6f1e6, ang: -0.4 }],
+    body: [PACK, { t: 'happi', c: 0x4a3270, trim: 0xd9b44a }, { t: 'wings', c: 0x1b1612 }],
+    eyes: { n: 2, y: 0.05, x: 0.34, size: 0.14, color: 0x1b1612, tall: 0.9 },
     props: [{ bone: 'handL', t: 'yumi' }],
   },
-  hayate: { // swift attacker: dark teal garb, red scarf, fox mask worn to the side
-    P: { bodyW: 0.19, bodyD: 0.15, thigh: 0.32, shin: 0.3, headR: 0.34, armR: 0.058, legR: 0.07 },
-    colors: { body: 0x1f4a4a, skin: 0xf3cfb0, arm: 0x1a2f36, fore: 0x1a2f36, leg: 0x1a2f36, shin: 0x1a2f36, foot: 0x111820, belt: 0xd9b44a, hand: 0x1a2f36 },
-    head: [{ t: 'cap', c: 0xe9f1f2, cover: 0.55, s: 1.08 }, { t: 'spikes', c: 0xe9f1f2, n: 4 }, { t: 'scarf', c: 0xc8361e }, { t: 'foxmask' }],
-    body: [PACK],
-    eyes: { n: 2, y: -0.05, x: 0.35, size: 0.15, color: 0x1f5f5a, tall: 1.0 },
-    props: [{ bone: 'handR', t: 'dagger' }, { bone: 'handL', t: 'dagger' }],
+  hayate: { // swift attacker: wind weasel with twin sickles ("カマチ")
+    P: { bodyW: 0.18, bodyD: 0.15, thigh: 0.31, shin: 0.29, headR: 0.33, armR: 0.055, legR: 0.065, tail: 0.85 },
+    colors: { body: 0x1f4a4a, skin: 0xd8b07a, arm: 0xd8b07a, fore: 0xd8b07a, leg: 0x1a2f36, shin: 0xd8b07a, foot: 0xd8b07a, belt: 0xd9b44a, hand: 0xd8b07a, tail: 0xd8b07a },
+    head: [{ t: 'roundEars', c: 0xd8b07a, s: 0.18 }, { t: 'snout', c: 0xfff1dc, w: 0.26, l: 1.3 }, { t: 'scarf', c: 0xc8361e }, { t: 'brows', c: 0x6a4a2a, ang: -0.4 }],
+    body: [PACK, { t: 'belly', c: 0xfff1dc }],
+    eyes: { n: 2, y: 0.03, x: 0.35, size: 0.13, color: 0x1b1612, tall: 0.85 },
+    props: [{ bone: 'handR', t: 'sickle' }, { bone: 'handL', t: 'sickle' }],
   },
-  gou: { // grappler tank: festival bearer coat, cross sash, big gauntlets
-    P: { bodyW: 0.31, bodyD: 0.23, shoulderW: 0.31, armR: 0.1, legR: 0.1, handR: 0.15, thigh: 0.27, shin: 0.25, torso: 0.5, headR: 0.33, belly: 1.08, foot: [0.14, 0.09, 0.22] },
-    colors: { body: 0xe0a77c, skin: 0xe0a77c, arm: 0xe0a77c, fore: 0xe0a77c, leg: 0x23253a, shin: 0x23253a, foot: 0xb88a4a, belt: 0xf6f1e6, hand: 0x6b4a2f },
-    head: [{ t: 'cap', c: 0x2b1d14, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0x2b1d14, n: 3 }, { t: 'hachimaki', c: 0xd98a2a }, { t: 'mouth', c: 0x7a3b2e, w: 0.2, h: 0.35 }],
-    body: [PACK, { t: 'happi', c: 0xd98a2a, trim: 0x23253a }, { t: 'tasuki', c: 0xf6f1e6 }],
-    eyes: { n: 2, y: -0.08, x: 0.34, size: 0.14, color: 0x3b2410 },
+  gou: { // grappler tank: young blue oni with big gauntlets ("アオジ")
+    P: { bodyW: 0.31, bodyD: 0.23, shoulderW: 0.31, armR: 0.1, legR: 0.1, handR: 0.15, thigh: 0.27, shin: 0.25, torso: 0.5, headR: 0.34, belly: 1.08, foot: [0.14, 0.09, 0.22] },
+    colors: { body: 0x4a7ac8, skin: 0x5a8ad8, arm: 0x5a8ad8, fore: 0x5a8ad8, leg: 0x4a7ac8, shin: 0x4a7ac8, foot: 0x2a3a6a, belt: 0x1b1612, hand: 0x6b4a2f },
+    head: [{ t: 'cap', c: 0xf2c84a, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0xf2c84a, n: 3 }, { t: 'horns', c: 0xf6efe0, w: 0.15, h: 0.55, x: 0.4, y: 0.88, ang: 0.2 }, { t: 'mouth', c: 0x2a1a3a, w: 0.22, h: 0.35 }, { t: 'fangs' }],
+    body: [PACK, { t: 'tiger' }, { t: 'tasuki', c: 0xc8361e }],
+    eyes: { n: 2, y: -0.04, x: 0.34, size: 0.15, color: 0x1b1612, white: 0xfff6d0 },
     props: [{ bone: 'handR', t: 'fist' }, { bone: 'handL', t: 'fist' }],
   },
-  lulu: { // healer: fox-eared girl in a pink kimono with a big obi bow and a bell
-    P: { bodyW: 0.19, bodyD: 0.16, headR: 0.38, thigh: 0.27, shin: 0.26 },
-    colors: { body: 0xe07aa8, skin: 0xffe6d6, arm: 0xe07aa8, fore: 0xffe6d6, leg: 0xe07aa8, shin: 0xffe6d6, foot: 0x8a2a4a, hand: 0xffe6d6, belt: 0xf2c84a },
-    head: [{ t: 'cap', c: 0xf0e2c0, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0xf0e2c0 }, { t: 'ears', c: 0xf0e2c0 }, { t: 'blush', c: 0xff8fb8 }],
-    body: [PACK, { t: 'hakama', c: 0xe07aa8, flare: 1.5, h: 0.42 }, { t: 'obiBow', c: 0xf2c84a }],
-    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.19, color: 0x7a2f4b, tall: 1.35 },
+  lulu: { // healer: long-necked lantern-light girl with a bell ("ノビコ")
+    P: { bodyW: 0.19, bodyD: 0.16, headR: 0.36, thigh: 0.27, shin: 0.26, neck: 0.34, armR: 0.06 },
+    colors: { body: 0xe07aa8, skin: 0xfff0e6, arm: 0xe07aa8, fore: 0xfff0e6, leg: 0xe07aa8, shin: 0xfff0e6, foot: 0x8a2a4a, hand: 0xfff0e6, belt: 0xf2c84a },
+    head: [{ t: 'cap', c: 0x1b1612, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0x1b1612 }, { t: 'longhair', c: 0x1b1612, h: 1.2 }, { t: 'blush', c: 0xff8fb8 }],
+    body: [PACK, { t: 'longneck', c: 0xfff0e6 }, { t: 'hakama', c: 0xe07aa8, flare: 1.5, h: 0.42 }, { t: 'obiBow', c: 0xf2c84a }],
+    eyes: { n: 2, y: -0.04, x: 0.35, size: 0.17, color: 0x8a1a5a, tall: 1.3, white: 0xfffbe8 },
     props: [{ bone: 'handR', t: 'bell' }],
   },
-  yuki: { // snow ranger: white kimono, pale blue sash, snow-pattern fan
+  yuki: { // snow ranger: snow-spirit child with ice hairpin and fan ("ユキメ")
     P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.31, shin: 0.3, headR: 0.35 },
-    colors: { body: 0xf4f8ff, skin: 0xfbe3d4, arm: 0xf4f8ff, fore: 0xfbe3d4, leg: 0xdfeeff, shin: 0xfbe3d4, foot: 0x6aaee8, belt: 0x6aaee8, hand: 0xfbe3d4 },
-    head: [{ t: 'cap', c: 0xe8f4ff, cover: 0.6, s: 1.09 }, { t: 'bangs', c: 0xe8f4ff }, { t: 'longhair', c: 0xe8f4ff, h: 2.0 }, { t: 'blush', c: 0xffb0c0 }],
-    body: [PACK, { t: 'hakama', c: 0xdfeeff, flare: 1.6, h: 0.45 }, { t: 'obiBow', c: 0x6aaee8 }],
-    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.17, color: 0x2a6fb0 },
+    colors: { body: 0xf4f8ff, skin: 0xcfe6ff, arm: 0xf4f8ff, fore: 0xcfe6ff, leg: 0xdfeeff, shin: 0xcfe6ff, foot: 0x6aaee8, belt: 0x6aaee8, hand: 0xcfe6ff },
+    head: [{ t: 'cap', c: 0xffffff, cover: 0.6, s: 1.09 }, { t: 'bangs', c: 0xffffff }, { t: 'longhair', c: 0xffffff, h: 2.2 }, { t: 'hairpin', c: 0x8fd8ff }, { t: 'blush', c: 0xa8c8ff }],
+    body: [PACK, { t: 'hakama', c: 0xdfeeff, flare: 1.7, h: 0.5 }, { t: 'obiBow', c: 0x6aaee8 }],
+    eyes: { n: 2, y: -0.05, x: 0.35, size: 0.17, color: 0x2a6fb0, white: 0xf4fbff },
     props: [{ bone: 'handR', t: 'fan', c: 0xdff4ff }],
   },
   // ----- yokai of the night town (all original designs) -----
@@ -1109,22 +1148,22 @@ const MODELS = {
 
 // gameplay definitions
 const HEROES = {
-  akari: { name: 'アカリ', skillDesc: '前へ一気に突っこんで斬る', specialDesc: '回転斬りで周りの敵をまとめて斬る', role: 'アタッカー', color: '#e8553c', hp: 950, atk: 62, spd: 6.4, radius: 0.45,
-    desc: '近距離の連続斬り。とっしんで一気に間合いを詰める。', skill: 'ほむら突き', special: 'ぐれんつむじ', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
-  iwao: { name: 'イワオ', skillDesc: '敵を引きつけ、受けるダメージを大きく減らす', specialDesc: '地面をゆらして敵を気絶させ、仲間に守りの壁を張る', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
-    desc: '敵を引きつけて仲間を守る。かまえ中は受けるダメージが大きく減る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
-  mint: { name: 'ミント', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.45,
-    desc: '光の玉で攻撃し、回復の輪で仲間を立て直す。倒れた仲間の救助が得意。', skill: 'みどりのわ', special: 'ひだまりのいのり', skillCd: 13, rangeAI: 7.5, ai: 'healer' },
-  sora: { name: 'ソラ', skillDesc: '一直線の敵をまとめて射ぬく', specialDesc: '敵の群れに光の矢を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
-    desc: '遠くから素早く射つ。つらぬき矢は一直線の敵をまとめて射ぬく。', skill: 'つらぬき矢', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
-  hayate: { name: 'ハヤテ', skillDesc: '敵の背後に回りこんで大きく斬る', specialDesc: '敵から敵へ飛びまわって斬りまくる', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
-    desc: '目にも止まらぬ二刀流。影ぬいで敵の背後へ回りこむ。', skill: '影ぬい', special: 'せんぷうらんぶ', skillCd: 6, rangeAI: 1.9, ai: 'melee' },
-  gou: { name: 'ゴウ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.58,
-    desc: '大きなこぶしで殴りこむ。ぶちかましで敵をはね飛ばして引きつける。', skill: 'ぶちかまし', special: 'いわくだき', skillCd: 10, rangeAI: 2.2, ai: 'tank' },
-  lulu: { name: 'ルル', skillDesc: '仲間全員にバリアを張る', specialDesc: '敵を眠らせ、仲間全員を回復する', role: 'ヒーラー', color: '#e86aa8', hp: 1000, atk: 36, spd: 6.0, radius: 0.45,
-    desc: '鈴の音で攻撃と回復。まもりの鈴で仲間全員にバリアを張る。', skill: 'まもりの鈴', special: 'ねむりの音色', skillCd: 12, rangeAI: 5.0, ai: 'healer' },
-  yuki: { name: 'ユキ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.45,
-    desc: '雪玉で敵をまとめて凍えさせる。こおりの床で足止めが得意。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
+  akari: { name: 'ホムラ', skillDesc: '前へ一気に突っこんで斬る', specialDesc: '回転斬りで周りの敵をまとめて斬る', role: 'アタッカー', color: '#e8553c', hp: 950, atk: 62, spd: 6.4, radius: 0.45,
+    desc: '狐火をまとう刀使いの狐。素早い連続斬りで切りこむ。', skill: 'ほむら突き', special: 'ぐれんつむじ', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
+  iwao: { name: 'ドンベエ', skillDesc: '敵を引きつけ、受けるダメージを大きく減らす', specialDesc: '地面をゆらして敵を気絶させ、仲間に守りの壁を張る', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
+    desc: '太鼓のよろいを着た狸。敵を引きつけて仲間を守る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
+  mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.45,
+    desc: '頭の皿に水をたたえた河童。光の玉と回復で隊を支える。', skill: 'みどりのわ', special: 'ひだまりのいのり', skillCd: 13, rangeAI: 7.5, ai: 'healer' },
+  sora: { name: 'テンジ', skillDesc: '一直線の敵をまとめて射ぬく', specialDesc: '敵の群れに光の矢を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
+    desc: '黒い羽を持つ若い天狗。遠くから矢を射ち続ける。', skill: 'つらぬき矢', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
+  hayate: { name: 'カマチ', skillDesc: '敵の背後に回りこんで大きく斬る', specialDesc: '敵から敵へ飛びまわって斬りまくる', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
+    desc: 'つむじ風に乗る鎌いたち。二丁の鎌で背後を取る。', skill: '影ぬい', special: 'せんぷうらんぶ', skillCd: 6, rangeAI: 1.9, ai: 'melee' },
+  gou: { name: 'アオジ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.58,
+    desc: '大きなこぶしの青鬼の子。体当たりで敵をはね飛ばす。', skill: 'ぶちかまし', special: 'いわくだき', skillCd: 10, rangeAI: 2.2, ai: 'tank' },
+  lulu: { name: 'ノビコ', skillDesc: '仲間全員にバリアを張る', specialDesc: '敵を眠らせ、仲間全員を回復する', role: 'ヒーラー', color: '#e86aa8', hp: 1000, atk: 36, spd: 6.0, radius: 0.45,
+    desc: '首がのびる鈴の娘。鈴の音で攻撃し、仲間にバリアを張る。', skill: 'まもりの鈴', special: 'ねむりの音色', skillCd: 12, rangeAI: 5.0, ai: 'healer' },
+  yuki: { name: 'ユキメ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.45,
+    desc: '雪の精の子。扇で雪玉を飛ばし、敵を凍えさせる。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
 };
 const HERO_ORDER = ['akari', 'iwao', 'mint', 'sora', 'hayate', 'gou', 'lulu', 'yuki'];
 const DEFAULT_PARTY = ['akari', 'iwao', 'mint', 'sora'];
@@ -2944,7 +2983,7 @@ class Online {
     $('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') this.join($('onCode').value); });
     tap('onGo', () => this.startHostGame());
     tap('onLeave', () => this.leave());
-    tap('onClose', () => { $('online').classList.add('hide'); });
+    tap('onClose', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
     $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
   }
@@ -2954,8 +2993,12 @@ class Online {
     this.ready.then(r => { if (!r && !this.named) this.msg(STANDALONE ? '通信の部品を読みこめませんでした。電波のよい所でページを開き直してください。' : 'このページでは2台プレイの接続が使えません。共有されたページを、Claudeにログインした状態で開いてください。'); });
   }
   msg(t) { $('onMsg').textContent = t || ''; }
-  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); }
-  showLobby() { $('onStart').classList.add('hide'); $('onLobby').classList.remove('hide'); this.renderLobby(); }
+  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null; }
+  showLobby() { $('onStart').classList.add('hide'); $('onLobby').classList.remove('hide'); $('online').classList.add('lobby'); this.preview(); this.renderLobby(); }
+  preview() { // show the chosen character in 3D beside the lobby panel
+    if (this.app.mode !== 'title') return;
+    this.app.lobbyFocus = this.hero; this.app.focusHero(this.hero, true);
+  }
   async enter(code, role) {
     const room = await this.ready;
     if (!room) { this.msg('接続できませんでした。ページを開き直してみてください。'); return false; }
@@ -2993,7 +3036,7 @@ class Online {
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
     this.named.presence(p).catch(() => {});
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
@@ -3016,8 +3059,16 @@ class Online {
     const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
     $('onMembers').innerHTML = `<div class="mem you">あなた（${this.role === 'host' ? 'ホスト' : 'なかま'}）: <b>${HEROES[this.hero].name}</b></div>` +
       `<div class="mem">${other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: <b>${oh || 'えらび中'}</b>` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
-    $('onHeroes').innerHTML = HERO_ORDER.map(k => `<button data-k="${k}" style="--c:${HEROES[k].color}" class="${k === this.hero ? 'on' : ''}">${HEROES[k].name}</button>`).join('');
-    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.renderLobby(); this.sendLobby(); }));
+    const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
+    $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
+      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><b>${h.name}</b><span class="lv">Lv${levelOf(k).lv}</span><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
+    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
+    this.app.ui.renderInfo(this.hero, 'onInfo');
+    if (mate) {
+      const h = HEROES[mate], [seal, rc] = ROLE_SEAL[h.role], lv = clamp(other.presence.lv | 0 || 1, 1, MAX_LV);
+      $('onMate').innerHTML = `<span class="rseal" style="--rc:${rc}">${seal}</span><div><b>${h.name}</b> ${h.role}Lv${lv}<br>技 ${h.skill}：${h.skillDesc}<br>奥義 ${h.special}：${h.specialDesc}</div>`;
+    } else $('onMate').innerHTML = '';
+    $('onMateHead').classList.toggle('hide', !mate);
     $('onHostOnly').classList.toggle('hide', this.role !== 'host');
     $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
     const go = $('onGo'); go.classList.toggle('hide', this.role !== 'host');
@@ -3044,7 +3095,7 @@ class Online {
     const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
     const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
-    $('online').classList.add('hide');
+    $('online').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
     this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();
@@ -3149,13 +3200,13 @@ class UI {
     const n = A.party.length, go = $('goPlay');
     go.disabled = n < 4; go.textContent = n < 4 ? `あと${4 - n}人` : '出発する';
   }
-  renderInfo(k) {
+  renderInfo(k, target = 'heroInfo') {
     const h = HEROES[k]; if (!h) return;
     const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
     const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
     const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
-    $('heroInfo').style.setProperty('--rc', rc);
-    $('heroInfo').innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
+    $(target).style.setProperty('--rc', rc);
+    $(target).innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
       <p class="desc">${h.desc}</p>
       <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
       <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
@@ -3575,6 +3626,7 @@ class App {
     Sound.music('calm');
   }
   beginMirror() {
+    this.lobbyFocus = null; $('online').classList.remove('lobby');
     if (!this.mirror) this.mirror = new MirrorGame({ ui: this.ui });
     this.mirror.reset(); this.mirror.gid = null;
     this.game = this.mirror; this.mode = 'mirror'; this.paused = false;
@@ -3636,13 +3688,15 @@ class App {
   menuCam(dt) {
     const t = this.menuT;
     let target, pos;
-    if (this.mode === 'select') {
-      const h = this.game.heroes.find(h => h.kind === this.focus) || this.game.heroes[0];
+    if (this.mode === 'select' || (this.lobbyFocus && !$('online').classList.contains('hide'))) {
+      const h = this.game.heroes.find(h => h.kind === (this.mode === 'select' ? this.focus : this.lobbyFocus)) || this.game.heroes[0];
       for (const o of this.game.actors) o.model.group.visible = o === h;
-      h.facing = Math.sin(t * 0.6) * 0.5;
+      h.facing = t * 0.9; // slow turntable so the whole figure can be seen
       // landscape: hero sits in the left half beside the roster; portrait: in the top area above it
-      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 1.15), this.portrait ? 0.15 : 0.85, h.pos.z);
-      pos = new THREE.Vector3(target.x, this.portrait ? 1.6 : 1.35, h.pos.z + (this.portrait ? 6.8 : 4.6));
+      const lobby = this.mode !== 'select';
+      // closer framing: the character fills most of the free area beside the panel
+      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 0.95), this.portrait ? (lobby ? -0.25 : 0.35) : 0.95, h.pos.z);
+      pos = new THREE.Vector3(target.x, this.portrait ? 1.55 : 1.3, h.pos.z + (this.portrait ? 4.9 : 3.5));
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
       target = new THREE.Vector3(0, 1.2, 0);

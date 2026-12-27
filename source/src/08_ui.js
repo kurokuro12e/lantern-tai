@@ -32,13 +32,13 @@ class UI {
     const n = A.party.length, go = $('goPlay');
     go.disabled = n < 4; go.textContent = n < 4 ? `あと${4 - n}人` : '出発する';
   }
-  renderInfo(k) {
+  renderInfo(k, target = 'heroInfo') {
     const h = HEROES[k]; if (!h) return;
     const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
     const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
     const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
-    $('heroInfo').style.setProperty('--rc', rc);
-    $('heroInfo').innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
+    $(target).style.setProperty('--rc', rc);
+    $(target).innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
       <p class="desc">${h.desc}</p>
       <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
       <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
