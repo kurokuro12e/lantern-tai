@@ -278,3 +278,81 @@ class Online {
 // a friend's swap request goes to the host
 MirrorGame.prototype.swapNext = function () { const o = this.ui && this.ui.app.online; if (o) o.requestSwap(null); return true; };
 MirrorGame.prototype.swapTo = function (h) { const o = this.ui && this.ui.app.online; if (o && h && h !== this.player) o.requestSwap(h); return true; };
+
+// ===== friends (link-only version): a fixed code per record, invites sent straight to a friend's open game =====
+// Each open game listens on "lantern-tai-fr-<code>". A friend is "online" when that id answers.
+// Nothing is stored on a server: the list lives in the record on this phone.
+const FR_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+class Friends {
+  constructor(app) { this.app = app; this.peer = null; this.status = {}; this.code = null; this.invite = null; }
+  available() { return STANDALONE && typeof window !== 'undefined' && !!window.Peer; }
+  myCode() { let c = store.get('fcode', ''); if (!/^[A-Z2-9]{6}$/.test(c)) { c = ''; for (let i = 0; i < 6; i++) c += FR_ALPHA[Math.floor(Math.random() * FR_ALPHA.length)]; store.set('fcode', c); } return c; }
+  list() { const l = store.get('friends', []); return Array.isArray(l) ? l.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)) : []; }
+  myName() { return cleanName((Accounts.current() || {}).name) || 'プレイヤー'; }
+  add(code, name, quiet) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z2-9]{6}$/.test(code)) return '6文字のフレンドコードを入れてください。';
+    if (code === this.myCode()) return 'それはあなた自身のコードです。';
+    const l = this.list(); const f = l.find(x => x.code === code);
+    if (f) { if (name && cleanName(name)) { f.name = cleanName(name); store.set('friends', l); } return quiet ? '' : 'もうフレンドです。'; }
+    if (l.length >= 30) return 'フレンドは30人までです。';
+    l.push({ code, name: cleanName(name) || 'フレンド' + code.slice(0, 2) }); store.set('friends', l);
+    if (!quiet) this.say(code, { t: 'hello' }); // let them add you back
+    return '';
+  }
+  remove(code) { store.set('friends', this.list().filter(f => f.code !== code)); delete this.status[code]; }
+  shareUrl() { return location.origin + location.pathname + '?friend=' + this.myCode() + '&n=' + encodeURIComponent(this.myName()); }
+  // listen for pings, hellos and invites while the game is open
+  listen() {
+    if (!this.available()) return;
+    const code = this.myCode(); if (this.peer && this.code === code) return;
+    this.stop(); this.code = code;
+    try { // the friend feature must never stop the game from starting
+      const p = this.peer = new window.Peer('lantern-tai-fr-' + code, { debug: 0 });
+      p.on('connection', c => { c.on('data', m => this.onMsg(c, m)); c.on('error', () => {}); });
+      p.on('error', e => { if (e && e.type === 'unavailable-id') this.busy = true; });
+      p.on('disconnected', () => { if (this.peer === p) { try { p.reconnect(); } catch (e) {} } });
+    } catch (e) { this.peer = null; }
+  }
+  stop() { if (this.peer) { try { this.peer.destroy(); } catch (e) {} } this.peer = null; this.code = null; this.busy = false; }
+  onMsg(c, m) {
+    if (!m || typeof m !== 'object') return;
+    const from = m.from && /^[A-Z2-9]{6}$/.test(m.from.code) ? { code: m.from.code, name: cleanName(m.from.name) || 'フレンド' } : null;
+    if (m.t === 'ping') { try { c.send({ t: 'pong', name: this.myName(), playing: this.app.mode === 'play' || this.app.mode === 'mirror' }); } catch (e) {} return; }
+    if (!from) return;
+    if (m.t === 'hello') { const known = this.list().some(f => f.code === from.code); this.add(from.code, from.name, true); if (!known) this.app.ui.banner(from.name + ' とフレンドになりました', 'small'); this.app.ui.renderFriends && this.app.ui.renderFriends(); }
+    if (m.t === 'invite' && /^\d{4}$/.test(String(m.room))) {
+      if (!this.list().some(f => f.code === from.code)) return; // only friends can invite
+      this.invite = { from, room: String(m.room) }; this.app.ui.showInvite(this.invite);
+    }
+  }
+  // open a short connection to a friend's game and send one message; resolves with their answer or null
+  say(code, msg, timeout = 6000) {
+    return new Promise(res => {
+      if (!this.available()) { res(null); return; }
+      let done = false, temp = null; const fin = v => { if (done) return; done = true; clearTimeout(tm); try { c && c.close(); } catch (e) {} if (temp) setTimeout(() => { try { temp.destroy(); } catch (e) {} }, 300); res(v); };
+      const tm = setTimeout(() => fin(null), timeout);
+      let c = null;
+      const go = peer => { try { c = peer.connect('lantern-tai-fr-' + code, { reliable: true, serialization: 'json' }); } catch (e) { fin(null); return; }
+        c.on('open', () => { try { c.send(Object.assign({ from: { code: this.myCode(), name: this.myName() } }, msg)); } catch (e) {} if (msg.t !== 'ping') setTimeout(() => fin(true), 400); });
+        c.on('data', m => { if (m && m.t === 'pong') fin(m); });
+        c.on('error', () => fin(null));
+        peer.on('error', e => { if (e && (e.type === 'peer-unavailable')) fin(null); }); };
+      try {
+        if (this.peer && this.peer.open !== false && !this.busy) go(this.peer);
+        else { temp = new window.Peer({ debug: 0 }); temp.on('open', () => go(temp)); temp.on('error', () => fin(null)); }
+      } catch (e) { fin(null); }
+    });
+  }
+  async check(code) { this.status[code] = 'checking'; const r = await this.say(code, { t: 'ping' }, 5000); this.status[code] = r ? (r.playing ? 'playing' : 'online') : 'offline';
+    if (r && r.name) this.add(code, r.name, true); return this.status[code]; }
+  checkAll() { return Promise.all(this.list().map(f => this.check(f.code))); }
+  // make a room, then send its code to the friend's open game
+  async inviteFriend(code) {
+    const on = this.app.online;
+    if (!on.named) { on.open(); await on.host(); }
+    if (!on.named || on.role !== 'host') return 'ルームを作れませんでした。';
+    const ok = await this.say(code, { t: 'invite', room: on.code });
+    return ok ? '' : 'とどきませんでした。相手がランタン隊を開いているか確かめてください。';
+  }
+}

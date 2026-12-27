@@ -97,9 +97,10 @@ function segWeights(bA, bB, pA, pB, blendIn, blendOut, parentBone) {
 let TOON_GRAD = null;
 function toonGradient() {
   if (TOON_GRAD) return TOON_GRAD;
-  const d = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
-  TOON_GRAD = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
-  TOON_GRAD.minFilter = TOON_GRAD.magFilter = THREE.NearestFilter;
+  // four soft steps, blended at the edges, so curved surfaces shade smoothly but still read as hand-painted
+  const d = new Uint8Array([84, 84, 84, 255, 140, 140, 140, 255, 205, 205, 205, 255, 255, 255, 255, 255]);
+  TOON_GRAD = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat);
+  TOON_GRAD.minFilter = TOON_GRAD.magFilter = THREE.LinearFilter;
   TOON_GRAD.needsUpdate = true;
   return TOON_GRAD;
 }
@@ -112,6 +113,14 @@ function outlineMaterial(width) {
   return m;
 }
 
+// smoother shapes: every curved part of a character gets more segments (fewer on slow phones)
+const MODEL_DETAIL = (() => { try { const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 8, mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return cores <= 4 || mem <= 2 ? 1.25 : 1.75; } catch (e) { return 1.5; } })();
+const _seg = (n, min) => Math.max(min, Math.round((n === undefined ? 12 : n) * MODEL_DETAIL));
+class SphereG extends THREE.SphereGeometry { constructor(r, w, h, ...a) { super(r, _seg(w ?? 32, 4), _seg(h ?? 16, 3), ...a); } }
+class CylinderG extends THREE.CylinderGeometry { constructor(rt, rb, h, rs, hs, ...a) { super(rt, rb, h, _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
+class ConeG extends THREE.ConeGeometry { constructor(r, h, rs, hs, ...a) { super(r, h, rs !== undefined && rs <= 6 ? rs : _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
+class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) { super(r, l, _seg(cs ?? 4, 2), _seg(rs ?? 8, 4), ...a); } }
+class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 function buildModel(def) {
   const P = Object.assign({}, BASE_P, def.P || {});
   const offs = bonePositions(P);
@@ -129,20 +138,20 @@ function buildModel(def) {
   // torso: blended ellipsoid from hips to neck
   {
     const yH = wp[BI.hips].y - 0.06, yN = wp[BI.neck].y + 0.02, h = yN - yH;
-    const g = new THREE.SphereGeometry(1, 14, 12);
+    const g = new SphereG(1, 14, 12);
     const m = trs([0, (yH + yN) / 2, 0], [0, 0, 0], [P.bodyW * P.belly, h / 2, P.bodyD * P.belly]);
     add(g, C.body, v => {
       const t = (v.y - yH) / h;
       if (t < 0.4) return [BI.hips, 1 - smoothstep(0.15, 0.4, t), BI.spine, smoothstep(0.15, 0.4, t)];
       return [BI.spine, 1 - smoothstep(0.45, 0.75, t), BI.chest, smoothstep(0.45, 0.75, t)];
     }, m);
-    if (C.belt) add(new THREE.CylinderGeometry(P.bodyW * P.belly * 0.98, P.bodyW * P.belly * 0.98, 0.07, 14, 1),
+    if (C.belt) add(new CylinderG(P.bodyW * P.belly * 0.98, P.bodyW * P.belly * 0.98, 0.07, 14, 1),
       C.belt, rigid(BI.spine), trs([0, wp[BI.spine].y - 0.04, 0], null, [1, 1, P.bodyD / P.bodyW]));
   }
   // head
   const hc = wp[BI.head].clone().add(new THREE.Vector3(0, P.headR * 0.85, 0));
   const H = rigid(BI.head);
-  add(new THREE.SphereGeometry(P.headR, 18, 14), C.skin, H, trs([hc.x, hc.y, hc.z], null, def.headScale || [1, 0.94, 0.96]));
+  add(new SphereG(P.headR, 18, 14), C.skin, H, trs([hc.x, hc.y, hc.z], null, def.headScale || [1, 0.94, 0.96]));
   // eyes
   const eye = def.eyes || { n: 2, y: 0.0, x: 0.36, size: 0.17, color: 0x1b1530 };
   const eyeList = eye.n === 1 ? [0] : eye.n === 4 ? [-1, 1, -0.45, 0.45] : [-1, 1];
@@ -151,97 +160,97 @@ function buildModel(def) {
     const ex = sx * eye.x * P.headR, ey = hc.y + (eye.y + up) * P.headR;
     const ez = hc.z + Math.sqrt(Math.max(0.01, 1 - (sx * eye.x) ** 2 - (eye.y + up) ** 2)) * P.headR * 0.93;
     const s = eye.size * P.headR * (up ? 0.7 : 1);
-    add(new THREE.SphereGeometry(s, 10, 8), eye.white || 0xffffff, H, trs([ex, ey, ez - s * 0.2], null, [1, eye.tall || 1.25, 0.45]));
-    add(new THREE.SphereGeometry(s * 0.62, 8, 6), eye.color, H, trs([ex, ey - s * 0.08, ez + s * 0.08], null, [1, eye.tall || 1.25, 0.45]));
-    add(new THREE.SphereGeometry(s * 0.2, 6, 4), 0xffffff, H, trs([ex + s * 0.2, ey + s * 0.3, ez + s * 0.22], null, [1, 1, 0.5]));
+    add(new SphereG(s, 10, 8), eye.white || 0xffffff, H, trs([ex, ey, ez - s * 0.2], null, [1, eye.tall || 1.25, 0.45]));
+    add(new SphereG(s * 0.62, 8, 6), eye.color, H, trs([ex, ey - s * 0.08, ez + s * 0.08], null, [1, eye.tall || 1.25, 0.45]));
+    add(new SphereG(s * 0.2, 6, 4), 0xffffff, H, trs([ex + s * 0.2, ey + s * 0.3, ez + s * 0.22], null, [1, 1, 0.5]));
   });
   // hair / hat / horns / ears (head accessories)
   (def.head || []).forEach(a => {
     const r = P.headR;
-    if (a.t === 'cap') add(new THREE.SphereGeometry(r * (a.s || 1.06), 16, 10, 0, TAU, 0, Math.PI * (a.cover || 0.5)), a.c, H,
+    if (a.t === 'cap') add(new SphereG(r * (a.s || 1.06), 16, 10, 0, TAU, 0, Math.PI * (a.cover || 0.5)), a.c, H,
       trs([hc.x, hc.y + r * (a.dy || 0.02), hc.z - r * (a.dz || 0.06)], [a.tilt || -0.25, 0, 0]));
-    if (a.t === 'bangs') for (let i = -2; i <= 2; i++) add(new THREE.ConeGeometry(r * 0.2, r * 0.5, 6), a.c, H,
+    if (a.t === 'bangs') for (let i = -2; i <= 2; i++) add(new ConeG(r * 0.2, r * 0.5, 6), a.c, H,
       trs([hc.x + i * r * 0.22, hc.y + r * 0.62, hc.z + r * 0.72], [2.6, 0, i * 0.2]));
     if (a.t === 'spikes') for (let i = 0; i < (a.n || 5); i++) {
       const ang = (i / ((a.n || 5) - 1) - 0.5) * 2.2;
-      add(new THREE.ConeGeometry(r * 0.22, r * 0.75, 6), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.7, hc.y + Math.cos(ang) * r * 0.75, hc.z - r * 0.25], [-0.5, 0, -ang * 0.9]));
+      add(new ConeG(r * 0.22, r * 0.75, 6), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.7, hc.y + Math.cos(ang) * r * 0.75, hc.z - r * 0.25], [-0.5, 0, -ang * 0.9]));
     }
-    if (a.t === 'horns') [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * (a.w || 0.16), r * (a.h || 0.7), 7), a.c, H,
+    if (a.t === 'horns') [-1, 1].forEach(s => add(new ConeG(r * (a.w || 0.16), r * (a.h || 0.7), 7), a.c, H,
       trs([hc.x + s * r * (a.x || 0.55), hc.y + r * (a.y || 0.75), hc.z], [0, 0, -s * (a.ang || 0.45)])));
-    if (a.t === 'ears') [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.28, r * 0.6, 4), a.c, H,
+    if (a.t === 'ears') [-1, 1].forEach(s => add(new ConeG(r * 0.28, r * 0.6, 4), a.c, H,
       trs([hc.x + s * r * 0.62, hc.y + r * 0.7, hc.z - r * 0.05], [0, 0.78, -s * 0.5])));
-    if (a.t === 'helmet') { add(new THREE.SphereGeometry(r * 1.1, 16, 10, 0, TAU, 0, Math.PI * 0.55), a.c, H, trs([hc.x, hc.y + r * 0.05, hc.z]));
+    if (a.t === 'helmet') { add(new SphereG(r * 1.1, 16, 10, 0, TAU, 0, Math.PI * 0.55), a.c, H, trs([hc.x, hc.y + r * 0.05, hc.z]));
       add(new THREE.BoxGeometry(r * 0.18, r * 0.5, r * 0.18), a.c2 || a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z])); }
-    if (a.t === 'hood') add(new THREE.ConeGeometry(r * 1.18, r * 1.9, 12, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.55, hc.z - r * 0.1], [-0.15, 0, 0]));
-    if (a.t === 'tophat') { add(new THREE.CylinderGeometry(r * 0.5, r * 0.55, r * 0.8, 12), a.c, H, trs([hc.x, hc.y + r * 1.25, hc.z], [-0.1, 0, 0.1]));
-      add(new THREE.CylinderGeometry(r * 0.85, r * 0.85, r * 0.08, 14), a.c, H, trs([hc.x, hc.y + r * 0.85, hc.z], [-0.1, 0, 0.1])); }
+    if (a.t === 'hood') add(new ConeG(r * 1.18, r * 1.9, 12, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.55, hc.z - r * 0.1], [-0.15, 0, 0]));
+    if (a.t === 'tophat') { add(new CylinderG(r * 0.5, r * 0.55, r * 0.8, 12), a.c, H, trs([hc.x, hc.y + r * 1.25, hc.z], [-0.1, 0, 0.1]));
+      add(new CylinderG(r * 0.85, r * 0.85, r * 0.08, 14), a.c, H, trs([hc.x, hc.y + r * 0.85, hc.z], [-0.1, 0, 0.1])); }
     if (a.t === 'crown') for (let i = 0; i < 5; i++) { const ang = (i / 5) * TAU;
-      add(new THREE.ConeGeometry(r * 0.13, r * 0.55, 5), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.55, hc.y + r * 0.95, hc.z + Math.cos(ang) * r * 0.55])); }
-    if (a.t === 'mouth') add(new THREE.SphereGeometry(r * (a.w || 0.22), 10, 6), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.35), hc.z + r * 0.85], null, [1, a.h || 0.45, 0.35]));
-    if (a.t === 'fangs') [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.06, r * 0.18, 5), 0xffffff, H,
+      add(new ConeG(r * 0.13, r * 0.55, 5), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.55, hc.y + r * 0.95, hc.z + Math.cos(ang) * r * 0.55])); }
+    if (a.t === 'mouth') add(new SphereG(r * (a.w || 0.22), 10, 6), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.35), hc.z + r * 0.85], null, [1, a.h || 0.45, 0.35]));
+    if (a.t === 'fangs') [-1, 1].forEach(s => add(new ConeG(r * 0.06, r * 0.18, 5), 0xffffff, H,
       trs([hc.x + s * r * 0.12, hc.y - r * 0.42, hc.z + r * 0.86], [Math.PI, 0, 0])));
-    if (a.t === 'scarf') add(new THREE.TorusGeometry(P.bodyW * 0.85, 0.05, 6, 14), a.c, rigid(BI.chest),
+    if (a.t === 'scarf') add(new TorusG(P.bodyW * 0.85, 0.05, 6, 14), a.c, rigid(BI.chest),
       trs([0, wp[BI.neck].y - 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.1, 1]));
-    if (a.t === 'hachimaki') { add(new THREE.TorusGeometry(r * 1.0, r * 0.09, 6, 22), a.c, H, trs([hc.x, hc.y + r * 0.32, hc.z], [Math.PI / 2 - 0.12, 0, 0], [1, 1.02, 1]));
+    if (a.t === 'hachimaki') { add(new TorusG(r * 1.0, r * 0.09, 6, 22), a.c, H, trs([hc.x, hc.y + r * 0.32, hc.z], [Math.PI / 2 - 0.12, 0, 0], [1, 1.02, 1]));
       [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.12, r * 0.6, r * 0.04), a.c, H, trs([hc.x + s * r * 0.12, hc.y + r * 0.05, hc.z - r * 1.02], [0.4, 0, s * 0.35]))); }
     if (a.t === 'foxmask') { const x = hc.x + r * 0.72, y = hc.y + r * 0.45, z = hc.z + r * 0.35;
-      add(new THREE.SphereGeometry(r * 0.38, 12, 8), 0xfaf6ee, H, trs([x, y, z], [0, 0.9, -0.3], [1, 0.9, 0.55]));
-      [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.1, r * 0.25, 4), 0xfaf6ee, H, trs([x + s * r * 0.12, y + r * 0.35, z - r * 0.05], [0, 0, -s * 0.3])));
+      add(new SphereG(r * 0.38, 12, 8), 0xfaf6ee, H, trs([x, y, z], [0, 0.9, -0.3], [1, 0.9, 0.55]));
+      [-1, 1].forEach(s => add(new ConeG(r * 0.1, r * 0.25, 4), 0xfaf6ee, H, trs([x + s * r * 0.12, y + r * 0.35, z - r * 0.05], [0, 0, -s * 0.3])));
       [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.16, r * 0.03, r * 0.03), 0xc8361e, H, trs([x + r * 0.2, y + r * 0.05, z + s * r * 0.12], [0, 0.9, s * 0.3]))); }
-    if (a.t === 'kasa') add(new THREE.ConeGeometry(r * (a.w || 1.7), r * (a.h || 0.7), 18, 1), a.c, H, trs([hc.x, hc.y + r * (a.y || 0.95), hc.z]));
-    if (a.t === 'crest') add(new THREE.TorusGeometry(r * 0.5, r * 0.07, 5, 16, Math.PI), a.c, H, trs([hc.x, hc.y + r * 0.95, hc.z + r * 0.85], [0, 0, 0]));
-    if (a.t === 'longhair') add(new THREE.CylinderGeometry(r * 0.9, r * 1.15, r * (a.h || 2.2), 14, 2, true, Math.PI * 0.75, Math.PI * 1.5), a.c, v => [BI.head, 0.7, BI.chest, 0.3],
+    if (a.t === 'kasa') add(new ConeG(r * (a.w || 1.7), r * (a.h || 0.7), 18, 1), a.c, H, trs([hc.x, hc.y + r * (a.y || 0.95), hc.z]));
+    if (a.t === 'crest') add(new TorusG(r * 0.5, r * 0.07, 5, 16, Math.PI), a.c, H, trs([hc.x, hc.y + r * 0.95, hc.z + r * 0.85], [0, 0, 0]));
+    if (a.t === 'longhair') add(new CylinderG(r * 0.9, r * 1.15, r * (a.h || 2.2), 14, 2, true, Math.PI * 0.75, Math.PI * 1.5), a.c, v => [BI.head, 0.7, BI.chest, 0.3],
       trs([hc.x, hc.y - r * (a.h || 2.2) * 0.32, hc.z - r * 0.15]));
-    if (a.t === 'tongue') add(new THREE.CapsuleGeometry(r * 0.12, r * (a.l || 0.6), 4, 8), 0xd8455a, H, trs([hc.x, hc.y - r * (a.y || 0.55), hc.z + r * 0.95], [1.1, 0, 0]));
+    if (a.t === 'tongue') add(new CapsuleG(r * 0.12, r * (a.l || 0.6), 4, 8), 0xd8455a, H, trs([hc.x, hc.y - r * (a.y || 0.55), hc.z + r * 0.95], [1.1, 0, 0]));
     if (a.t === 'rings') for (let i = -2; i <= 2; i++) { const yy = i * r * 0.36; const rr0 = r * Math.sqrt(Math.max(0.05, 1 - (yy / r) ** 2)) * 1.02;
-      add(new THREE.TorusGeometry(rr0, r * 0.045, 5, 22), a.c, H, trs([hc.x, hc.y + yy * (def.headScale ? def.headScale[1] : 1), hc.z], [Math.PI / 2, 0, 0], [def.headScale ? def.headScale[0] : 1, def.headScale ? def.headScale[2] : 1, 1])); }
-    if (a.t === 'lidcaps') [-1, 1].forEach(s => add(new THREE.CylinderGeometry(r * 0.55, r * 0.55, r * 0.14, 16), a.c, H, trs([hc.x, hc.y + s * r * (def.headScale ? def.headScale[1] : 1) * 0.98, hc.z])));
-    if (a.t === 'canopy') { add(new THREE.ConeGeometry(r * 1.9, r * 1.3, 10, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.9, hc.z]));
-      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.CylinderGeometry(r * 0.03, r * 0.03, r * 2.0, 4), a.c2 || 0x3a2a1c, H, trs([hc.x + Math.sin(ang) * r * 0.95, hc.y + r * 0.88, hc.z + Math.cos(ang) * r * 0.95], [Math.cos(ang) * 1.0, 0, -Math.sin(ang) * 1.0])); }
-      add(new THREE.CylinderGeometry(r * 0.06, r * 0.06, r * 0.7, 5), a.c2 || 0x3a2a1c, H, trs([hc.x, hc.y + r * 1.75, hc.z])); }
-    if (a.t === 'snout') { add(new THREE.SphereGeometry(r * (a.w || 0.34), 12, 8), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.18), hc.z + r * 0.86], null, [1, 0.75, a.l || 1.1]));
-      add(new THREE.SphereGeometry(r * 0.09, 8, 6), a.n || 0x1b1612, H, trs([hc.x, hc.y - r * (a.y || 0.18) + r * 0.05, hc.z + r * (0.86 + 0.32 * (a.l || 1.1))])); }
-    if (a.t === 'pointyEars') [-1, 1].forEach(s => { add(new THREE.ConeGeometry(r * (a.w || 0.3), r * (a.h || 0.75), 5), a.c, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.82, hc.z - r * 0.05], [0, 0, -s * 0.35]));
-      add(new THREE.ConeGeometry(r * (a.w || 0.3) * 0.55, r * (a.h || 0.75) * 0.6, 5), a.c2 || 0xffe0c8, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.76, hc.z + r * 0.06], [0, 0, -s * 0.35])); });
-    if (a.t === 'roundEars') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * (a.s || 0.24), 10, 8), a.c, H, trs([hc.x + s * r * 0.7, hc.y + r * 0.72, hc.z - r * 0.05], null, [1, 1, 0.55])));
-    if (a.t === 'patches') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.24, 10, 8), a.c, H, trs([hc.x + s * r * 0.34, hc.y - r * 0.02, hc.z + r * 0.8], [0, 0, s * 0.4], [1.25, 0.9, 0.35])));
-    if (a.t === 'dish') { add(new THREE.CylinderGeometry(r * 0.55, r * 0.5, r * 0.1, 16), a.c || 0xf4f8ff, H, trs([hc.x, hc.y + r * 0.95, hc.z]));
-      add(new THREE.TorusGeometry(r * 0.56, r * 0.05, 5, 18), a.c2 || 0xc8d8e8, H, trs([hc.x, hc.y + r * 1.0, hc.z], [Math.PI / 2, 0, 0]));
-      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.ConeGeometry(r * 0.13, r * 0.4, 4), a.hair || 0x2a6a3a, H, trs([hc.x + Math.sin(ang) * r * 0.72, hc.y + r * 0.7, hc.z + Math.cos(ang) * r * 0.72], [Math.cos(ang) * 0.9, 0, -Math.sin(ang) * 0.9])); } }
-    if (a.t === 'beak') add(new THREE.ConeGeometry(r * 0.2, r * 0.42, 6), a.c || 0xf2c84a, H, trs([hc.x, hc.y - r * 0.22, hc.z + r * 1.0], [Math.PI / 2, 0, 0], [1.3, 1, 0.6]));
-    if (a.t === 'longnose') add(new THREE.ConeGeometry(r * 0.13, r * (a.l || 0.9), 8), a.c, H, trs([hc.x, hc.y - r * 0.06, hc.z + r * (0.9 + (a.l || 0.9) / 2)], [Math.PI / 2, 0, 0]));
-    if (a.t === 'tokin') add(new THREE.CylinderGeometry(r * 0.18, r * 0.28, r * 0.3, 6), a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z + r * 0.2], [0.2, 0, 0]));
+      add(new TorusG(rr0, r * 0.045, 5, 22), a.c, H, trs([hc.x, hc.y + yy * (def.headScale ? def.headScale[1] : 1), hc.z], [Math.PI / 2, 0, 0], [def.headScale ? def.headScale[0] : 1, def.headScale ? def.headScale[2] : 1, 1])); }
+    if (a.t === 'lidcaps') [-1, 1].forEach(s => add(new CylinderG(r * 0.55, r * 0.55, r * 0.14, 16), a.c, H, trs([hc.x, hc.y + s * r * (def.headScale ? def.headScale[1] : 1) * 0.98, hc.z])));
+    if (a.t === 'canopy') { add(new ConeG(r * 1.9, r * 1.3, 10, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.9, hc.z]));
+      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new CylinderG(r * 0.03, r * 0.03, r * 2.0, 4), a.c2 || 0x3a2a1c, H, trs([hc.x + Math.sin(ang) * r * 0.95, hc.y + r * 0.88, hc.z + Math.cos(ang) * r * 0.95], [Math.cos(ang) * 1.0, 0, -Math.sin(ang) * 1.0])); }
+      add(new CylinderG(r * 0.06, r * 0.06, r * 0.7, 5), a.c2 || 0x3a2a1c, H, trs([hc.x, hc.y + r * 1.75, hc.z])); }
+    if (a.t === 'snout') { add(new SphereG(r * (a.w || 0.34), 12, 8), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.18), hc.z + r * 0.86], null, [1, 0.75, a.l || 1.1]));
+      add(new SphereG(r * 0.09, 8, 6), a.n || 0x1b1612, H, trs([hc.x, hc.y - r * (a.y || 0.18) + r * 0.05, hc.z + r * (0.86 + 0.32 * (a.l || 1.1))])); }
+    if (a.t === 'pointyEars') [-1, 1].forEach(s => { add(new ConeG(r * (a.w || 0.3), r * (a.h || 0.75), 5), a.c, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.82, hc.z - r * 0.05], [0, 0, -s * 0.35]));
+      add(new ConeG(r * (a.w || 0.3) * 0.55, r * (a.h || 0.75) * 0.6, 5), a.c2 || 0xffe0c8, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.76, hc.z + r * 0.06], [0, 0, -s * 0.35])); });
+    if (a.t === 'roundEars') [-1, 1].forEach(s => add(new SphereG(r * (a.s || 0.24), 10, 8), a.c, H, trs([hc.x + s * r * 0.7, hc.y + r * 0.72, hc.z - r * 0.05], null, [1, 1, 0.55])));
+    if (a.t === 'patches') [-1, 1].forEach(s => add(new SphereG(r * 0.24, 10, 8), a.c, H, trs([hc.x + s * r * 0.34, hc.y - r * 0.02, hc.z + r * 0.8], [0, 0, s * 0.4], [1.25, 0.9, 0.35])));
+    if (a.t === 'dish') { add(new CylinderG(r * 0.55, r * 0.5, r * 0.1, 16), a.c || 0xf4f8ff, H, trs([hc.x, hc.y + r * 0.95, hc.z]));
+      add(new TorusG(r * 0.56, r * 0.05, 5, 18), a.c2 || 0xc8d8e8, H, trs([hc.x, hc.y + r * 1.0, hc.z], [Math.PI / 2, 0, 0]));
+      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new ConeG(r * 0.13, r * 0.4, 4), a.hair || 0x2a6a3a, H, trs([hc.x + Math.sin(ang) * r * 0.72, hc.y + r * 0.7, hc.z + Math.cos(ang) * r * 0.72], [Math.cos(ang) * 0.9, 0, -Math.sin(ang) * 0.9])); } }
+    if (a.t === 'beak') add(new ConeG(r * 0.2, r * 0.42, 6), a.c || 0xf2c84a, H, trs([hc.x, hc.y - r * 0.22, hc.z + r * 1.0], [Math.PI / 2, 0, 0], [1.3, 1, 0.6]));
+    if (a.t === 'longnose') add(new ConeG(r * 0.13, r * (a.l || 0.9), 8), a.c, H, trs([hc.x, hc.y - r * 0.06, hc.z + r * (0.9 + (a.l || 0.9) / 2)], [Math.PI / 2, 0, 0]));
+    if (a.t === 'tokin') add(new CylinderG(r * 0.18, r * 0.28, r * 0.3, 6), a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z + r * 0.2], [0.2, 0, 0]));
     if (a.t === 'brows') [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.3, r * 0.07, r * 0.05), a.c, H, trs([hc.x + s * r * 0.33, hc.y + r * 0.27, hc.z + r * 0.9], [0, 0, s * (a.ang || -0.3)])));
     if (a.t === 'hairpin') add(new THREE.OctahedronGeometry(r * 0.16), a.c, H, trs([hc.x - r * 0.62, hc.y + r * 0.55, hc.z + r * 0.2], [0.3, 0.4, 0]));
-    if (a.t === 'blush') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.12, 8, 6), a.c, H,
+    if (a.t === 'blush') [-1, 1].forEach(s => add(new SphereG(r * 0.12, 8, 6), a.c, H,
       trs([hc.x + s * r * 0.55, hc.y - r * 0.25, hc.z + r * 0.75], null, [1, 0.55, 0.3])));
   });
 
   // limbs (blended tubes)
   const tube = (bA, bB, rA, rB, color, parentBone) => {
     const pA = wp[bA], pB = wp[bB], len = pA.distanceTo(pB);
-    const g = new THREE.CylinderGeometry(rB, rA, len, seg, 3);
+    const g = new CylinderG(rB, rA, len, seg, 3);
     const mid = pA.clone().add(pB).multiplyScalar(0.5);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
     const m = M4().compose(mid, q, new THREE.Vector3(1, 1, 1));
     add(g, color, segWeights(bA, bB, pA, pB, true, true, parentBone), m);
     // joint ball
-    add(new THREE.SphereGeometry(rA, 8, 6), color, rigid(bA), trs([pA.x, pA.y, pA.z]));
+    add(new SphereG(rA, 8, 6), color, rigid(bA), trs([pA.x, pA.y, pA.z]));
   };
   const armC = C.arm || C.body, legC = C.leg || C.body;
   ['L', 'R'].forEach(s => {
     tube(BI['arm' + s], BI['fore' + s], P.armR, P.armR * 0.9, armC, BI.chest);
     tube(BI['fore' + s], BI['hand' + s], P.armR * 0.9, P.armR * 0.8, C.fore || armC, BI['arm' + s]);
     const hp = wp[BI['hand' + s]];
-    add(new THREE.SphereGeometry(P.handR, 10, 8), C.hand || C.skin, rigid(BI['hand' + s]), trs([hp.x, hp.y - P.handR * 0.6, hp.z]));
+    add(new SphereG(P.handR, 10, 8), C.hand || C.skin, rigid(BI['hand' + s]), trs([hp.x, hp.y - P.handR * 0.6, hp.z]));
     tube(BI['thigh' + s], BI['shin' + s], P.legR, P.legR * 0.9, legC, BI.hips);
     tube(BI['shin' + s], BI['foot' + s], P.legR * 0.9, P.legR * 0.8, C.shin || legC, BI['thigh' + s]);
     const fp = wp[BI['foot' + s]], f = P.foot;
-    add(new THREE.SphereGeometry(1, 10, 8), C.foot || 0x2b2433, rigid(BI['foot' + s]), trs([fp.x, fp.y - f[1] * 0.3, fp.z + f[2] * 0.3], null, f));
+    add(new SphereG(1, 10, 8), C.foot || 0x2b2433, rigid(BI['foot' + s]), trs([fp.x, fp.y - f[1] * 0.3, fp.z + f[2] * 0.3], null, f));
   });
   if (P.tail > 0) {
     const pA = wp[BI.tail], pB = wp[BI.tailTip];
-    const g = new THREE.ConeGeometry(P.tail * 0.22, pA.distanceTo(pB) * 1.6, 8);
+    const g = new ConeG(P.tail * 0.22, pA.distanceTo(pB) * 1.6, 8);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
     const mid = pA.clone().lerp(pB, 0.75);
     add(g, C.tail || C.body, v => { const t = clamp((v.distanceTo(pA)) / (pA.distanceTo(pB) * 1.6), 0, 1); return [BI.tail, 1 - t, BI.tailTip, t]; },
@@ -250,46 +259,46 @@ function buildModel(def) {
   // body extras
   (def.body || []).forEach(a => {
     const ch = wp[BI.chest], sp = wp[BI.spine], hp = wp[BI.hips];
-    if (a.t === 'cape') add(new THREE.ConeGeometry(P.bodyW * 1.5, (wp[BI.neck].y - hp.y) * 1.5, 14, 4, true, Math.PI * 0.6, Math.PI * 0.8), a.c,
+    if (a.t === 'cape') add(new ConeG(P.bodyW * 1.5, (wp[BI.neck].y - hp.y) * 1.5, 14, 4, true, Math.PI * 0.6, Math.PI * 0.8), a.c,
       v => { const t = clamp((wp[BI.neck].y - v.y) / ((wp[BI.neck].y - hp.y) * 1.5), 0, 1); return [BI.chest, 1 - t * 0.6, BI.hips, t * 0.6]; },
       trs([0, wp[BI.neck].y - (wp[BI.neck].y - hp.y) * 0.65, -P.bodyD * 0.4]));
-    if (a.t === 'skirt') add(new THREE.CylinderGeometry(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
+    if (a.t === 'skirt') add(new CylinderG(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
       v => [BI.hips, 1], trs([0, hp.y - (a.h || 0.25) * 0.4, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
     if (a.t === 'drumring') { const cy = ch.y + P.torso * 0.3, cz = -P.bodyD - P.bodyW * 0.45, R = P.bodyW * 1.35;
-      add(new THREE.TorusGeometry(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
+      add(new TorusG(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
       for (let i = 0; i < 8; i++) { const ang = i / 8 * TAU;
-        add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.bodyW * 0.28, 10), a.c, rigid(BI.chest), trs([Math.sin(ang) * R, cy + Math.cos(ang) * R, cz], [Math.PI / 2, 0, 0])); } }
+        add(new CylinderG(P.bodyW * 0.32, P.bodyW * 0.32, P.bodyW * 0.28, 10), a.c, rigid(BI.chest), trs([Math.sin(ang) * R, cy + Math.cos(ang) * R, cz], [Math.PI / 2, 0, 0])); } }
     if (a.t === 'pack') { // lantern backpack (signature of the team)
       add(new THREE.BoxGeometry(P.bodyW * 1.1, P.torso * 0.55, P.bodyD * 0.8), a.c, rigid(BI.chest), trs([0, ch.y - 0.02, -P.bodyD - P.bodyD * 0.25]));
-      add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.torso * 0.4, 10), a.glow, rigid(BI.chest), trs([0, ch.y + P.torso * 0.32, -P.bodyD - P.bodyD * 0.3]));
-      add(new THREE.ConeGeometry(P.bodyW * 0.42, P.torso * 0.18, 10), a.c, rigid(BI.chest), trs([0, ch.y + P.torso * 0.6, -P.bodyD - P.bodyD * 0.3]));
+      add(new CylinderG(P.bodyW * 0.32, P.bodyW * 0.32, P.torso * 0.4, 10), a.glow, rigid(BI.chest), trs([0, ch.y + P.torso * 0.32, -P.bodyD - P.bodyD * 0.3]));
+      add(new ConeG(P.bodyW * 0.42, P.torso * 0.18, 10), a.c, rigid(BI.chest), trs([0, ch.y + P.torso * 0.6, -P.bodyD - P.bodyD * 0.3]));
     }
-    if (a.t === 'pads') [-1, 1].forEach(s => add(new THREE.SphereGeometry(P.armR * 2.1, 10, 8, 0, TAU, 0, Math.PI / 2), a.c, rigid(BI[s > 0 ? 'armL' : 'armR']),
+    if (a.t === 'pads') [-1, 1].forEach(s => add(new SphereG(P.armR * 2.1, 10, 8, 0, TAU, 0, Math.PI / 2), a.c, rigid(BI[s > 0 ? 'armL' : 'armR']),
       trs([s * P.shoulderW, wp[BI.armL].y + 0.02, 0], null, [1, 0.8, 1])));
-    if (a.t === 'spikesBack') for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(P.bodyW * 0.18, P.bodyW * 0.6, 6), a.c,
+    if (a.t === 'spikesBack') for (let i = 0; i < 4; i++) add(new ConeG(P.bodyW * 0.18, P.bodyW * 0.6, 6), a.c,
       rigid(i < 2 ? BI.chest : BI.spine), trs([0, ch.y + 0.1 - i * P.torso * 0.22, -P.bodyD * 0.95], [-1.2, 0, 0]));
-    if (a.t === 'ghostTail') add(new THREE.ConeGeometry(P.bodyW * 0.9, P.thigh * 2.2, 12, 1), a.c, rigid(BI.hips),
+    if (a.t === 'ghostTail') add(new ConeG(P.bodyW * 0.9, P.thigh * 2.2, 12, 1), a.c, rigid(BI.hips),
       trs([0, hp.y - P.thigh * 0.9, -0.05], [Math.PI + 0.25, 0, 0]));
     if (a.t === 'happi') { const top = wp[BI.neck].y, bot = hp.y - 0.12, h = top - bot;
-      add(new THREE.CylinderGeometry(P.bodyW * P.belly * 1.12, P.bodyW * P.belly * 1.3, h, 14, 3, true, Math.PI * 0.12, Math.PI * 1.76), a.c,
+      add(new CylinderG(P.bodyW * P.belly * 1.12, P.bodyW * P.belly * 1.3, h, 14, 3, true, Math.PI * 0.12, Math.PI * 1.76), a.c,
         v => { const t = clamp((top - v.y) / h, 0, 1); return t < 0.5 ? [BI.chest, 1 - t, BI.spine, t] : [BI.spine, 1.5 - t, BI.hips, t - 0.5]; },
         trs([0, bot + h / 2, 0], null, [1, 1, P.bodyD / P.bodyW + 0.12]));
-      if (a.trim) add(new THREE.TorusGeometry(P.bodyW * P.belly * 1.28, 0.025, 4, 18), a.trim, rigid(BI.hips), trs([0, bot + 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.12, 1])); }
-    if (a.t === 'hakama') add(new THREE.CylinderGeometry(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
+      if (a.trim) add(new TorusG(P.bodyW * P.belly * 1.28, 0.025, 4, 18), a.trim, rigid(BI.hips), trs([0, bot + 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.12, 1])); }
+    if (a.t === 'hakama') add(new CylinderG(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
       v => { const t = clamp((hp.y - v.y) / (a.h || (P.thigh + P.shin * 0.6)), 0, 1); return [BI.hips, 1 - t * 0.5, v.x > 0 ? BI.thighL : BI.thighR, t * 0.5]; },
       trs([0, hp.y - (a.h || (P.thigh + P.shin * 0.6)) * 0.45, 0], null, [1, 1, P.bodyD / P.bodyW * 1.15]));
-    if (a.t === 'obiBow') { [-1, 1].forEach(s => add(new THREE.SphereGeometry(P.bodyW * 0.38, 8, 6), a.c, rigid(BI.spine), trs([s * P.bodyW * 0.35, sp.y - 0.03, -P.bodyD * 1.05], null, [1.2, 0.8, 0.45])));
-      add(new THREE.SphereGeometry(P.bodyW * 0.18, 6, 5), a.c, rigid(BI.spine), trs([0, sp.y - 0.03, -P.bodyD * 1.15])); }
-    if (a.t === 'tiger') { add(new THREE.CylinderGeometry(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
+    if (a.t === 'obiBow') { [-1, 1].forEach(s => add(new SphereG(P.bodyW * 0.38, 8, 6), a.c, rigid(BI.spine), trs([s * P.bodyW * 0.35, sp.y - 0.03, -P.bodyD * 1.05], null, [1.2, 0.8, 0.45])));
+      add(new SphereG(P.bodyW * 0.18, 6, 5), a.c, rigid(BI.spine), trs([0, sp.y - 0.03, -P.bodyD * 1.15])); }
+    if (a.t === 'tiger') { add(new CylinderG(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
       for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU; add(new THREE.BoxGeometry(0.03, 0.18, 0.02), 0x1a1410, rigid(BI.hips), trs([Math.sin(ang) * P.bodyW * 1.12, hp.y - 0.06, Math.cos(ang) * P.bodyD * 1.18], [0, ang, 0.3])); } }
     if (a.t === 'tasuki') [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, (wp[BI.neck].y - sp.y) * 2.3, P.bodyD * 2.2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.08, 0], [0, 0, s * 0.55])));
-    if (a.t === 'shell') { add(new THREE.SphereGeometry(P.bodyW * 1.1, 14, 10, 0, TAU, 0, Math.PI / 2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], [-Math.PI / 2, 0, 0], [1, 0.6, 1.15]));
-      add(new THREE.TorusGeometry(P.bodyW * 1.08, 0.025, 4, 18), a.c2 || 0xd9c49a, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], null, [1, 1.15, 1])); }
-    if (a.t === 'wings') [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) add(new THREE.ConeGeometry(0.07, 0.55 - k * 0.1, 4), a.c, rigid(BI.chest),
+    if (a.t === 'shell') { add(new SphereG(P.bodyW * 1.1, 14, 10, 0, TAU, 0, Math.PI / 2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], [-Math.PI / 2, 0, 0], [1, 0.6, 1.15]));
+      add(new TorusG(P.bodyW * 1.08, 0.025, 4, 18), a.c2 || 0xd9c49a, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], null, [1, 1.15, 1])); }
+    if (a.t === 'wings') [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) add(new ConeG(0.07, 0.55 - k * 0.1, 4), a.c, rigid(BI.chest),
       trs([s * (0.12 + k * 0.05), ch.y + 0.05 - k * 0.08, -P.bodyD - 0.1], [-0.4, 0, s * (1.0 + k * 0.35)], [1, 1, 0.35])); });
     if (a.t === 'longneck') { const n0 = wp[BI.neck], n1 = wp[BI.head], len = n1.y - n0.y + 0.08;
-      add(new THREE.CylinderGeometry(P.armR * 1.15, P.armR * 1.3, len, 10, 4), a.c, v => { const t = clamp((v.y - n0.y) / len, 0, 1); return [BI.neck, 1 - t, BI.head, t]; }, trs([0, n0.y + len / 2 - 0.04, 0])); }
-    if (a.t === 'belly') add(new THREE.SphereGeometry(P.bodyW * 0.7, 12, 8), a.c, v => [BI.spine, 0.6, BI.hips, 0.4],
+      add(new CylinderG(P.armR * 1.15, P.armR * 1.3, len, 10, 4), a.c, v => { const t = clamp((v.y - n0.y) / len, 0, 1); return [BI.neck, 1 - t, BI.head, t]; }, trs([0, n0.y + len / 2 - 0.04, 0])); }
+    if (a.t === 'belly') add(new SphereG(P.bodyW * 0.7, 12, 8), a.c, v => [BI.spine, 0.6, BI.hips, 0.4],
       trs([0, sp.y - 0.03, P.bodyD * 0.55], null, [1, 1.1, 0.5]));
   });
 
@@ -319,7 +328,7 @@ function buildModel(def) {
     if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
     if (obj) B[pr.bone].add(obj);
   });
-  return { group, mesh, outline, bones: B, P, mat, height: (wp[BI.head].y + P.headR * 1.8) * scale };
+  return { group, mesh, outline, bones: B, P, mat, lean: def.lean || 0, height: (wp[BI.head].y + P.headR * 1.8) * scale };
 }
 
 const _propMats = {};
@@ -332,67 +341,67 @@ function makeProp(pr, P) {
   const g = new THREE.Group();
   const y = -P.handR * 0.6;
   if (pr.t === 'blade') { // lantern-staff blade (attacker)
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), propMat(0x4a2d1e)); h.position.y = 0;
+    const h = new THREE.Mesh(new CylinderG(0.03, 0.03, 0.35, 6), propMat(0x4a2d1e)); h.position.y = 0;
     const gd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.08), propMat(0xffc94a));
     gd.position.y = 0.16;
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.025), propMat(pr.c || 0xfff1d6, true)); bl.position.y = 0.55;
     g.add(h, gd, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'shield') {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 8), propMat(pr.c || 0x5a7db8));
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 8), propMat(0xe8c15a));
-    const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), propMat(0xffe7a0, true));
+    const s = new THREE.Mesh(new CylinderG(0.34, 0.34, 0.07, 8), propMat(pr.c || 0x5a7db8));
+    const r = new THREE.Mesh(new TorusG(0.34, 0.035, 6, 8), propMat(0xe8c15a));
+    const st = new THREE.Mesh(new SphereG(0.09, 8, 6), propMat(0xffe7a0, true));
     st.position.y = 0.05; r.rotation.x = Math.PI / 2;
     g.add(s, r, st); g.rotation.z = Math.PI / 2; g.position.set(0.1, y, 0.06);
   }
   if (pr.t === 'hammer') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.8, 6), propMat(0x5a3b26));
+    const h = new THREE.Mesh(new CylinderG(0.035, 0.035, 0.8, 6), propMat(0x5a3b26));
     const hd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.22), propMat(pr.c || 0x8b8f9c));
     hd.position.y = 0.4; h.position.y = 0.05;
     g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'wand') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.7, 6), propMat(0xe9e2c7));
+    const h = new THREE.Mesh(new CylinderG(0.025, 0.03, 0.7, 6), propMat(0xe9e2c7));
     const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), propMat(pr.c || 0x8dffb5, true));
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 4), propMat(0x3fae6a));
+    const leaf = new THREE.Mesh(new ConeG(0.07, 0.18, 4), propMat(0x3fae6a));
     orb.position.y = 0.4; leaf.position.set(0.08, 0.32, 0); leaf.rotation.z = -0.8; h.position.y = 0.05;
     g.add(h, orb, leaf); g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'bow') {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.025, 6, 16, Math.PI * 1.1), propMat(0x7a4fd0));
-    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.66, 3), propMat(0xfff6c8, true));
+    const arc = new THREE.Mesh(new TorusG(0.38, 0.025, 6, 16, Math.PI * 1.1), propMat(0x7a4fd0));
+    const str = new THREE.Mesh(new CylinderG(0.006, 0.006, 0.66, 3), propMat(0xfff6c8, true));
     arc.rotation.z = Math.PI / 2 - Math.PI * 0.55; str.position.x = -0.02;
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), propMat(0xb9a4ff, true)); gem.position.x = 0.38;
     g.add(arc, str, gem); g.rotation.y = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'katana') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
-    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
+    const h = new THREE.Mesh(new CylinderG(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
+    const tsuba = new THREE.Mesh(new CylinderG(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(pr.c || 0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
     g.add(h, tsuba, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'taiko') {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 14), propMat(0x8a3a1e));
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.17, 14), propMat(0xf0e2c0)); 
-    const tomoe = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 5, 12, Math.PI * 1.4), propMat(0x1b1612)); tomoe.rotation.x = Math.PI / 2; tomoe.position.y = 0.09;
+    const s = new THREE.Mesh(new CylinderG(0.3, 0.3, 0.16, 14), propMat(0x8a3a1e));
+    const f = new THREE.Mesh(new CylinderG(0.27, 0.27, 0.17, 14), propMat(0xf0e2c0)); 
+    const tomoe = new THREE.Mesh(new TorusG(0.12, 0.03, 5, 12, Math.PI * 1.4), propMat(0x1b1612)); tomoe.rotation.x = Math.PI / 2; tomoe.position.y = 0.09;
     g.add(s, f, tomoe); g.rotation.z = Math.PI / 2; g.position.set(0.1, y, 0.06);
   }
   if (pr.t === 'kine') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6), propMat(0x7a5230));
-    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 10), propMat(0xa8743e)); hd.rotation.z = Math.PI / 2; hd.position.y = 0.45;
+    const h = new THREE.Mesh(new CylinderG(0.035, 0.035, 0.85, 6), propMat(0x7a5230));
+    const hd = new THREE.Mesh(new CylinderG(0.15, 0.15, 0.42, 10), propMat(0xa8743e)); hd.rotation.z = Math.PI / 2; hd.position.y = 0.45;
     g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'gohei') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.7, 6), propMat(0xd9c49a)); h.position.y = 0.05;
+    const h = new THREE.Mesh(new CylinderG(0.02, 0.025, 0.7, 6), propMat(0xd9c49a)); h.position.y = 0.05;
     g.add(h);
     for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.01), propMat(0xffffff, true)); p.position.set(i % 2 ? 0.05 : -0.05, 0.38 - i * 0.07, 0); p.rotation.z = i % 2 ? -0.5 : 0.5; g.add(p); }
     g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'yumi') {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.022, 5, 18, Math.PI * 0.8), propMat(0x5a3218));
+    const arc = new THREE.Mesh(new TorusG(0.55, 0.022, 5, 18, Math.PI * 0.8), propMat(0x5a3218));
     arc.rotation.z = Math.PI / 2 - Math.PI * 0.4; arc.position.y = 0.12;
-    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1.0, 3), propMat(0xfff6c8, true)); str.position.set(-0.17, 0.12, 0);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), propMat(0xc8361e)); grip.position.set(0.38, 0, 0);
+    const str = new THREE.Mesh(new CylinderG(0.005, 0.005, 1.0, 3), propMat(0xfff6c8, true)); str.position.set(-0.17, 0.12, 0);
+    const grip = new THREE.Mesh(new CylinderG(0.03, 0.03, 0.1, 6), propMat(0xc8361e)); grip.position.set(0.38, 0, 0);
     g.add(arc, str, grip); g.rotation.y = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'fan') {
@@ -401,9 +410,9 @@ function makeProp(pr, P) {
     g.add(f, d); g.rotation.x = -0.3; g.position.set(0, y - 0.05, 0.08);
   }
   if (pr.t === 'kanabo') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(pr.c || 0x2b2433)); h.position.y = 0.45;
+    const h = new THREE.Mesh(new CylinderG(0.11, 0.05, 1.0, 8), propMat(pr.c || 0x2b2433)); h.position.y = 0.45;
     g.add(h);
-    for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
+    for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new ConeG(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
     g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'ofuda') {
@@ -413,36 +422,36 @@ function makeProp(pr, P) {
     g.userData.spin = true; g.position.y = 0.3;
   }
   if (pr.t === 'sickle') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6), propMat(0x5a3a22));
-    const bl = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 4, 12, Math.PI * 0.9), propMat(0xe8fbff, true)); bl.position.set(0.12, 0.17, 0); bl.rotation.z = Math.PI * 0.1;
+    const h = new THREE.Mesh(new CylinderG(0.025, 0.025, 0.32, 6), propMat(0x5a3a22));
+    const bl = new THREE.Mesh(new TorusG(0.17, 0.03, 4, 12, Math.PI * 0.9), propMat(0xe8fbff, true)); bl.position.set(0.12, 0.17, 0); bl.rotation.z = Math.PI * 0.1;
     g.add(h, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'dagger') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6), propMat(0x2b1d14));
-    const bl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 4), propMat(0xcff6ff, true)); bl.position.y = 0.28;
+    const h = new THREE.Mesh(new CylinderG(0.025, 0.025, 0.16, 6), propMat(0x2b1d14));
+    const bl = new THREE.Mesh(new ConeG(0.05, 0.42, 4), propMat(0xcff6ff, true)); bl.position.y = 0.28;
     g.add(h, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'fist') {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), propMat(0xb8652a));
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 6, 12), propMat(0xe8c15a)); band.rotation.x = Math.PI / 2; band.position.y = 0.1;
+    const f = new THREE.Mesh(new SphereG(0.19, 10, 8), propMat(0xb8652a));
+    const band = new THREE.Mesh(new TorusG(0.13, 0.04, 6, 12), propMat(0xe8c15a)); band.rotation.x = Math.PI / 2; band.position.y = 0.1;
     f.scale.set(1, 0.95, 1.1); g.add(f, band); g.position.set(0, y - 0.04, 0.02);
   }
   if (pr.t === 'bell') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 6), propMat(0xffe6f2));
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8, 0, TAU, 0, Math.PI * 0.6), propMat(0xffd34a));
-    const c = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), propMat(0xfff4b0, true));
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 5, 10), propMat(0xe86aa8));
+    const h = new THREE.Mesh(new CylinderG(0.022, 0.022, 0.5, 6), propMat(0xffe6f2));
+    const b = new THREE.Mesh(new SphereG(0.13, 10, 8, 0, TAU, 0, Math.PI * 0.6), propMat(0xffd34a));
+    const c = new THREE.Mesh(new SphereG(0.045, 6, 4), propMat(0xfff4b0, true));
+    const rib = new THREE.Mesh(new TorusG(0.06, 0.02, 5, 10), propMat(0xe86aa8));
     h.position.y = 0.05; b.position.y = 0.42; b.rotation.x = Math.PI; c.position.y = 0.32; rib.position.y = 0.3;
     g.add(h, b, c, rib); g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'claw') {
-    for (let i = -1; i <= 1; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.05 * pr.s, 0.3 * pr.s, 5), propMat(pr.c || 0xe8e0ff));
+    for (let i = -1; i <= 1; i++) { const c = new THREE.Mesh(new ConeG(0.05 * pr.s, 0.3 * pr.s, 5), propMat(pr.c || 0xe8e0ff));
       c.position.set(i * 0.07 * pr.s, y - 0.15 * pr.s, 0.05); c.rotation.x = Math.PI; g.add(c); }
   }
   if (pr.t === 'blades') { // a ring of floating swords
     for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU, k = new THREE.Group();
       const bl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.016), propMat(pr.c || 0xff5a4a, true)); bl.position.y = 0.2;
-      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 5), propMat(0x1b1612)); hd.position.y = -0.18;
+      const hd = new THREE.Mesh(new CylinderG(0.025, 0.025, 0.18, 5), propMat(0x1b1612)); hd.position.y = -0.18;
       k.add(bl, hd); k.position.set(Math.sin(ang) * 0.75, 0.25, Math.cos(ang) * 0.75); k.rotation.set(0, ang, 0.35); g.add(k); }
     g.userData.spin = true; g.position.y = 0.2;
   }
@@ -528,7 +537,8 @@ class Animator {
     P.head = [-0.04 * idle, 0, 0];
     P.tail = [0.3 + 0.2 * Math.sin(t * 3), Math.sin(t * 4) * 0.5, 0]; P.tailTip = [0.3, Math.sin(t * 4 + 1) * 0.4, 0];
     P.rootY = Math.abs(s) * 0.08 * run + idle * 0.012 + (ghost ? 0.12 + Math.sin(t * 2.6) * 0.07 : 0);
-    P.rootRX = run * (ghost ? 0.3 : 0.12); P.rootRY = 0;
+    P.rootRX = run * (ghost ? 0.3 : 0.12) + (this.m.lean || 0); P.rootRY = 0;
+    if (this.m.lean) { P.head = [-0.04 * idle - this.m.lean * 0.9, 0, 0]; } // keep a leaning body's face looking ahead
     // looping action layer (windup, stun, victory, guard...)
     if (this.loopAction) {
       this.lw = Math.min(1, this.lw + dt * 8); this.lt = (this.lt + dt / this.loopAction.dur) % 1;

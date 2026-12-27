@@ -137,6 +137,17 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .aichip .rs{flex:none;width:18px;height:18px;display:grid;place-items:center;background:var(--rc);color:#fff;font-size:12px;border-radius:2px}
 .aichip.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}.aichip small{font:700 9px var(--body);opacity:.7;margin-left:auto}
 .aichip:disabled{opacity:.5}.aichip.on:disabled{opacity:1}
+.frme{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;color:var(--ink)}.frme span{grid-column:1/-1;font-size:12px;font-weight:700}
+.frme b{font:700 26px var(--body);letter-spacing:.15em;color:var(--shu)}
+.frlist{display:grid;gap:5px;margin-top:6px}
+.frow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;border:2px solid rgba(28,23,18,.4);border-radius:2px;padding:4px 8px;color:var(--ink)}
+.frow b{font:400 19px var(--brush)}.frow small{display:block;font-size:11px;opacity:.8}
+.frow .dot{width:12px;height:12px;border-radius:50%;background:#999}.frow .dot.online{background:#3fae6a}.frow .dot.playing{background:#d9b44a}.frow .dot.checking{background:#9db0ff}
+.frow .ghost{min-height:36px;font-size:14px;padding:3px 10px 0}
+#invite{z-index:40}
+.rec{font:700 12px var(--body);font-style:normal;letter-spacing:0;padding:1px 6px;border-radius:2px;background:#3a7a3a;color:#fff}
+.rec.near{background:#b87a1a}.rec.far{background:#b8321c}.gpinfo .stars .rec{font-size:15px;padding:2px 8px}
+.bossbtn .rec{font-size:11px;margin-left:4px;color:#fff}
 /* result */
 #result .rank{font:400 92px/1 var(--brush);color:var(--shu);text-align:center;text-shadow:2px 3px 0 rgba(0,0,0,.15)}
 #result .sum{display:flex;justify-content:center;gap:18px;margin:8px 0 12px;font-weight:700}
@@ -318,6 +329,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
+    <button class="ghost" id="friendBtn">フレンド</button>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="craftBtn">工房</button><button class="ghost" id="howBtn">あそびかた</button><button class="ghost" id="ctlBtn">操作設定</button><button class="ghost" id="fsBtn">全画面</button></div>
     <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
   </div>
@@ -429,6 +441,25 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="setrow"><span>位置（縦）</span><input type="range" id="ctlY" min="80" max="300" step="5"><b></b></div></div>
   <div class="setrow"><span>ボタンの大きさ</span><input type="range" id="ctlBtnSize" min="0.75" max="1.3" step="0.05"><b id="ctlBtnSizeV"></b></div>
   <div class="btns"><button class="ghost" id="ctlReset">元にもどす</button><button class="big" id="ctlClose">決定</button></div>
+</div></div>
+
+<div id="friends" class="modal hide"><div class="box">
+  <h2>フレンド</h2>
+  <div id="frOff" class="hide"><p class="note" style="text-align:left">フレンド機能は、リンクで遊ぶ版（GitHub版）で使えます。</p></div>
+  <div id="frOn">
+    <div class="frme"><span>あなたのフレンドコード</span><b id="frCode"></b><button class="ghost" id="frShare">コードを送る</button></div>
+    <div class="joinrow"><input id="frAdd" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="相手のコード" aria-label="相手のフレンドコード"><button class="ghost" id="frAddBtn">追加</button></div>
+    <p class="note" id="frMsg"></p>
+    <div class="frlist" id="frList"></div>
+    <p class="note" style="text-align:left;margin-top:8px">「招待」を押すとルームができて、相手がランタン隊を開いていればすぐ招待が届きます。相手がゲームを閉じているときは届きません。</p>
+  </div>
+  <div class="btns"><button class="ghost" id="frCheck">オンラインを確かめる</button><button class="big" id="frClose">とじる</button></div>
+</div></div>
+
+<div id="invite" class="modal hide"><div class="box" style="text-align:center">
+  <h2>招待が届きました</h2>
+  <p id="invText" style="color:var(--ink)"></p>
+  <div class="btns"><button class="big" id="invJoin">参加する</button><button class="ghost" id="invLater">あとで</button></div>
 </div></div>
 
 <div id="acct" class="modal hide"><div class="box">
@@ -710,9 +741,10 @@ function segWeights(bA, bB, pA, pB, blendIn, blendOut, parentBone) {
 let TOON_GRAD = null;
 function toonGradient() {
   if (TOON_GRAD) return TOON_GRAD;
-  const d = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
-  TOON_GRAD = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
-  TOON_GRAD.minFilter = TOON_GRAD.magFilter = THREE.NearestFilter;
+  // four soft steps, blended at the edges, so curved surfaces shade smoothly but still read as hand-painted
+  const d = new Uint8Array([84, 84, 84, 255, 140, 140, 140, 255, 205, 205, 205, 255, 255, 255, 255, 255]);
+  TOON_GRAD = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat);
+  TOON_GRAD.minFilter = TOON_GRAD.magFilter = THREE.LinearFilter;
   TOON_GRAD.needsUpdate = true;
   return TOON_GRAD;
 }
@@ -725,6 +757,14 @@ function outlineMaterial(width) {
   return m;
 }
 
+// smoother shapes: every curved part of a character gets more segments (fewer on slow phones)
+const MODEL_DETAIL = (() => { try { const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 8, mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return cores <= 4 || mem <= 2 ? 1.25 : 1.75; } catch (e) { return 1.5; } })();
+const _seg = (n, min) => Math.max(min, Math.round((n === undefined ? 12 : n) * MODEL_DETAIL));
+class SphereG extends THREE.SphereGeometry { constructor(r, w, h, ...a) { super(r, _seg(w ?? 32, 4), _seg(h ?? 16, 3), ...a); } }
+class CylinderG extends THREE.CylinderGeometry { constructor(rt, rb, h, rs, hs, ...a) { super(rt, rb, h, _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
+class ConeG extends THREE.ConeGeometry { constructor(r, h, rs, hs, ...a) { super(r, h, rs !== undefined && rs <= 6 ? rs : _seg(rs ?? 32, 4), hs ?? 1, ...a); } }
+class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) { super(r, l, _seg(cs ?? 4, 2), _seg(rs ?? 8, 4), ...a); } }
+class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 function buildModel(def) {
   const P = Object.assign({}, BASE_P, def.P || {});
   const offs = bonePositions(P);
@@ -742,20 +782,20 @@ function buildModel(def) {
   // torso: blended ellipsoid from hips to neck
   {
     const yH = wp[BI.hips].y - 0.06, yN = wp[BI.neck].y + 0.02, h = yN - yH;
-    const g = new THREE.SphereGeometry(1, 14, 12);
+    const g = new SphereG(1, 14, 12);
     const m = trs([0, (yH + yN) / 2, 0], [0, 0, 0], [P.bodyW * P.belly, h / 2, P.bodyD * P.belly]);
     add(g, C.body, v => {
       const t = (v.y - yH) / h;
       if (t < 0.4) return [BI.hips, 1 - smoothstep(0.15, 0.4, t), BI.spine, smoothstep(0.15, 0.4, t)];
       return [BI.spine, 1 - smoothstep(0.45, 0.75, t), BI.chest, smoothstep(0.45, 0.75, t)];
     }, m);
-    if (C.belt) add(new THREE.CylinderGeometry(P.bodyW * P.belly * 0.98, P.bodyW * P.belly * 0.98, 0.07, 14, 1),
+    if (C.belt) add(new CylinderG(P.bodyW * P.belly * 0.98, P.bodyW * P.belly * 0.98, 0.07, 14, 1),
       C.belt, rigid(BI.spine), trs([0, wp[BI.spine].y - 0.04, 0], null, [1, 1, P.bodyD / P.bodyW]));
   }
   // head
   const hc = wp[BI.head].clone().add(new THREE.Vector3(0, P.headR * 0.85, 0));
   const H = rigid(BI.head);
-  add(new THREE.SphereGeometry(P.headR, 18, 14), C.skin, H, trs([hc.x, hc.y, hc.z], null, def.headScale || [1, 0.94, 0.96]));
+  add(new SphereG(P.headR, 18, 14), C.skin, H, trs([hc.x, hc.y, hc.z], null, def.headScale || [1, 0.94, 0.96]));
   // eyes
   const eye = def.eyes || { n: 2, y: 0.0, x: 0.36, size: 0.17, color: 0x1b1530 };
   const eyeList = eye.n === 1 ? [0] : eye.n === 4 ? [-1, 1, -0.45, 0.45] : [-1, 1];
@@ -764,97 +804,97 @@ function buildModel(def) {
     const ex = sx * eye.x * P.headR, ey = hc.y + (eye.y + up) * P.headR;
     const ez = hc.z + Math.sqrt(Math.max(0.01, 1 - (sx * eye.x) ** 2 - (eye.y + up) ** 2)) * P.headR * 0.93;
     const s = eye.size * P.headR * (up ? 0.7 : 1);
-    add(new THREE.SphereGeometry(s, 10, 8), eye.white || 0xffffff, H, trs([ex, ey, ez - s * 0.2], null, [1, eye.tall || 1.25, 0.45]));
-    add(new THREE.SphereGeometry(s * 0.62, 8, 6), eye.color, H, trs([ex, ey - s * 0.08, ez + s * 0.08], null, [1, eye.tall || 1.25, 0.45]));
-    add(new THREE.SphereGeometry(s * 0.2, 6, 4), 0xffffff, H, trs([ex + s * 0.2, ey + s * 0.3, ez + s * 0.22], null, [1, 1, 0.5]));
+    add(new SphereG(s, 10, 8), eye.white || 0xffffff, H, trs([ex, ey, ez - s * 0.2], null, [1, eye.tall || 1.25, 0.45]));
+    add(new SphereG(s * 0.62, 8, 6), eye.color, H, trs([ex, ey - s * 0.08, ez + s * 0.08], null, [1, eye.tall || 1.25, 0.45]));
+    add(new SphereG(s * 0.2, 6, 4), 0xffffff, H, trs([ex + s * 0.2, ey + s * 0.3, ez + s * 0.22], null, [1, 1, 0.5]));
   });
   // hair / hat / horns / ears (head accessories)
   (def.head || []).forEach(a => {
     const r = P.headR;
-    if (a.t === 'cap') add(new THREE.SphereGeometry(r * (a.s || 1.06), 16, 10, 0, TAU, 0, Math.PI * (a.cover || 0.5)), a.c, H,
+    if (a.t === 'cap') add(new SphereG(r * (a.s || 1.06), 16, 10, 0, TAU, 0, Math.PI * (a.cover || 0.5)), a.c, H,
       trs([hc.x, hc.y + r * (a.dy || 0.02), hc.z - r * (a.dz || 0.06)], [a.tilt || -0.25, 0, 0]));
-    if (a.t === 'bangs') for (let i = -2; i <= 2; i++) add(new THREE.ConeGeometry(r * 0.2, r * 0.5, 6), a.c, H,
+    if (a.t === 'bangs') for (let i = -2; i <= 2; i++) add(new ConeG(r * 0.2, r * 0.5, 6), a.c, H,
       trs([hc.x + i * r * 0.22, hc.y + r * 0.62, hc.z + r * 0.72], [2.6, 0, i * 0.2]));
     if (a.t === 'spikes') for (let i = 0; i < (a.n || 5); i++) {
       const ang = (i / ((a.n || 5) - 1) - 0.5) * 2.2;
-      add(new THREE.ConeGeometry(r * 0.22, r * 0.75, 6), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.7, hc.y + Math.cos(ang) * r * 0.75, hc.z - r * 0.25], [-0.5, 0, -ang * 0.9]));
+      add(new ConeG(r * 0.22, r * 0.75, 6), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.7, hc.y + Math.cos(ang) * r * 0.75, hc.z - r * 0.25], [-0.5, 0, -ang * 0.9]));
     }
-    if (a.t === 'horns') [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * (a.w || 0.16), r * (a.h || 0.7), 7), a.c, H,
+    if (a.t === 'horns') [-1, 1].forEach(s => add(new ConeG(r * (a.w || 0.16), r * (a.h || 0.7), 7), a.c, H,
       trs([hc.x + s * r * (a.x || 0.55), hc.y + r * (a.y || 0.75), hc.z], [0, 0, -s * (a.ang || 0.45)])));
-    if (a.t === 'ears') [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.28, r * 0.6, 4), a.c, H,
+    if (a.t === 'ears') [-1, 1].forEach(s => add(new ConeG(r * 0.28, r * 0.6, 4), a.c, H,
       trs([hc.x + s * r * 0.62, hc.y + r * 0.7, hc.z - r * 0.05], [0, 0.78, -s * 0.5])));
-    if (a.t === 'helmet') { add(new THREE.SphereGeometry(r * 1.1, 16, 10, 0, TAU, 0, Math.PI * 0.55), a.c, H, trs([hc.x, hc.y + r * 0.05, hc.z]));
+    if (a.t === 'helmet') { add(new SphereG(r * 1.1, 16, 10, 0, TAU, 0, Math.PI * 0.55), a.c, H, trs([hc.x, hc.y + r * 0.05, hc.z]));
       add(new THREE.BoxGeometry(r * 0.18, r * 0.5, r * 0.18), a.c2 || a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z])); }
-    if (a.t === 'hood') add(new THREE.ConeGeometry(r * 1.18, r * 1.9, 12, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.55, hc.z - r * 0.1], [-0.15, 0, 0]));
-    if (a.t === 'tophat') { add(new THREE.CylinderGeometry(r * 0.5, r * 0.55, r * 0.8, 12), a.c, H, trs([hc.x, hc.y + r * 1.25, hc.z], [-0.1, 0, 0.1]));
-      add(new THREE.CylinderGeometry(r * 0.85, r * 0.85, r * 0.08, 14), a.c, H, trs([hc.x, hc.y + r * 0.85, hc.z], [-0.1, 0, 0.1])); }
+    if (a.t === 'hood') add(new ConeG(r * 1.18, r * 1.9, 12, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.55, hc.z - r * 0.1], [-0.15, 0, 0]));
+    if (a.t === 'tophat') { add(new CylinderG(r * 0.5, r * 0.55, r * 0.8, 12), a.c, H, trs([hc.x, hc.y + r * 1.25, hc.z], [-0.1, 0, 0.1]));
+      add(new CylinderG(r * 0.85, r * 0.85, r * 0.08, 14), a.c, H, trs([hc.x, hc.y + r * 0.85, hc.z], [-0.1, 0, 0.1])); }
     if (a.t === 'crown') for (let i = 0; i < 5; i++) { const ang = (i / 5) * TAU;
-      add(new THREE.ConeGeometry(r * 0.13, r * 0.55, 5), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.55, hc.y + r * 0.95, hc.z + Math.cos(ang) * r * 0.55])); }
-    if (a.t === 'mouth') add(new THREE.SphereGeometry(r * (a.w || 0.22), 10, 6), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.35), hc.z + r * 0.85], null, [1, a.h || 0.45, 0.35]));
-    if (a.t === 'fangs') [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.06, r * 0.18, 5), 0xffffff, H,
+      add(new ConeG(r * 0.13, r * 0.55, 5), a.c, H, trs([hc.x + Math.sin(ang) * r * 0.55, hc.y + r * 0.95, hc.z + Math.cos(ang) * r * 0.55])); }
+    if (a.t === 'mouth') add(new SphereG(r * (a.w || 0.22), 10, 6), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.35), hc.z + r * 0.85], null, [1, a.h || 0.45, 0.35]));
+    if (a.t === 'fangs') [-1, 1].forEach(s => add(new ConeG(r * 0.06, r * 0.18, 5), 0xffffff, H,
       trs([hc.x + s * r * 0.12, hc.y - r * 0.42, hc.z + r * 0.86], [Math.PI, 0, 0])));
-    if (a.t === 'scarf') add(new THREE.TorusGeometry(P.bodyW * 0.85, 0.05, 6, 14), a.c, rigid(BI.chest),
+    if (a.t === 'scarf') add(new TorusG(P.bodyW * 0.85, 0.05, 6, 14), a.c, rigid(BI.chest),
       trs([0, wp[BI.neck].y - 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.1, 1]));
-    if (a.t === 'hachimaki') { add(new THREE.TorusGeometry(r * 1.0, r * 0.09, 6, 22), a.c, H, trs([hc.x, hc.y + r * 0.32, hc.z], [Math.PI / 2 - 0.12, 0, 0], [1, 1.02, 1]));
+    if (a.t === 'hachimaki') { add(new TorusG(r * 1.0, r * 0.09, 6, 22), a.c, H, trs([hc.x, hc.y + r * 0.32, hc.z], [Math.PI / 2 - 0.12, 0, 0], [1, 1.02, 1]));
       [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.12, r * 0.6, r * 0.04), a.c, H, trs([hc.x + s * r * 0.12, hc.y + r * 0.05, hc.z - r * 1.02], [0.4, 0, s * 0.35]))); }
     if (a.t === 'foxmask') { const x = hc.x + r * 0.72, y = hc.y + r * 0.45, z = hc.z + r * 0.35;
-      add(new THREE.SphereGeometry(r * 0.38, 12, 8), 0xfaf6ee, H, trs([x, y, z], [0, 0.9, -0.3], [1, 0.9, 0.55]));
-      [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.1, r * 0.25, 4), 0xfaf6ee, H, trs([x + s * r * 0.12, y + r * 0.35, z - r * 0.05], [0, 0, -s * 0.3])));
+      add(new SphereG(r * 0.38, 12, 8), 0xfaf6ee, H, trs([x, y, z], [0, 0.9, -0.3], [1, 0.9, 0.55]));
+      [-1, 1].forEach(s => add(new ConeG(r * 0.1, r * 0.25, 4), 0xfaf6ee, H, trs([x + s * r * 0.12, y + r * 0.35, z - r * 0.05], [0, 0, -s * 0.3])));
       [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.16, r * 0.03, r * 0.03), 0xc8361e, H, trs([x + r * 0.2, y + r * 0.05, z + s * r * 0.12], [0, 0.9, s * 0.3]))); }
-    if (a.t === 'kasa') add(new THREE.ConeGeometry(r * (a.w || 1.7), r * (a.h || 0.7), 18, 1), a.c, H, trs([hc.x, hc.y + r * (a.y || 0.95), hc.z]));
-    if (a.t === 'crest') add(new THREE.TorusGeometry(r * 0.5, r * 0.07, 5, 16, Math.PI), a.c, H, trs([hc.x, hc.y + r * 0.95, hc.z + r * 0.85], [0, 0, 0]));
-    if (a.t === 'longhair') add(new THREE.CylinderGeometry(r * 0.9, r * 1.15, r * (a.h || 2.2), 14, 2, true, Math.PI * 0.75, Math.PI * 1.5), a.c, v => [BI.head, 0.7, BI.chest, 0.3],
+    if (a.t === 'kasa') add(new ConeG(r * (a.w || 1.7), r * (a.h || 0.7), 18, 1), a.c, H, trs([hc.x, hc.y + r * (a.y || 0.95), hc.z]));
+    if (a.t === 'crest') add(new TorusG(r * 0.5, r * 0.07, 5, 16, Math.PI), a.c, H, trs([hc.x, hc.y + r * 0.95, hc.z + r * 0.85], [0, 0, 0]));
+    if (a.t === 'longhair') add(new CylinderG(r * 0.9, r * 1.15, r * (a.h || 2.2), 14, 2, true, Math.PI * 0.75, Math.PI * 1.5), a.c, v => [BI.head, 0.7, BI.chest, 0.3],
       trs([hc.x, hc.y - r * (a.h || 2.2) * 0.32, hc.z - r * 0.15]));
-    if (a.t === 'tongue') add(new THREE.CapsuleGeometry(r * 0.12, r * (a.l || 0.6), 4, 8), 0xd8455a, H, trs([hc.x, hc.y - r * (a.y || 0.55), hc.z + r * 0.95], [1.1, 0, 0]));
+    if (a.t === 'tongue') add(new CapsuleG(r * 0.12, r * (a.l || 0.6), 4, 8), 0xd8455a, H, trs([hc.x, hc.y - r * (a.y || 0.55), hc.z + r * 0.95], [1.1, 0, 0]));
     if (a.t === 'rings') for (let i = -2; i <= 2; i++) { const yy = i * r * 0.36; const rr0 = r * Math.sqrt(Math.max(0.05, 1 - (yy / r) ** 2)) * 1.02;
-      add(new THREE.TorusGeometry(rr0, r * 0.045, 5, 22), a.c, H, trs([hc.x, hc.y + yy * (def.headScale ? def.headScale[1] : 1), hc.z], [Math.PI / 2, 0, 0], [def.headScale ? def.headScale[0] : 1, def.headScale ? def.headScale[2] : 1, 1])); }
-    if (a.t === 'lidcaps') [-1, 1].forEach(s => add(new THREE.CylinderGeometry(r * 0.55, r * 0.55, r * 0.14, 16), a.c, H, trs([hc.x, hc.y + s * r * (def.headScale ? def.headScale[1] : 1) * 0.98, hc.z])));
-    if (a.t === 'canopy') { add(new THREE.ConeGeometry(r * 1.9, r * 1.3, 10, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.9, hc.z]));
-      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.CylinderGeometry(r * 0.03, r * 0.03, r * 2.0, 4), a.c2 || 0x3a2a1c, H, trs([hc.x + Math.sin(ang) * r * 0.95, hc.y + r * 0.88, hc.z + Math.cos(ang) * r * 0.95], [Math.cos(ang) * 1.0, 0, -Math.sin(ang) * 1.0])); }
-      add(new THREE.CylinderGeometry(r * 0.06, r * 0.06, r * 0.7, 5), a.c2 || 0x3a2a1c, H, trs([hc.x, hc.y + r * 1.75, hc.z])); }
-    if (a.t === 'snout') { add(new THREE.SphereGeometry(r * (a.w || 0.34), 12, 8), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.18), hc.z + r * 0.86], null, [1, 0.75, a.l || 1.1]));
-      add(new THREE.SphereGeometry(r * 0.09, 8, 6), a.n || 0x1b1612, H, trs([hc.x, hc.y - r * (a.y || 0.18) + r * 0.05, hc.z + r * (0.86 + 0.32 * (a.l || 1.1))])); }
-    if (a.t === 'pointyEars') [-1, 1].forEach(s => { add(new THREE.ConeGeometry(r * (a.w || 0.3), r * (a.h || 0.75), 5), a.c, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.82, hc.z - r * 0.05], [0, 0, -s * 0.35]));
-      add(new THREE.ConeGeometry(r * (a.w || 0.3) * 0.55, r * (a.h || 0.75) * 0.6, 5), a.c2 || 0xffe0c8, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.76, hc.z + r * 0.06], [0, 0, -s * 0.35])); });
-    if (a.t === 'roundEars') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * (a.s || 0.24), 10, 8), a.c, H, trs([hc.x + s * r * 0.7, hc.y + r * 0.72, hc.z - r * 0.05], null, [1, 1, 0.55])));
-    if (a.t === 'patches') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.24, 10, 8), a.c, H, trs([hc.x + s * r * 0.34, hc.y - r * 0.02, hc.z + r * 0.8], [0, 0, s * 0.4], [1.25, 0.9, 0.35])));
-    if (a.t === 'dish') { add(new THREE.CylinderGeometry(r * 0.55, r * 0.5, r * 0.1, 16), a.c || 0xf4f8ff, H, trs([hc.x, hc.y + r * 0.95, hc.z]));
-      add(new THREE.TorusGeometry(r * 0.56, r * 0.05, 5, 18), a.c2 || 0xc8d8e8, H, trs([hc.x, hc.y + r * 1.0, hc.z], [Math.PI / 2, 0, 0]));
-      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.ConeGeometry(r * 0.13, r * 0.4, 4), a.hair || 0x2a6a3a, H, trs([hc.x + Math.sin(ang) * r * 0.72, hc.y + r * 0.7, hc.z + Math.cos(ang) * r * 0.72], [Math.cos(ang) * 0.9, 0, -Math.sin(ang) * 0.9])); } }
-    if (a.t === 'beak') add(new THREE.ConeGeometry(r * 0.2, r * 0.42, 6), a.c || 0xf2c84a, H, trs([hc.x, hc.y - r * 0.22, hc.z + r * 1.0], [Math.PI / 2, 0, 0], [1.3, 1, 0.6]));
-    if (a.t === 'longnose') add(new THREE.ConeGeometry(r * 0.13, r * (a.l || 0.9), 8), a.c, H, trs([hc.x, hc.y - r * 0.06, hc.z + r * (0.9 + (a.l || 0.9) / 2)], [Math.PI / 2, 0, 0]));
-    if (a.t === 'tokin') add(new THREE.CylinderGeometry(r * 0.18, r * 0.28, r * 0.3, 6), a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z + r * 0.2], [0.2, 0, 0]));
+      add(new TorusG(rr0, r * 0.045, 5, 22), a.c, H, trs([hc.x, hc.y + yy * (def.headScale ? def.headScale[1] : 1), hc.z], [Math.PI / 2, 0, 0], [def.headScale ? def.headScale[0] : 1, def.headScale ? def.headScale[2] : 1, 1])); }
+    if (a.t === 'lidcaps') [-1, 1].forEach(s => add(new CylinderG(r * 0.55, r * 0.55, r * 0.14, 16), a.c, H, trs([hc.x, hc.y + s * r * (def.headScale ? def.headScale[1] : 1) * 0.98, hc.z])));
+    if (a.t === 'canopy') { add(new ConeG(r * 1.9, r * 1.3, 10, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.9, hc.z]));
+      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new CylinderG(r * 0.03, r * 0.03, r * 2.0, 4), a.c2 || 0x3a2a1c, H, trs([hc.x + Math.sin(ang) * r * 0.95, hc.y + r * 0.88, hc.z + Math.cos(ang) * r * 0.95], [Math.cos(ang) * 1.0, 0, -Math.sin(ang) * 1.0])); }
+      add(new CylinderG(r * 0.06, r * 0.06, r * 0.7, 5), a.c2 || 0x3a2a1c, H, trs([hc.x, hc.y + r * 1.75, hc.z])); }
+    if (a.t === 'snout') { add(new SphereG(r * (a.w || 0.34), 12, 8), a.c, H, trs([hc.x, hc.y - r * (a.y || 0.18), hc.z + r * 0.86], null, [1, 0.75, a.l || 1.1]));
+      add(new SphereG(r * 0.09, 8, 6), a.n || 0x1b1612, H, trs([hc.x, hc.y - r * (a.y || 0.18) + r * 0.05, hc.z + r * (0.86 + 0.32 * (a.l || 1.1))])); }
+    if (a.t === 'pointyEars') [-1, 1].forEach(s => { add(new ConeG(r * (a.w || 0.3), r * (a.h || 0.75), 5), a.c, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.82, hc.z - r * 0.05], [0, 0, -s * 0.35]));
+      add(new ConeG(r * (a.w || 0.3) * 0.55, r * (a.h || 0.75) * 0.6, 5), a.c2 || 0xffe0c8, H, trs([hc.x + s * r * 0.55, hc.y + r * 0.76, hc.z + r * 0.06], [0, 0, -s * 0.35])); });
+    if (a.t === 'roundEars') [-1, 1].forEach(s => add(new SphereG(r * (a.s || 0.24), 10, 8), a.c, H, trs([hc.x + s * r * 0.7, hc.y + r * 0.72, hc.z - r * 0.05], null, [1, 1, 0.55])));
+    if (a.t === 'patches') [-1, 1].forEach(s => add(new SphereG(r * 0.24, 10, 8), a.c, H, trs([hc.x + s * r * 0.34, hc.y - r * 0.02, hc.z + r * 0.8], [0, 0, s * 0.4], [1.25, 0.9, 0.35])));
+    if (a.t === 'dish') { add(new CylinderG(r * 0.55, r * 0.5, r * 0.1, 16), a.c || 0xf4f8ff, H, trs([hc.x, hc.y + r * 0.95, hc.z]));
+      add(new TorusG(r * 0.56, r * 0.05, 5, 18), a.c2 || 0xc8d8e8, H, trs([hc.x, hc.y + r * 1.0, hc.z], [Math.PI / 2, 0, 0]));
+      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new ConeG(r * 0.13, r * 0.4, 4), a.hair || 0x2a6a3a, H, trs([hc.x + Math.sin(ang) * r * 0.72, hc.y + r * 0.7, hc.z + Math.cos(ang) * r * 0.72], [Math.cos(ang) * 0.9, 0, -Math.sin(ang) * 0.9])); } }
+    if (a.t === 'beak') add(new ConeG(r * 0.2, r * 0.42, 6), a.c || 0xf2c84a, H, trs([hc.x, hc.y - r * 0.22, hc.z + r * 1.0], [Math.PI / 2, 0, 0], [1.3, 1, 0.6]));
+    if (a.t === 'longnose') add(new ConeG(r * 0.13, r * (a.l || 0.9), 8), a.c, H, trs([hc.x, hc.y - r * 0.06, hc.z + r * (0.9 + (a.l || 0.9) / 2)], [Math.PI / 2, 0, 0]));
+    if (a.t === 'tokin') add(new CylinderG(r * 0.18, r * 0.28, r * 0.3, 6), a.c, H, trs([hc.x, hc.y + r * 1.05, hc.z + r * 0.2], [0.2, 0, 0]));
     if (a.t === 'brows') [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.3, r * 0.07, r * 0.05), a.c, H, trs([hc.x + s * r * 0.33, hc.y + r * 0.27, hc.z + r * 0.9], [0, 0, s * (a.ang || -0.3)])));
     if (a.t === 'hairpin') add(new THREE.OctahedronGeometry(r * 0.16), a.c, H, trs([hc.x - r * 0.62, hc.y + r * 0.55, hc.z + r * 0.2], [0.3, 0.4, 0]));
-    if (a.t === 'blush') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.12, 8, 6), a.c, H,
+    if (a.t === 'blush') [-1, 1].forEach(s => add(new SphereG(r * 0.12, 8, 6), a.c, H,
       trs([hc.x + s * r * 0.55, hc.y - r * 0.25, hc.z + r * 0.75], null, [1, 0.55, 0.3])));
   });
 
   // limbs (blended tubes)
   const tube = (bA, bB, rA, rB, color, parentBone) => {
     const pA = wp[bA], pB = wp[bB], len = pA.distanceTo(pB);
-    const g = new THREE.CylinderGeometry(rB, rA, len, seg, 3);
+    const g = new CylinderG(rB, rA, len, seg, 3);
     const mid = pA.clone().add(pB).multiplyScalar(0.5);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
     const m = M4().compose(mid, q, new THREE.Vector3(1, 1, 1));
     add(g, color, segWeights(bA, bB, pA, pB, true, true, parentBone), m);
     // joint ball
-    add(new THREE.SphereGeometry(rA, 8, 6), color, rigid(bA), trs([pA.x, pA.y, pA.z]));
+    add(new SphereG(rA, 8, 6), color, rigid(bA), trs([pA.x, pA.y, pA.z]));
   };
   const armC = C.arm || C.body, legC = C.leg || C.body;
   ['L', 'R'].forEach(s => {
     tube(BI['arm' + s], BI['fore' + s], P.armR, P.armR * 0.9, armC, BI.chest);
     tube(BI['fore' + s], BI['hand' + s], P.armR * 0.9, P.armR * 0.8, C.fore || armC, BI['arm' + s]);
     const hp = wp[BI['hand' + s]];
-    add(new THREE.SphereGeometry(P.handR, 10, 8), C.hand || C.skin, rigid(BI['hand' + s]), trs([hp.x, hp.y - P.handR * 0.6, hp.z]));
+    add(new SphereG(P.handR, 10, 8), C.hand || C.skin, rigid(BI['hand' + s]), trs([hp.x, hp.y - P.handR * 0.6, hp.z]));
     tube(BI['thigh' + s], BI['shin' + s], P.legR, P.legR * 0.9, legC, BI.hips);
     tube(BI['shin' + s], BI['foot' + s], P.legR * 0.9, P.legR * 0.8, C.shin || legC, BI['thigh' + s]);
     const fp = wp[BI['foot' + s]], f = P.foot;
-    add(new THREE.SphereGeometry(1, 10, 8), C.foot || 0x2b2433, rigid(BI['foot' + s]), trs([fp.x, fp.y - f[1] * 0.3, fp.z + f[2] * 0.3], null, f));
+    add(new SphereG(1, 10, 8), C.foot || 0x2b2433, rigid(BI['foot' + s]), trs([fp.x, fp.y - f[1] * 0.3, fp.z + f[2] * 0.3], null, f));
   });
   if (P.tail > 0) {
     const pA = wp[BI.tail], pB = wp[BI.tailTip];
-    const g = new THREE.ConeGeometry(P.tail * 0.22, pA.distanceTo(pB) * 1.6, 8);
+    const g = new ConeG(P.tail * 0.22, pA.distanceTo(pB) * 1.6, 8);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pB.clone().sub(pA).normalize());
     const mid = pA.clone().lerp(pB, 0.75);
     add(g, C.tail || C.body, v => { const t = clamp((v.distanceTo(pA)) / (pA.distanceTo(pB) * 1.6), 0, 1); return [BI.tail, 1 - t, BI.tailTip, t]; },
@@ -863,46 +903,46 @@ function buildModel(def) {
   // body extras
   (def.body || []).forEach(a => {
     const ch = wp[BI.chest], sp = wp[BI.spine], hp = wp[BI.hips];
-    if (a.t === 'cape') add(new THREE.ConeGeometry(P.bodyW * 1.5, (wp[BI.neck].y - hp.y) * 1.5, 14, 4, true, Math.PI * 0.6, Math.PI * 0.8), a.c,
+    if (a.t === 'cape') add(new ConeG(P.bodyW * 1.5, (wp[BI.neck].y - hp.y) * 1.5, 14, 4, true, Math.PI * 0.6, Math.PI * 0.8), a.c,
       v => { const t = clamp((wp[BI.neck].y - v.y) / ((wp[BI.neck].y - hp.y) * 1.5), 0, 1); return [BI.chest, 1 - t * 0.6, BI.hips, t * 0.6]; },
       trs([0, wp[BI.neck].y - (wp[BI.neck].y - hp.y) * 0.65, -P.bodyD * 0.4]));
-    if (a.t === 'skirt') add(new THREE.CylinderGeometry(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
+    if (a.t === 'skirt') add(new CylinderG(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
       v => [BI.hips, 1], trs([0, hp.y - (a.h || 0.25) * 0.4, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
     if (a.t === 'drumring') { const cy = ch.y + P.torso * 0.3, cz = -P.bodyD - P.bodyW * 0.45, R = P.bodyW * 1.35;
-      add(new THREE.TorusGeometry(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
+      add(new TorusG(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
       for (let i = 0; i < 8; i++) { const ang = i / 8 * TAU;
-        add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.bodyW * 0.28, 10), a.c, rigid(BI.chest), trs([Math.sin(ang) * R, cy + Math.cos(ang) * R, cz], [Math.PI / 2, 0, 0])); } }
+        add(new CylinderG(P.bodyW * 0.32, P.bodyW * 0.32, P.bodyW * 0.28, 10), a.c, rigid(BI.chest), trs([Math.sin(ang) * R, cy + Math.cos(ang) * R, cz], [Math.PI / 2, 0, 0])); } }
     if (a.t === 'pack') { // lantern backpack (signature of the team)
       add(new THREE.BoxGeometry(P.bodyW * 1.1, P.torso * 0.55, P.bodyD * 0.8), a.c, rigid(BI.chest), trs([0, ch.y - 0.02, -P.bodyD - P.bodyD * 0.25]));
-      add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.torso * 0.4, 10), a.glow, rigid(BI.chest), trs([0, ch.y + P.torso * 0.32, -P.bodyD - P.bodyD * 0.3]));
-      add(new THREE.ConeGeometry(P.bodyW * 0.42, P.torso * 0.18, 10), a.c, rigid(BI.chest), trs([0, ch.y + P.torso * 0.6, -P.bodyD - P.bodyD * 0.3]));
+      add(new CylinderG(P.bodyW * 0.32, P.bodyW * 0.32, P.torso * 0.4, 10), a.glow, rigid(BI.chest), trs([0, ch.y + P.torso * 0.32, -P.bodyD - P.bodyD * 0.3]));
+      add(new ConeG(P.bodyW * 0.42, P.torso * 0.18, 10), a.c, rigid(BI.chest), trs([0, ch.y + P.torso * 0.6, -P.bodyD - P.bodyD * 0.3]));
     }
-    if (a.t === 'pads') [-1, 1].forEach(s => add(new THREE.SphereGeometry(P.armR * 2.1, 10, 8, 0, TAU, 0, Math.PI / 2), a.c, rigid(BI[s > 0 ? 'armL' : 'armR']),
+    if (a.t === 'pads') [-1, 1].forEach(s => add(new SphereG(P.armR * 2.1, 10, 8, 0, TAU, 0, Math.PI / 2), a.c, rigid(BI[s > 0 ? 'armL' : 'armR']),
       trs([s * P.shoulderW, wp[BI.armL].y + 0.02, 0], null, [1, 0.8, 1])));
-    if (a.t === 'spikesBack') for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(P.bodyW * 0.18, P.bodyW * 0.6, 6), a.c,
+    if (a.t === 'spikesBack') for (let i = 0; i < 4; i++) add(new ConeG(P.bodyW * 0.18, P.bodyW * 0.6, 6), a.c,
       rigid(i < 2 ? BI.chest : BI.spine), trs([0, ch.y + 0.1 - i * P.torso * 0.22, -P.bodyD * 0.95], [-1.2, 0, 0]));
-    if (a.t === 'ghostTail') add(new THREE.ConeGeometry(P.bodyW * 0.9, P.thigh * 2.2, 12, 1), a.c, rigid(BI.hips),
+    if (a.t === 'ghostTail') add(new ConeG(P.bodyW * 0.9, P.thigh * 2.2, 12, 1), a.c, rigid(BI.hips),
       trs([0, hp.y - P.thigh * 0.9, -0.05], [Math.PI + 0.25, 0, 0]));
     if (a.t === 'happi') { const top = wp[BI.neck].y, bot = hp.y - 0.12, h = top - bot;
-      add(new THREE.CylinderGeometry(P.bodyW * P.belly * 1.12, P.bodyW * P.belly * 1.3, h, 14, 3, true, Math.PI * 0.12, Math.PI * 1.76), a.c,
+      add(new CylinderG(P.bodyW * P.belly * 1.12, P.bodyW * P.belly * 1.3, h, 14, 3, true, Math.PI * 0.12, Math.PI * 1.76), a.c,
         v => { const t = clamp((top - v.y) / h, 0, 1); return t < 0.5 ? [BI.chest, 1 - t, BI.spine, t] : [BI.spine, 1.5 - t, BI.hips, t - 0.5]; },
         trs([0, bot + h / 2, 0], null, [1, 1, P.bodyD / P.bodyW + 0.12]));
-      if (a.trim) add(new THREE.TorusGeometry(P.bodyW * P.belly * 1.28, 0.025, 4, 18), a.trim, rigid(BI.hips), trs([0, bot + 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.12, 1])); }
-    if (a.t === 'hakama') add(new THREE.CylinderGeometry(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
+      if (a.trim) add(new TorusG(P.bodyW * P.belly * 1.28, 0.025, 4, 18), a.trim, rigid(BI.hips), trs([0, bot + 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.12, 1])); }
+    if (a.t === 'hakama') add(new CylinderG(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
       v => { const t = clamp((hp.y - v.y) / (a.h || (P.thigh + P.shin * 0.6)), 0, 1); return [BI.hips, 1 - t * 0.5, v.x > 0 ? BI.thighL : BI.thighR, t * 0.5]; },
       trs([0, hp.y - (a.h || (P.thigh + P.shin * 0.6)) * 0.45, 0], null, [1, 1, P.bodyD / P.bodyW * 1.15]));
-    if (a.t === 'obiBow') { [-1, 1].forEach(s => add(new THREE.SphereGeometry(P.bodyW * 0.38, 8, 6), a.c, rigid(BI.spine), trs([s * P.bodyW * 0.35, sp.y - 0.03, -P.bodyD * 1.05], null, [1.2, 0.8, 0.45])));
-      add(new THREE.SphereGeometry(P.bodyW * 0.18, 6, 5), a.c, rigid(BI.spine), trs([0, sp.y - 0.03, -P.bodyD * 1.15])); }
-    if (a.t === 'tiger') { add(new THREE.CylinderGeometry(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
+    if (a.t === 'obiBow') { [-1, 1].forEach(s => add(new SphereG(P.bodyW * 0.38, 8, 6), a.c, rigid(BI.spine), trs([s * P.bodyW * 0.35, sp.y - 0.03, -P.bodyD * 1.05], null, [1.2, 0.8, 0.45])));
+      add(new SphereG(P.bodyW * 0.18, 6, 5), a.c, rigid(BI.spine), trs([0, sp.y - 0.03, -P.bodyD * 1.15])); }
+    if (a.t === 'tiger') { add(new CylinderG(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
       for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU; add(new THREE.BoxGeometry(0.03, 0.18, 0.02), 0x1a1410, rigid(BI.hips), trs([Math.sin(ang) * P.bodyW * 1.12, hp.y - 0.06, Math.cos(ang) * P.bodyD * 1.18], [0, ang, 0.3])); } }
     if (a.t === 'tasuki') [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, (wp[BI.neck].y - sp.y) * 2.3, P.bodyD * 2.2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.08, 0], [0, 0, s * 0.55])));
-    if (a.t === 'shell') { add(new THREE.SphereGeometry(P.bodyW * 1.1, 14, 10, 0, TAU, 0, Math.PI / 2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], [-Math.PI / 2, 0, 0], [1, 0.6, 1.15]));
-      add(new THREE.TorusGeometry(P.bodyW * 1.08, 0.025, 4, 18), a.c2 || 0xd9c49a, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], null, [1, 1.15, 1])); }
-    if (a.t === 'wings') [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) add(new THREE.ConeGeometry(0.07, 0.55 - k * 0.1, 4), a.c, rigid(BI.chest),
+    if (a.t === 'shell') { add(new SphereG(P.bodyW * 1.1, 14, 10, 0, TAU, 0, Math.PI / 2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], [-Math.PI / 2, 0, 0], [1, 0.6, 1.15]));
+      add(new TorusG(P.bodyW * 1.08, 0.025, 4, 18), a.c2 || 0xd9c49a, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.05, -P.bodyD * 0.55], null, [1, 1.15, 1])); }
+    if (a.t === 'wings') [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) add(new ConeG(0.07, 0.55 - k * 0.1, 4), a.c, rigid(BI.chest),
       trs([s * (0.12 + k * 0.05), ch.y + 0.05 - k * 0.08, -P.bodyD - 0.1], [-0.4, 0, s * (1.0 + k * 0.35)], [1, 1, 0.35])); });
     if (a.t === 'longneck') { const n0 = wp[BI.neck], n1 = wp[BI.head], len = n1.y - n0.y + 0.08;
-      add(new THREE.CylinderGeometry(P.armR * 1.15, P.armR * 1.3, len, 10, 4), a.c, v => { const t = clamp((v.y - n0.y) / len, 0, 1); return [BI.neck, 1 - t, BI.head, t]; }, trs([0, n0.y + len / 2 - 0.04, 0])); }
-    if (a.t === 'belly') add(new THREE.SphereGeometry(P.bodyW * 0.7, 12, 8), a.c, v => [BI.spine, 0.6, BI.hips, 0.4],
+      add(new CylinderG(P.armR * 1.15, P.armR * 1.3, len, 10, 4), a.c, v => { const t = clamp((v.y - n0.y) / len, 0, 1); return [BI.neck, 1 - t, BI.head, t]; }, trs([0, n0.y + len / 2 - 0.04, 0])); }
+    if (a.t === 'belly') add(new SphereG(P.bodyW * 0.7, 12, 8), a.c, v => [BI.spine, 0.6, BI.hips, 0.4],
       trs([0, sp.y - 0.03, P.bodyD * 0.55], null, [1, 1.1, 0.5]));
   });
 
@@ -932,7 +972,7 @@ function buildModel(def) {
     if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
     if (obj) B[pr.bone].add(obj);
   });
-  return { group, mesh, outline, bones: B, P, mat, height: (wp[BI.head].y + P.headR * 1.8) * scale };
+  return { group, mesh, outline, bones: B, P, mat, lean: def.lean || 0, height: (wp[BI.head].y + P.headR * 1.8) * scale };
 }
 
 const _propMats = {};
@@ -945,67 +985,67 @@ function makeProp(pr, P) {
   const g = new THREE.Group();
   const y = -P.handR * 0.6;
   if (pr.t === 'blade') { // lantern-staff blade (attacker)
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), propMat(0x4a2d1e)); h.position.y = 0;
+    const h = new THREE.Mesh(new CylinderG(0.03, 0.03, 0.35, 6), propMat(0x4a2d1e)); h.position.y = 0;
     const gd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.08), propMat(0xffc94a));
     gd.position.y = 0.16;
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.025), propMat(pr.c || 0xfff1d6, true)); bl.position.y = 0.55;
     g.add(h, gd, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'shield') {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 8), propMat(pr.c || 0x5a7db8));
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 8), propMat(0xe8c15a));
-    const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), propMat(0xffe7a0, true));
+    const s = new THREE.Mesh(new CylinderG(0.34, 0.34, 0.07, 8), propMat(pr.c || 0x5a7db8));
+    const r = new THREE.Mesh(new TorusG(0.34, 0.035, 6, 8), propMat(0xe8c15a));
+    const st = new THREE.Mesh(new SphereG(0.09, 8, 6), propMat(0xffe7a0, true));
     st.position.y = 0.05; r.rotation.x = Math.PI / 2;
     g.add(s, r, st); g.rotation.z = Math.PI / 2; g.position.set(0.1, y, 0.06);
   }
   if (pr.t === 'hammer') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.8, 6), propMat(0x5a3b26));
+    const h = new THREE.Mesh(new CylinderG(0.035, 0.035, 0.8, 6), propMat(0x5a3b26));
     const hd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.22), propMat(pr.c || 0x8b8f9c));
     hd.position.y = 0.4; h.position.y = 0.05;
     g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'wand') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.7, 6), propMat(0xe9e2c7));
+    const h = new THREE.Mesh(new CylinderG(0.025, 0.03, 0.7, 6), propMat(0xe9e2c7));
     const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), propMat(pr.c || 0x8dffb5, true));
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 4), propMat(0x3fae6a));
+    const leaf = new THREE.Mesh(new ConeG(0.07, 0.18, 4), propMat(0x3fae6a));
     orb.position.y = 0.4; leaf.position.set(0.08, 0.32, 0); leaf.rotation.z = -0.8; h.position.y = 0.05;
     g.add(h, orb, leaf); g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'bow') {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.025, 6, 16, Math.PI * 1.1), propMat(0x7a4fd0));
-    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.66, 3), propMat(0xfff6c8, true));
+    const arc = new THREE.Mesh(new TorusG(0.38, 0.025, 6, 16, Math.PI * 1.1), propMat(0x7a4fd0));
+    const str = new THREE.Mesh(new CylinderG(0.006, 0.006, 0.66, 3), propMat(0xfff6c8, true));
     arc.rotation.z = Math.PI / 2 - Math.PI * 0.55; str.position.x = -0.02;
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), propMat(0xb9a4ff, true)); gem.position.x = 0.38;
     g.add(arc, str, gem); g.rotation.y = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'katana') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
-    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
+    const h = new THREE.Mesh(new CylinderG(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
+    const tsuba = new THREE.Mesh(new CylinderG(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(pr.c || 0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
     g.add(h, tsuba, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'taiko') {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 14), propMat(0x8a3a1e));
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.17, 14), propMat(0xf0e2c0)); 
-    const tomoe = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 5, 12, Math.PI * 1.4), propMat(0x1b1612)); tomoe.rotation.x = Math.PI / 2; tomoe.position.y = 0.09;
+    const s = new THREE.Mesh(new CylinderG(0.3, 0.3, 0.16, 14), propMat(0x8a3a1e));
+    const f = new THREE.Mesh(new CylinderG(0.27, 0.27, 0.17, 14), propMat(0xf0e2c0)); 
+    const tomoe = new THREE.Mesh(new TorusG(0.12, 0.03, 5, 12, Math.PI * 1.4), propMat(0x1b1612)); tomoe.rotation.x = Math.PI / 2; tomoe.position.y = 0.09;
     g.add(s, f, tomoe); g.rotation.z = Math.PI / 2; g.position.set(0.1, y, 0.06);
   }
   if (pr.t === 'kine') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6), propMat(0x7a5230));
-    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 10), propMat(0xa8743e)); hd.rotation.z = Math.PI / 2; hd.position.y = 0.45;
+    const h = new THREE.Mesh(new CylinderG(0.035, 0.035, 0.85, 6), propMat(0x7a5230));
+    const hd = new THREE.Mesh(new CylinderG(0.15, 0.15, 0.42, 10), propMat(0xa8743e)); hd.rotation.z = Math.PI / 2; hd.position.y = 0.45;
     g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'gohei') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.7, 6), propMat(0xd9c49a)); h.position.y = 0.05;
+    const h = new THREE.Mesh(new CylinderG(0.02, 0.025, 0.7, 6), propMat(0xd9c49a)); h.position.y = 0.05;
     g.add(h);
     for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.01), propMat(0xffffff, true)); p.position.set(i % 2 ? 0.05 : -0.05, 0.38 - i * 0.07, 0); p.rotation.z = i % 2 ? -0.5 : 0.5; g.add(p); }
     g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'yumi') {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.022, 5, 18, Math.PI * 0.8), propMat(0x5a3218));
+    const arc = new THREE.Mesh(new TorusG(0.55, 0.022, 5, 18, Math.PI * 0.8), propMat(0x5a3218));
     arc.rotation.z = Math.PI / 2 - Math.PI * 0.4; arc.position.y = 0.12;
-    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1.0, 3), propMat(0xfff6c8, true)); str.position.set(-0.17, 0.12, 0);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), propMat(0xc8361e)); grip.position.set(0.38, 0, 0);
+    const str = new THREE.Mesh(new CylinderG(0.005, 0.005, 1.0, 3), propMat(0xfff6c8, true)); str.position.set(-0.17, 0.12, 0);
+    const grip = new THREE.Mesh(new CylinderG(0.03, 0.03, 0.1, 6), propMat(0xc8361e)); grip.position.set(0.38, 0, 0);
     g.add(arc, str, grip); g.rotation.y = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'fan') {
@@ -1014,9 +1054,9 @@ function makeProp(pr, P) {
     g.add(f, d); g.rotation.x = -0.3; g.position.set(0, y - 0.05, 0.08);
   }
   if (pr.t === 'kanabo') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(pr.c || 0x2b2433)); h.position.y = 0.45;
+    const h = new THREE.Mesh(new CylinderG(0.11, 0.05, 1.0, 8), propMat(pr.c || 0x2b2433)); h.position.y = 0.45;
     g.add(h);
-    for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
+    for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new ConeG(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
     g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'ofuda') {
@@ -1026,36 +1066,36 @@ function makeProp(pr, P) {
     g.userData.spin = true; g.position.y = 0.3;
   }
   if (pr.t === 'sickle') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6), propMat(0x5a3a22));
-    const bl = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 4, 12, Math.PI * 0.9), propMat(0xe8fbff, true)); bl.position.set(0.12, 0.17, 0); bl.rotation.z = Math.PI * 0.1;
+    const h = new THREE.Mesh(new CylinderG(0.025, 0.025, 0.32, 6), propMat(0x5a3a22));
+    const bl = new THREE.Mesh(new TorusG(0.17, 0.03, 4, 12, Math.PI * 0.9), propMat(0xe8fbff, true)); bl.position.set(0.12, 0.17, 0); bl.rotation.z = Math.PI * 0.1;
     g.add(h, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'dagger') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6), propMat(0x2b1d14));
-    const bl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 4), propMat(0xcff6ff, true)); bl.position.y = 0.28;
+    const h = new THREE.Mesh(new CylinderG(0.025, 0.025, 0.16, 6), propMat(0x2b1d14));
+    const bl = new THREE.Mesh(new ConeG(0.05, 0.42, 4), propMat(0xcff6ff, true)); bl.position.y = 0.28;
     g.add(h, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.04);
   }
   if (pr.t === 'fist') {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), propMat(0xb8652a));
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 6, 12), propMat(0xe8c15a)); band.rotation.x = Math.PI / 2; band.position.y = 0.1;
+    const f = new THREE.Mesh(new SphereG(0.19, 10, 8), propMat(0xb8652a));
+    const band = new THREE.Mesh(new TorusG(0.13, 0.04, 6, 12), propMat(0xe8c15a)); band.rotation.x = Math.PI / 2; band.position.y = 0.1;
     f.scale.set(1, 0.95, 1.1); g.add(f, band); g.position.set(0, y - 0.04, 0.02);
   }
   if (pr.t === 'bell') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 6), propMat(0xffe6f2));
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8, 0, TAU, 0, Math.PI * 0.6), propMat(0xffd34a));
-    const c = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), propMat(0xfff4b0, true));
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 5, 10), propMat(0xe86aa8));
+    const h = new THREE.Mesh(new CylinderG(0.022, 0.022, 0.5, 6), propMat(0xffe6f2));
+    const b = new THREE.Mesh(new SphereG(0.13, 10, 8, 0, TAU, 0, Math.PI * 0.6), propMat(0xffd34a));
+    const c = new THREE.Mesh(new SphereG(0.045, 6, 4), propMat(0xfff4b0, true));
+    const rib = new THREE.Mesh(new TorusG(0.06, 0.02, 5, 10), propMat(0xe86aa8));
     h.position.y = 0.05; b.position.y = 0.42; b.rotation.x = Math.PI; c.position.y = 0.32; rib.position.y = 0.3;
     g.add(h, b, c, rib); g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'claw') {
-    for (let i = -1; i <= 1; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.05 * pr.s, 0.3 * pr.s, 5), propMat(pr.c || 0xe8e0ff));
+    for (let i = -1; i <= 1; i++) { const c = new THREE.Mesh(new ConeG(0.05 * pr.s, 0.3 * pr.s, 5), propMat(pr.c || 0xe8e0ff));
       c.position.set(i * 0.07 * pr.s, y - 0.15 * pr.s, 0.05); c.rotation.x = Math.PI; g.add(c); }
   }
   if (pr.t === 'blades') { // a ring of floating swords
     for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU, k = new THREE.Group();
       const bl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.016), propMat(pr.c || 0xff5a4a, true)); bl.position.y = 0.2;
-      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 5), propMat(0x1b1612)); hd.position.y = -0.18;
+      const hd = new THREE.Mesh(new CylinderG(0.025, 0.025, 0.18, 5), propMat(0x1b1612)); hd.position.y = -0.18;
       k.add(bl, hd); k.position.set(Math.sin(ang) * 0.75, 0.25, Math.cos(ang) * 0.75); k.rotation.set(0, ang, 0.35); g.add(k); }
     g.userData.spin = true; g.position.y = 0.2;
   }
@@ -1141,7 +1181,8 @@ class Animator {
     P.head = [-0.04 * idle, 0, 0];
     P.tail = [0.3 + 0.2 * Math.sin(t * 3), Math.sin(t * 4) * 0.5, 0]; P.tailTip = [0.3, Math.sin(t * 4 + 1) * 0.4, 0];
     P.rootY = Math.abs(s) * 0.08 * run + idle * 0.012 + (ghost ? 0.12 + Math.sin(t * 2.6) * 0.07 : 0);
-    P.rootRX = run * (ghost ? 0.3 : 0.12); P.rootRY = 0;
+    P.rootRX = run * (ghost ? 0.3 : 0.12) + (this.m.lean || 0); P.rootRY = 0;
+    if (this.m.lean) { P.head = [-0.04 * idle - this.m.lean * 0.9, 0, 0]; } // keep a leaning body's face looking ahead
     // looping action layer (windup, stun, victory, guard...)
     if (this.loopAction) {
       this.lw = Math.min(1, this.lw + dt * 8); this.lt = (this.lt + dt / this.loopAction.dur) % 1;
@@ -1174,7 +1215,7 @@ const PACK = { t: 'pack', c: 0x6b4a2f, glow: 0xffd77a };
 const MODELS = {
   // ----- heroes: a night-watch troupe in festival and travel clothes -----
   akari: { // attacker: fox spirit swordsman with a flame-tipped tail ("ホムラ")
-    P: { tail: 0.75 },
+    P: { tail: 0.75, headR: 0.3, thigh: 0.36, shin: 0.34, torso: 0.5, upper: 0.28, fore: 0.26, shoulderW: 0.23 },
     colors: { body: 0xc8361e, skin: 0xf0a050, arm: 0xc8361e, fore: 0xf0a050, leg: 0x23253a, shin: 0xf6efe0, foot: 0x3a2618, belt: 0x1b1612, hand: 0xf6efe0, tail: 0xf0a050 },
     head: [{ t: 'pointyEars', c: 0xf0a050, c2: 0xfff1dc, w: 0.28, h: 0.8 }, { t: 'snout', c: 0xfff1dc, w: 0.3, l: 1.2 }, { t: 'brows', c: 0xc8361e, ang: -0.35 }, { t: 'hachimaki', c: 0xf6f1e6 }],
     body: [PACK, { t: 'happi', c: 0xc8361e, trim: 0xf6f1e6 }],
@@ -1182,7 +1223,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'katana' }, { bone: 'tailTip', t: 'flame', c: 0xffb040, s: 1.2 }],
   },
   iwao: { // tank: tanuki guardian in drum armour ("ドンベエ")
-    P: { bodyW: 0.32, bodyD: 0.26, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.26, shin: 0.24, torso: 0.5, headR: 0.36, belly: 1.15, tail: 0.5, foot: [0.14, 0.09, 0.22] },
+    P: { bodyW: 0.34, bodyD: 0.3, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.16, shin: 0.14, torso: 0.36, headR: 0.4, belly: 1.25, upper: 0.18, fore: 0.16, tail: 0.5, foot: [0.14, 0.09, 0.22] }, scale: 0.92,
     colors: { body: 0x2f3f62, skin: 0x8a6a4a, arm: 0x5a4030, fore: 0x5a4030, leg: 0x3a2a20, shin: 0x3a2a20, foot: 0x2b1d14, belt: 0xd9b44a, hand: 0x3a2a20, tail: 0x7a5a3a },
     head: [{ t: 'roundEars', c: 0x5a4030 }, { t: 'patches', c: 0x2a1e16 }, { t: 'snout', c: 0xe8d8c0, w: 0.3, l: 0.9, y: 0.22 }, { t: 'crest', c: 0xd9b44a }],
     body: [PACK, { t: 'pads', c: 0x2f3f62 }, { t: 'belly', c: 0xe8d8c0 }],
@@ -1190,7 +1231,7 @@ const MODELS = {
     props: [{ bone: 'handL', t: 'taiko' }, { bone: 'handR', t: 'kine' }],
   },
   mint: { // healer: river kappa with a water dish ("サラ")
-    P: { bodyW: 0.21, bodyD: 0.18, headR: 0.37, thigh: 0.27, shin: 0.26 },
+    P: { bodyW: 0.22, bodyD: 0.19, headR: 0.38, thigh: 0.2, shin: 0.18, torso: 0.34, upper: 0.19, fore: 0.17 }, scale: 0.88,
     colors: { body: 0x4fae7a, skin: 0x7ad09a, arm: 0x7ad09a, fore: 0x7ad09a, leg: 0x7ad09a, shin: 0x7ad09a, foot: 0x4f9e6a, hand: 0x7ad09a, belt: 0xf2c84a },
     head: [{ t: 'dish', c: 0xeaf6ff, c2: 0x9fd0e8, hair: 0x2a6a4a }, { t: 'beak', c: 0xf2c84a }, { t: 'blush', c: 0xff9ab0 }],
     body: [PACK, { t: 'shell', c: 0x2f7a4f, c2: 0xd9c49a }, { t: 'belly', c: 0xf0e8b8 }],
@@ -1198,7 +1239,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'gohei' }],
   },
   sora: { // ranger: young tengu archer with little black wings ("テンジ")
-    P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.33, shin: 0.31, torso: 0.44, headR: 0.34, shoulderW: 0.21 },
+    P: { bodyW: 0.19, bodyD: 0.15, thigh: 0.42, shin: 0.4, torso: 0.56, headR: 0.27, shoulderW: 0.24, upper: 0.3, fore: 0.28 }, scale: 1.1,
     colors: { body: 0xf6f1e6, skin: 0xd8463a, arm: 0xf6f1e6, fore: 0xd8463a, leg: 0x2a2440, shin: 0x2a2440, foot: 0x8a5a2e, belt: 0x4a3270, hand: 0xd8463a },
     head: [{ t: 'cap', c: 0xf6f1e6, cover: 0.45, s: 1.06 }, { t: 'longnose', c: 0xd8463a, l: 0.8 }, { t: 'tokin', c: 0x1b1612 }, { t: 'brows', c: 0xf6f1e6, ang: -0.4 }],
     body: [PACK, { t: 'happi', c: 0x4a3270, trim: 0xd9b44a }, { t: 'wings', c: 0x1b1612 }],
@@ -1206,7 +1247,7 @@ const MODELS = {
     props: [{ bone: 'handL', t: 'yumi' }],
   },
   hayate: { // swift attacker: wind weasel with twin sickles ("カマチ")
-    P: { bodyW: 0.18, bodyD: 0.15, thigh: 0.31, shin: 0.29, headR: 0.33, armR: 0.055, legR: 0.065, tail: 0.85 },
+    P: { bodyW: 0.18, bodyD: 0.2, thigh: 0.2, shin: 0.18, torso: 0.58, headR: 0.29, armR: 0.055, legR: 0.065, upper: 0.24, fore: 0.22, tail: 0.55 }, lean: 0.3,
     colors: { body: 0x1f4a4a, skin: 0xd8b07a, arm: 0xd8b07a, fore: 0xd8b07a, leg: 0x1a2f36, shin: 0xd8b07a, foot: 0xd8b07a, belt: 0xd9b44a, hand: 0xd8b07a, tail: 0xd8b07a },
     head: [{ t: 'roundEars', c: 0xd8b07a, s: 0.18 }, { t: 'snout', c: 0xfff1dc, w: 0.26, l: 1.3 }, { t: 'scarf', c: 0xc8361e }, { t: 'brows', c: 0x6a4a2a, ang: -0.4 }],
     body: [PACK, { t: 'belly', c: 0xfff1dc }],
@@ -1214,7 +1255,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'sickle' }, { bone: 'handL', t: 'sickle' }],
   },
   gou: { // grappler tank: young blue oni with big gauntlets ("アオジ")
-    P: { bodyW: 0.31, bodyD: 0.23, shoulderW: 0.31, armR: 0.1, legR: 0.1, handR: 0.15, thigh: 0.27, shin: 0.25, torso: 0.5, headR: 0.34, belly: 1.08, foot: [0.14, 0.09, 0.22] },
+    P: { bodyW: 0.36, bodyD: 0.26, shoulderW: 0.36, armR: 0.12, legR: 0.11, handR: 0.17, thigh: 0.3, shin: 0.28, torso: 0.6, headR: 0.3, upper: 0.32, fore: 0.3, belly: 1.08, foot: [0.15, 0.1, 0.24] }, scale: 1.15,
     colors: { body: 0x4a7ac8, skin: 0x5a8ad8, arm: 0x5a8ad8, fore: 0x5a8ad8, leg: 0x4a7ac8, shin: 0x4a7ac8, foot: 0x2a3a6a, belt: 0x1b1612, hand: 0x6b4a2f },
     head: [{ t: 'cap', c: 0xf2c84a, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0xf2c84a, n: 3 }, { t: 'horns', c: 0xf6efe0, w: 0.15, h: 0.55, x: 0.4, y: 0.88, ang: 0.2 }, { t: 'mouth', c: 0x2a1a3a, w: 0.22, h: 0.35 }, { t: 'fangs' }],
     body: [PACK, { t: 'tiger' }, { t: 'tasuki', c: 0xc8361e }],
@@ -1222,20 +1263,21 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'fist' }, { bone: 'handL', t: 'fist' }],
   },
   lulu: { // healer: long-necked lantern-light girl with a bell ("ノビコ")
-    P: { bodyW: 0.19, bodyD: 0.16, headR: 0.36, thigh: 0.27, shin: 0.26, neck: 0.34, armR: 0.06 },
+    P: { bodyW: 0.18, bodyD: 0.15, headR: 0.28, thigh: 0.4, shin: 0.38, torso: 0.5, neck: 0.42, armR: 0.055, upper: 0.28, fore: 0.26 }, scale: 1.05,
     colors: { body: 0xe07aa8, skin: 0xfff0e6, arm: 0xe07aa8, fore: 0xfff0e6, leg: 0xe07aa8, shin: 0xfff0e6, foot: 0x8a2a4a, hand: 0xfff0e6, belt: 0xf2c84a },
     head: [{ t: 'cap', c: 0x1b1612, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0x1b1612 }, { t: 'longhair', c: 0x1b1612, h: 1.2 }, { t: 'blush', c: 0xff8fb8 }],
     body: [PACK, { t: 'longneck', c: 0xfff0e6 }, { t: 'hakama', c: 0xe07aa8, flare: 1.5, h: 0.42 }, { t: 'obiBow', c: 0xf2c84a }],
     eyes: { n: 2, y: -0.04, x: 0.35, size: 0.17, color: 0x8a1a5a, tall: 1.3, white: 0xfffbe8 },
     props: [{ bone: 'handR', t: 'bell' }],
   },
-  yuki: { // snow ranger: snow-spirit child with ice hairpin and fan ("ユキメ")
-    P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.31, shin: 0.3, headR: 0.35 },
-    colors: { body: 0xf4f8ff, skin: 0xcfe6ff, arm: 0xf4f8ff, fore: 0xcfe6ff, leg: 0xdfeeff, shin: 0xcfe6ff, foot: 0x6aaee8, belt: 0x6aaee8, hand: 0xcfe6ff },
-    head: [{ t: 'cap', c: 0xffffff, cover: 0.6, s: 1.09 }, { t: 'bangs', c: 0xffffff }, { t: 'longhair', c: 0xffffff, h: 2.2 }, { t: 'hairpin', c: 0x8fd8ff }, { t: 'blush', c: 0xa8c8ff }],
-    body: [PACK, { t: 'hakama', c: 0xdfeeff, flare: 1.7, h: 0.5 }, { t: 'obiBow', c: 0x6aaee8 }],
-    eyes: { n: 2, y: -0.05, x: 0.35, size: 0.17, color: 0x2a6fb0, white: 0xf4fbff },
+  yuki: { // snow ranger: a tiny floating snow-spirit child in a round snowball hood ("ユキメ")
+    P: { bodyW: 0.2, bodyD: 0.18, thigh: 0.12, shin: 0.1, torso: 0.3, headR: 0.36, upper: 0.17, fore: 0.15 }, scale: 0.82,
+    colors: { body: 0xcfe8ff, skin: 0xf4fbff, arm: 0xcfe8ff, fore: 0xf4fbff, leg: 0xcfe8ff, shin: 0xf4fbff, foot: 0x8fc8f0, belt: 0x5aa0e0, hand: 0xf4fbff },
+    head: [{ t: 'cap', c: 0xffffff, cover: 0.46, s: 1.1 }, { t: 'bangs', c: 0xffffff }, { t: 'hairpin', c: 0x8fd8ff }, { t: 'blush', c: 0xa8c8ff }],
+    body: [PACK, { t: 'skirt', c: 0x9ccff6, flare: 1.9, h: 0.3 }],
+    eyes: { n: 2, y: -0.06, x: 0.33, size: 0.16, color: 0x1f4f90, white: 0xf4fbff },
     props: [{ bone: 'handR', t: 'fan', c: 0xdff4ff }],
+    style: 'ghost',
   },
   // ----- yokai of the night town (all original designs) -----
   kemurin: { // paper-lantern ghost (shown as "ボンボリ")
@@ -1325,18 +1367,18 @@ const HEROES = {
     desc: '狐火をまとう刀使いの狐。素早い連続斬りで切りこむ。', skill: 'ほむら突き', special: 'ぐれんつむじ', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
   iwao: { name: 'ドンベエ', skillDesc: '敵を引きつけ、受けるダメージを大きく減らす', specialDesc: '地面をゆらして敵を気絶させ、仲間に守りの壁を張る', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
     desc: '太鼓のよろいを着た狸。敵を引きつけて仲間を守る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
-  mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.45,
+  mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.42,
     desc: '頭の皿に水をたたえた河童。光の玉と回復で隊を支える。', skill: 'みどりのわ', special: 'ひだまりのいのり', skillCd: 13, rangeAI: 7.5, ai: 'healer' },
   sora: { name: 'テンジ', skillDesc: '一直線の敵をまとめて射ぬく', specialDesc: '敵の群れに光の矢を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
     desc: '黒い羽を持つ若い天狗。遠くから矢を射ち続ける。', skill: 'つらぬき矢', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
   hayate: { name: 'カマチ', skillDesc: '敵の背後に回りこんで大きく斬る', specialDesc: '敵から敵へ飛びまわって斬りまくる', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
     desc: 'つむじ風に乗る鎌いたち。二丁の鎌で背後を取る。', skill: '影ぬい', special: 'せんぷうらんぶ', skillCd: 6, rangeAI: 1.9, ai: 'melee' },
-  gou: { name: 'アオジ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.58,
+  gou: { name: 'アオジ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.62,
     desc: '大きなこぶしの青鬼の子。体当たりで敵をはね飛ばす。', skill: 'ぶちかまし', special: 'いわくだき', skillCd: 10, rangeAI: 2.2, ai: 'tank' },
   lulu: { name: 'ノビコ', skillDesc: '仲間全員にバリアを張る', specialDesc: '敵を眠らせ、仲間全員を回復する', role: 'ヒーラー', color: '#e86aa8', hp: 1000, atk: 36, spd: 6.0, radius: 0.45,
     desc: '首がのびる鈴の娘。鈴の音で攻撃し、仲間にバリアを張る。', skill: 'まもりの鈴', special: 'ねむりの音色', skillCd: 12, rangeAI: 5.0, ai: 'healer' },
-  yuki: { name: 'ユキメ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.45,
-    desc: '雪の精の子。扇で雪玉を飛ばし、敵を凍えさせる。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
+  yuki: { name: 'ユキメ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.4,
+    desc: 'ふわふわ浮かぶ小さな雪ん子。扇で雪玉を飛ばし、敵を凍えさせる。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
 };
 const HERO_ORDER = ['akari', 'iwao', 'mint', 'sora', 'hayate', 'gou', 'lulu', 'yuki'];
 const DEFAULT_PARTY = ['akari', 'iwao', 'mint', 'sora'];
@@ -1346,20 +1388,20 @@ const ENEMIES = {
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
   kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
-  raigou: { name: '雷鼓将ライゴウ', hp: 76000, atk: 215, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
-  yasha: { name: '朱鬼丸シュキマル', hp: 88000, atk: 245, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
+  raigou: { name: '雷鼓将ライゴウ', hp: 88000, atk: 230, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
+  yasha: { name: '朱鬼丸シュキマル', hp: 118000, atk: 300, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };
 // bosses you can choose to fight, with how hard they are and what they do
 const BOSSES = {
-  kurayami: { stars: 2, stage: 'town', title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
+  kurayami: { stars: 2, rec: 1, stage: 'town', title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
     moves: ['爪のなぎはらい', 'やみの流れ星', '回転ビーム', 'カゲ武者よび'], mat: 'crystal', mat2: 'horn',
     patterns: { 1: ['sweep', 'slam', 'ring', 'orbs', 'charge'], 2: ['sweep', 'slam', 'ring', 'orbs', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp'],
       3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'] } },
-  raigou: { stars: 3, stage: 'peak', title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
+  raigou: { stars: 3, rec: 8, stage: 'peak', title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
     moves: ['落雷', '太鼓の衝撃波', '金槌の突進', '雷の嵐'], mat: 'bolt', mat2: 'horn',
     patterns: { 1: ['sweep', 'thunder', 'drumring', 'charge', 'slam'], 2: ['sweep', 'thunder', 'drumring', 'charge', 'slam', 'cross', 'orbs', 'warp', 'thunderAll'],
       3: ['thunder', 'drumring', 'charge', 'cross', 'storm', 'thunderAll', 'beam', 'combo', 'warp'] } },
-  yasha: { stars: 5, stage: 'keep', title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
+  yasha: { stars: 5, rec: 18, stage: 'keep', title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
     moves: ['居合い一閃', '三連居合い', '刃の雨', '紅蓮の波', '影分身'], mat: 'blade', mat2: 'horn',
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
@@ -3590,11 +3632,89 @@ class Online {
 MirrorGame.prototype.swapNext = function () { const o = this.ui && this.ui.app.online; if (o) o.requestSwap(null); return true; };
 MirrorGame.prototype.swapTo = function (h) { const o = this.ui && this.ui.app.online; if (o && h && h !== this.player) o.requestSwap(h); return true; };
 
+// ===== friends (link-only version): a fixed code per record, invites sent straight to a friend's open game =====
+// Each open game listens on "lantern-tai-fr-<code>". A friend is "online" when that id answers.
+// Nothing is stored on a server: the list lives in the record on this phone.
+const FR_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+class Friends {
+  constructor(app) { this.app = app; this.peer = null; this.status = {}; this.code = null; this.invite = null; }
+  available() { return STANDALONE && typeof window !== 'undefined' && !!window.Peer; }
+  myCode() { let c = store.get('fcode', ''); if (!/^[A-Z2-9]{6}$/.test(c)) { c = ''; for (let i = 0; i < 6; i++) c += FR_ALPHA[Math.floor(Math.random() * FR_ALPHA.length)]; store.set('fcode', c); } return c; }
+  list() { const l = store.get('friends', []); return Array.isArray(l) ? l.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)) : []; }
+  myName() { return cleanName((Accounts.current() || {}).name) || 'プレイヤー'; }
+  add(code, name, quiet) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z2-9]{6}$/.test(code)) return '6文字のフレンドコードを入れてください。';
+    if (code === this.myCode()) return 'それはあなた自身のコードです。';
+    const l = this.list(); const f = l.find(x => x.code === code);
+    if (f) { if (name && cleanName(name)) { f.name = cleanName(name); store.set('friends', l); } return quiet ? '' : 'もうフレンドです。'; }
+    if (l.length >= 30) return 'フレンドは30人までです。';
+    l.push({ code, name: cleanName(name) || 'フレンド' + code.slice(0, 2) }); store.set('friends', l);
+    if (!quiet) this.say(code, { t: 'hello' }); // let them add you back
+    return '';
+  }
+  remove(code) { store.set('friends', this.list().filter(f => f.code !== code)); delete this.status[code]; }
+  shareUrl() { return location.origin + location.pathname + '?friend=' + this.myCode() + '&n=' + encodeURIComponent(this.myName()); }
+  // listen for pings, hellos and invites while the game is open
+  listen() {
+    if (!this.available()) return;
+    const code = this.myCode(); if (this.peer && this.code === code) return;
+    this.stop(); this.code = code;
+    try { // the friend feature must never stop the game from starting
+      const p = this.peer = new window.Peer('lantern-tai-fr-' + code, { debug: 0 });
+      p.on('connection', c => { c.on('data', m => this.onMsg(c, m)); c.on('error', () => {}); });
+      p.on('error', e => { if (e && e.type === 'unavailable-id') this.busy = true; });
+      p.on('disconnected', () => { if (this.peer === p) { try { p.reconnect(); } catch (e) {} } });
+    } catch (e) { this.peer = null; }
+  }
+  stop() { if (this.peer) { try { this.peer.destroy(); } catch (e) {} } this.peer = null; this.code = null; this.busy = false; }
+  onMsg(c, m) {
+    if (!m || typeof m !== 'object') return;
+    const from = m.from && /^[A-Z2-9]{6}$/.test(m.from.code) ? { code: m.from.code, name: cleanName(m.from.name) || 'フレンド' } : null;
+    if (m.t === 'ping') { try { c.send({ t: 'pong', name: this.myName(), playing: this.app.mode === 'play' || this.app.mode === 'mirror' }); } catch (e) {} return; }
+    if (!from) return;
+    if (m.t === 'hello') { const known = this.list().some(f => f.code === from.code); this.add(from.code, from.name, true); if (!known) this.app.ui.banner(from.name + ' とフレンドになりました', 'small'); this.app.ui.renderFriends && this.app.ui.renderFriends(); }
+    if (m.t === 'invite' && /^\d{4}$/.test(String(m.room))) {
+      if (!this.list().some(f => f.code === from.code)) return; // only friends can invite
+      this.invite = { from, room: String(m.room) }; this.app.ui.showInvite(this.invite);
+    }
+  }
+  // open a short connection to a friend's game and send one message; resolves with their answer or null
+  say(code, msg, timeout = 6000) {
+    return new Promise(res => {
+      if (!this.available()) { res(null); return; }
+      let done = false, temp = null; const fin = v => { if (done) return; done = true; clearTimeout(tm); try { c && c.close(); } catch (e) {} if (temp) setTimeout(() => { try { temp.destroy(); } catch (e) {} }, 300); res(v); };
+      const tm = setTimeout(() => fin(null), timeout);
+      let c = null;
+      const go = peer => { try { c = peer.connect('lantern-tai-fr-' + code, { reliable: true, serialization: 'json' }); } catch (e) { fin(null); return; }
+        c.on('open', () => { try { c.send(Object.assign({ from: { code: this.myCode(), name: this.myName() } }, msg)); } catch (e) {} if (msg.t !== 'ping') setTimeout(() => fin(true), 400); });
+        c.on('data', m => { if (m && m.t === 'pong') fin(m); });
+        c.on('error', () => fin(null));
+        peer.on('error', e => { if (e && (e.type === 'peer-unavailable')) fin(null); }); };
+      try {
+        if (this.peer && this.peer.open !== false && !this.busy) go(this.peer);
+        else { temp = new window.Peer({ debug: 0 }); temp.on('open', () => go(temp)); temp.on('error', () => fin(null)); }
+      } catch (e) { fin(null); }
+    });
+  }
+  async check(code) { this.status[code] = 'checking'; const r = await this.say(code, { t: 'ping' }, 5000); this.status[code] = r ? (r.playing ? 'playing' : 'online') : 'offline';
+    if (r && r.name) this.add(code, r.name, true); return this.status[code]; }
+  checkAll() { return Promise.all(this.list().map(f => this.check(f.code))); }
+  // make a room, then send its code to the friend's open game
+  async inviteFriend(code) {
+    const on = this.app.online;
+    if (!on.named) { on.open(); await on.host(); }
+    if (!on.named || on.role !== 'host') return 'ルームを作れませんでした。';
+    const ok = await this.say(code, { t: 'invite', room: on.code });
+    return ok ? '' : 'とどきませんでした。相手がランタン隊を開いているか確かめてください。';
+  }
+}
+
 // ===== browser UI: HUD, touch controls, menus =====
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends'];
 const SAVE_VER = 3;
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
@@ -3603,7 +3723,8 @@ function mergeSave(a, b) {
   if (Array.isArray(b.items)) o.items = [...new Set([...(a.items || []), ...b.items])].filter(id => GEAR[id]);
   if (b.mats && !a.mats) o.mats = b.mats;
   if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
-  for (const k of ['equip', 'party', 'boss']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  for (const k of ['equip', 'party', 'boss', 'fcode']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  if (Array.isArray(b.friends)) { const have = new Set((a.friends || []).map(f => f.code)); o.friends = [...(a.friends || []), ...b.friends.filter(f => f && !have.has(f.code))]; }
   return o;
 }
 const store = {
@@ -3657,6 +3778,7 @@ const Accounts = {
     if (Array.isArray(o.data.party)) d.party = o.data.party.filter(k => HEROES[k]).slice(0, 4);
     if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
     if (BOSSES[o.data.boss]) d.boss = o.data.boss;
+    if (Array.isArray(o.data.friends)) d.friends = o.data.friends.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)).slice(0, 30).map(f => ({ code: f.code, name: cleanName(f.name) || 'フレンド' }));
     if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
     const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
@@ -3708,6 +3830,23 @@ class UI {
       if (this.acctDel !== id) { this.acctDel = id; $('acctMsg').textContent = 'もう一度押すと、この名前の記録がすべて消えます。'; this.renderAcct(); return; }
       Accounts.remove(id); this.acctDel = null; $('acctMsg').textContent = '記録を消しました。'; this.app.loadAccount(); this.renderAcct(); }));
   }
+  // ---------- friends ----------
+  openFriends() { const F = this.app.friends; $('frOff').classList.toggle('hide', F.available()); $('frOn').classList.toggle('hide', !F.available()); $('frCheck').classList.toggle('hide', !F.available());
+    $('frMsg').textContent = ''; $('friends').classList.remove('hide'); if (F.available()) { F.listen(); this.renderFriends(); F.checkAll().then(() => this.renderFriends()); this.renderFriends(); } }
+  renderFriends() { const F = this.app.friends; if (!F.available() || $('friends').classList.contains('hide')) return;
+    $('frCode').textContent = F.myCode();
+    const label = { online: 'ゲームを開いています', playing: 'あそんでいます', offline: 'ゲームを閉じています', checking: 'たしかめ中…' };
+    const l = F.list();
+    $('frList').innerHTML = l.length ? l.map(f => { const st = F.status[f.code] || 'checking';
+      return `<div class="frow"><span class="dot ${st}"></span><div><b>${esc(f.name)}</b><small>${f.code}・${label[st]}</small></div><button class="ghost" data-inv="${f.code}" ${st === 'offline' ? 'disabled' : ''}>招待</button><button class="ghost" data-rm="${f.code}">${this.frDel === f.code ? '本当に消す' : '消す'}</button></div>`; }).join('')
+      : '<p class="note" style="margin:6px 0">まだフレンドがいません。相手のコードを入れるか、あなたのコードを送ってください。</p>';
+    $('frList').querySelectorAll('[data-inv]').forEach(b => b.addEventListener('click', async () => { Sound.play('ui'); $('frMsg').textContent = '招待を送っています…';
+      const err = await F.inviteFriend(b.dataset.inv); $('friends').classList.add('hide');
+      if (err) { this.banner(err, 'small'); } else this.banner('招待を送りました。相手の参加を待っています', 'small'); }));
+    $('frList').querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); const c = b.dataset.rm;
+      if (this.frDel !== c) { this.frDel = c; this.renderFriends(); return; } this.frDel = null; F.remove(c); this.renderFriends(); }));
+  }
+  showInvite(inv) { $('invText').textContent = `${inv.from.name} さんから、いっしょに遊ぼうと招待が届きました（ルーム ${inv.room}）。`; $('invite').classList.remove('hide'); Sound.play('win'); }
   // ---------- control settings ----------
   openCtl() { this.renderCtl(); $('ctlSet').classList.remove('hide');
     // show the controls behind the settings so changes can be seen
@@ -3720,22 +3859,26 @@ class UI {
     $('ctlPos').classList.toggle('dim', c.mode !== 'fixed');
     $('ctlHelp').textContent = c.mode === 'fixed' ? '固定式: スティックはいつも同じ場所。画面の左側を触ると動かせます。' : '移動式: 画面の左側の触った場所にスティックが出ます。'; }
   // ---------- bosses ----------
-  bossLabel(k) { const b = BOSSES[k] || BOSSES.kurayami; return `相手<b>${'★'.repeat(b.stars)}</b>`; }
+  // how strong a boss is, as the level the team should be: compared with the team's average level
+  teamLv() { const p = this.app.party.length ? this.app.party : DEFAULT_PARTY; return Math.round(p.reduce((s, k) => s + levelOf(k).lv, 0) / p.length); }
+  recInfo(k) { const b = BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
+    return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
+  bossLabel(k) { const r = this.recInfo(k); return `相手<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
   markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
   openBoss(from) { this.bossFrom = from || 'select'; this.bossPick = from === 'online' ? this.app.online.boss : this.app.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
   renderBoss() {
     const k = this.bossPick, b = BOSSES[k], e = ENEMIES[k];
-    $('bossList').innerHTML = BOSS_ORDER.map(x => `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i>${'★'.repeat(BOSSES[x].stars)}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`).join('');
+    $('bossList').innerHTML = BOSS_ORDER.map(x => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`; }).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
-    const diff = ['', 'やさしい', 'ふつう', 'むずかしい', 'とてもむずかしい', 'さいきょう'][b.stars];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
+    const r = this.recInfo(k);
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
   }
   closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
   markCard() {
     const A = this.app;
     $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.classList.toggle('focus', c.dataset.k === A.focus); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? '先頭' : '隊員'); });
-    this.renderInfo(A.focus);
+    this.renderInfo(A.focus); if ($('bossBtn')) this.markBoss();
     const slots = [0, 1, 2, 3].map(i => { const k = A.party[i]; if (!k) return `<button class="slot" disabled>あき</button>`; const h = HEROES[k];
       return `<button class="slot f ${i === 0 ? 'lead' : ''}" data-k="${k}" style="--c:${h.color}">${h.name}</button>`; }).join('');
     $('slots').innerHTML = slots;
@@ -3844,6 +3987,20 @@ class UI {
     tap('equipBtn', () => this.openEquip());
     tap('equipClose', () => { $('equip').classList.add('hide'); this.closeModalStage(); if (A.mode === 'select') this.markCard(); });
     tap('acctBtn', () => this.openAcct());
+    tap('friendBtn', () => this.openFriends());
+    tap('frClose', () => $('friends').classList.add('hide'));
+    tap('frCheck', () => { this.app.friends.checkAll().then(() => this.renderFriends()); this.renderFriends(); });
+    tap('frAddBtn', () => { const err = this.app.friends.add($('frAdd').value); $('frMsg').textContent = err || 'フレンドに追加しました。相手のフレンド一覧にもあなたが入ります（相手がゲームを開いているとき）。';
+      if (!err) { $('frAdd').value = ''; this.app.friends.checkAll().then(() => this.renderFriends()); } this.renderFriends(); });
+    tap('frShare', () => { const url = this.app.friends.shareUrl(), code = this.app.friends.myCode();
+      const t = `ランタン隊のフレンドコード: ${code}`;
+      if (navigator.share) navigator.share({ title: 'ランタン隊', text: t, url }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(t + ' ' + url).then(() => { $('frMsg').textContent = 'コードとリンクをコピーしました。'; }, () => {}); });
+    tap('invJoin', () => { const inv = this.app.friends.invite; $('invite').classList.add('hide'); if (!inv) return;
+      const on = this.app.online; if (this.app.mode === 'play' || this.app.mode === 'mirror') this.app.toTitle();
+      const go = () => { on.open(); $('onCode').value = inv.room; on.join(inv.room); };
+      if (on.named) on.leave().then(go); else go(); });
+    tap('invLater', () => $('invite').classList.add('hide'));
     for (const id of ['ctlBtn', 'ctlBtn2']) tap(id, () => this.openCtl());
     tap('ctlClose', () => { $('ctlSet').classList.add('hide'); $('ctlDemo').classList.add('hide'); $('ctl').classList.remove('demo'); if (A.mode !== 'play' && A.mode !== 'mirror') { $('ctl').classList.add('hide'); } });
     tap('ctlReset', () => { this.cs = { mode: 'float', size: 1, x: 90, y: 110, btn: 1 }; store.set('ctl', this.cs); this.applyCtl(); this.renderCtl(); });
@@ -4212,6 +4369,7 @@ class App {
     this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
+    this.friends = new Friends(this);
     this.onResize(); addEventListener('resize', () => this.onResize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.paused && !this.online.active) this.pause(true); });
     this.last = performance.now();
@@ -4228,6 +4386,12 @@ class App {
     this.toTitle();
     const invited = STANDALONE && /[?&]room=\d{4}/.test(location.search);
     if (!invited) this.ui.openAcct();
+    // listen for friends' invites while the game is open; a friend link (?friend=CODE) adds that friend
+    if (this.friends.available()) {
+      this.friends.listen();
+      const fm = /[?&]friend=([A-Z2-9]{6})/i.exec(location.search), nm = /[?&]n=([^&]*)/.exec(location.search);
+      if (fm) { let n = ''; try { n = decodeURIComponent(nm ? nm[1] : ''); } catch (e) {} const err = this.friends.add(fm[1], n); if (!err) this.ui.banner((cleanName(n) || 'フレンド') + ' をフレンドに追加しました', 'small'); }
+    }
     if (STANDALONE) {
       $('onHow').textContent = '1台が「ルームを作る」を押して、出てきた招待リンクを友だちに送ります。友だちはそのリンクを開くだけで参加できます。コードを入れて参加することもできます。';
       const m = /[?&]room=(\d{4})/.exec(location.search);
@@ -4242,6 +4406,7 @@ class App {
     this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
     this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
     if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
+    if (this.friends && this.friends.available()) this.friends.listen(); // each record has its own friend code
   }
   setMuted(m, quiet) { Sound.setMuted(m); this.ui.setMuteLabel(m); store.set('muted', m); }
   onResize() {

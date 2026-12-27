@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends'];
 const SAVE_VER = 3;
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
@@ -11,7 +11,8 @@ function mergeSave(a, b) {
   if (Array.isArray(b.items)) o.items = [...new Set([...(a.items || []), ...b.items])].filter(id => GEAR[id]);
   if (b.mats && !a.mats) o.mats = b.mats;
   if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
-  for (const k of ['equip', 'party', 'boss']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  for (const k of ['equip', 'party', 'boss', 'fcode']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  if (Array.isArray(b.friends)) { const have = new Set((a.friends || []).map(f => f.code)); o.friends = [...(a.friends || []), ...b.friends.filter(f => f && !have.has(f.code))]; }
   return o;
 }
 const store = {
@@ -65,6 +66,7 @@ const Accounts = {
     if (Array.isArray(o.data.party)) d.party = o.data.party.filter(k => HEROES[k]).slice(0, 4);
     if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
     if (BOSSES[o.data.boss]) d.boss = o.data.boss;
+    if (Array.isArray(o.data.friends)) d.friends = o.data.friends.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)).slice(0, 30).map(f => ({ code: f.code, name: cleanName(f.name) || 'フレンド' }));
     if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
     const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
@@ -116,6 +118,23 @@ class UI {
       if (this.acctDel !== id) { this.acctDel = id; $('acctMsg').textContent = 'もう一度押すと、この名前の記録がすべて消えます。'; this.renderAcct(); return; }
       Accounts.remove(id); this.acctDel = null; $('acctMsg').textContent = '記録を消しました。'; this.app.loadAccount(); this.renderAcct(); }));
   }
+  // ---------- friends ----------
+  openFriends() { const F = this.app.friends; $('frOff').classList.toggle('hide', F.available()); $('frOn').classList.toggle('hide', !F.available()); $('frCheck').classList.toggle('hide', !F.available());
+    $('frMsg').textContent = ''; $('friends').classList.remove('hide'); if (F.available()) { F.listen(); this.renderFriends(); F.checkAll().then(() => this.renderFriends()); this.renderFriends(); } }
+  renderFriends() { const F = this.app.friends; if (!F.available() || $('friends').classList.contains('hide')) return;
+    $('frCode').textContent = F.myCode();
+    const label = { online: 'ゲームを開いています', playing: 'あそんでいます', offline: 'ゲームを閉じています', checking: 'たしかめ中…' };
+    const l = F.list();
+    $('frList').innerHTML = l.length ? l.map(f => { const st = F.status[f.code] || 'checking';
+      return `<div class="frow"><span class="dot ${st}"></span><div><b>${esc(f.name)}</b><small>${f.code}・${label[st]}</small></div><button class="ghost" data-inv="${f.code}" ${st === 'offline' ? 'disabled' : ''}>招待</button><button class="ghost" data-rm="${f.code}">${this.frDel === f.code ? '本当に消す' : '消す'}</button></div>`; }).join('')
+      : '<p class="note" style="margin:6px 0">まだフレンドがいません。相手のコードを入れるか、あなたのコードを送ってください。</p>';
+    $('frList').querySelectorAll('[data-inv]').forEach(b => b.addEventListener('click', async () => { Sound.play('ui'); $('frMsg').textContent = '招待を送っています…';
+      const err = await F.inviteFriend(b.dataset.inv); $('friends').classList.add('hide');
+      if (err) { this.banner(err, 'small'); } else this.banner('招待を送りました。相手の参加を待っています', 'small'); }));
+    $('frList').querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); const c = b.dataset.rm;
+      if (this.frDel !== c) { this.frDel = c; this.renderFriends(); return; } this.frDel = null; F.remove(c); this.renderFriends(); }));
+  }
+  showInvite(inv) { $('invText').textContent = `${inv.from.name} さんから、いっしょに遊ぼうと招待が届きました（ルーム ${inv.room}）。`; $('invite').classList.remove('hide'); Sound.play('win'); }
   // ---------- control settings ----------
   openCtl() { this.renderCtl(); $('ctlSet').classList.remove('hide');
     // show the controls behind the settings so changes can be seen
@@ -128,22 +147,26 @@ class UI {
     $('ctlPos').classList.toggle('dim', c.mode !== 'fixed');
     $('ctlHelp').textContent = c.mode === 'fixed' ? '固定式: スティックはいつも同じ場所。画面の左側を触ると動かせます。' : '移動式: 画面の左側の触った場所にスティックが出ます。'; }
   // ---------- bosses ----------
-  bossLabel(k) { const b = BOSSES[k] || BOSSES.kurayami; return `相手<b>${'★'.repeat(b.stars)}</b>`; }
+  // how strong a boss is, as the level the team should be: compared with the team's average level
+  teamLv() { const p = this.app.party.length ? this.app.party : DEFAULT_PARTY; return Math.round(p.reduce((s, k) => s + levelOf(k).lv, 0) / p.length); }
+  recInfo(k) { const b = BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
+    return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
+  bossLabel(k) { const r = this.recInfo(k); return `相手<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
   markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
   openBoss(from) { this.bossFrom = from || 'select'; this.bossPick = from === 'online' ? this.app.online.boss : this.app.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
   renderBoss() {
     const k = this.bossPick, b = BOSSES[k], e = ENEMIES[k];
-    $('bossList').innerHTML = BOSS_ORDER.map(x => `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i>${'★'.repeat(BOSSES[x].stars)}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`).join('');
+    $('bossList').innerHTML = BOSS_ORDER.map(x => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`; }).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
-    const diff = ['', 'やさしい', 'ふつう', 'むずかしい', 'とてもむずかしい', 'さいきょう'][b.stars];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
+    const r = this.recInfo(k);
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
   }
   closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
   markCard() {
     const A = this.app;
     $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.classList.toggle('focus', c.dataset.k === A.focus); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? '先頭' : '隊員'); });
-    this.renderInfo(A.focus);
+    this.renderInfo(A.focus); if ($('bossBtn')) this.markBoss();
     const slots = [0, 1, 2, 3].map(i => { const k = A.party[i]; if (!k) return `<button class="slot" disabled>あき</button>`; const h = HEROES[k];
       return `<button class="slot f ${i === 0 ? 'lead' : ''}" data-k="${k}" style="--c:${h.color}">${h.name}</button>`; }).join('');
     $('slots').innerHTML = slots;
@@ -252,6 +275,20 @@ class UI {
     tap('equipBtn', () => this.openEquip());
     tap('equipClose', () => { $('equip').classList.add('hide'); this.closeModalStage(); if (A.mode === 'select') this.markCard(); });
     tap('acctBtn', () => this.openAcct());
+    tap('friendBtn', () => this.openFriends());
+    tap('frClose', () => $('friends').classList.add('hide'));
+    tap('frCheck', () => { this.app.friends.checkAll().then(() => this.renderFriends()); this.renderFriends(); });
+    tap('frAddBtn', () => { const err = this.app.friends.add($('frAdd').value); $('frMsg').textContent = err || 'フレンドに追加しました。相手のフレンド一覧にもあなたが入ります（相手がゲームを開いているとき）。';
+      if (!err) { $('frAdd').value = ''; this.app.friends.checkAll().then(() => this.renderFriends()); } this.renderFriends(); });
+    tap('frShare', () => { const url = this.app.friends.shareUrl(), code = this.app.friends.myCode();
+      const t = `ランタン隊のフレンドコード: ${code}`;
+      if (navigator.share) navigator.share({ title: 'ランタン隊', text: t, url }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(t + ' ' + url).then(() => { $('frMsg').textContent = 'コードとリンクをコピーしました。'; }, () => {}); });
+    tap('invJoin', () => { const inv = this.app.friends.invite; $('invite').classList.add('hide'); if (!inv) return;
+      const on = this.app.online; if (this.app.mode === 'play' || this.app.mode === 'mirror') this.app.toTitle();
+      const go = () => { on.open(); $('onCode').value = inv.room; on.join(inv.room); };
+      if (on.named) on.leave().then(go); else go(); });
+    tap('invLater', () => $('invite').classList.add('hide'));
     for (const id of ['ctlBtn', 'ctlBtn2']) tap(id, () => this.openCtl());
     tap('ctlClose', () => { $('ctlSet').classList.add('hide'); $('ctlDemo').classList.add('hide'); $('ctl').classList.remove('demo'); if (A.mode !== 'play' && A.mode !== 'mirror') { $('ctl').classList.add('hide'); } });
     tap('ctlReset', () => { this.cs = { mode: 'float', size: 1, x: 90, y: 110, btn: 1 }; store.set('ctl', this.cs); this.applyCtl(); this.renderCtl(); });

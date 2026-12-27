@@ -3,7 +3,7 @@ const PACK = { t: 'pack', c: 0x6b4a2f, glow: 0xffd77a };
 const MODELS = {
   // ----- heroes: a night-watch troupe in festival and travel clothes -----
   akari: { // attacker: fox spirit swordsman with a flame-tipped tail ("ホムラ")
-    P: { tail: 0.75 },
+    P: { tail: 0.75, headR: 0.3, thigh: 0.36, shin: 0.34, torso: 0.5, upper: 0.28, fore: 0.26, shoulderW: 0.23 },
     colors: { body: 0xc8361e, skin: 0xf0a050, arm: 0xc8361e, fore: 0xf0a050, leg: 0x23253a, shin: 0xf6efe0, foot: 0x3a2618, belt: 0x1b1612, hand: 0xf6efe0, tail: 0xf0a050 },
     head: [{ t: 'pointyEars', c: 0xf0a050, c2: 0xfff1dc, w: 0.28, h: 0.8 }, { t: 'snout', c: 0xfff1dc, w: 0.3, l: 1.2 }, { t: 'brows', c: 0xc8361e, ang: -0.35 }, { t: 'hachimaki', c: 0xf6f1e6 }],
     body: [PACK, { t: 'happi', c: 0xc8361e, trim: 0xf6f1e6 }],
@@ -11,7 +11,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'katana' }, { bone: 'tailTip', t: 'flame', c: 0xffb040, s: 1.2 }],
   },
   iwao: { // tank: tanuki guardian in drum armour ("ドンベエ")
-    P: { bodyW: 0.32, bodyD: 0.26, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.26, shin: 0.24, torso: 0.5, headR: 0.36, belly: 1.15, tail: 0.5, foot: [0.14, 0.09, 0.22] },
+    P: { bodyW: 0.34, bodyD: 0.3, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.16, shin: 0.14, torso: 0.36, headR: 0.4, belly: 1.25, upper: 0.18, fore: 0.16, tail: 0.5, foot: [0.14, 0.09, 0.22] }, scale: 0.92,
     colors: { body: 0x2f3f62, skin: 0x8a6a4a, arm: 0x5a4030, fore: 0x5a4030, leg: 0x3a2a20, shin: 0x3a2a20, foot: 0x2b1d14, belt: 0xd9b44a, hand: 0x3a2a20, tail: 0x7a5a3a },
     head: [{ t: 'roundEars', c: 0x5a4030 }, { t: 'patches', c: 0x2a1e16 }, { t: 'snout', c: 0xe8d8c0, w: 0.3, l: 0.9, y: 0.22 }, { t: 'crest', c: 0xd9b44a }],
     body: [PACK, { t: 'pads', c: 0x2f3f62 }, { t: 'belly', c: 0xe8d8c0 }],
@@ -19,7 +19,7 @@ const MODELS = {
     props: [{ bone: 'handL', t: 'taiko' }, { bone: 'handR', t: 'kine' }],
   },
   mint: { // healer: river kappa with a water dish ("サラ")
-    P: { bodyW: 0.21, bodyD: 0.18, headR: 0.37, thigh: 0.27, shin: 0.26 },
+    P: { bodyW: 0.22, bodyD: 0.19, headR: 0.38, thigh: 0.2, shin: 0.18, torso: 0.34, upper: 0.19, fore: 0.17 }, scale: 0.88,
     colors: { body: 0x4fae7a, skin: 0x7ad09a, arm: 0x7ad09a, fore: 0x7ad09a, leg: 0x7ad09a, shin: 0x7ad09a, foot: 0x4f9e6a, hand: 0x7ad09a, belt: 0xf2c84a },
     head: [{ t: 'dish', c: 0xeaf6ff, c2: 0x9fd0e8, hair: 0x2a6a4a }, { t: 'beak', c: 0xf2c84a }, { t: 'blush', c: 0xff9ab0 }],
     body: [PACK, { t: 'shell', c: 0x2f7a4f, c2: 0xd9c49a }, { t: 'belly', c: 0xf0e8b8 }],
@@ -27,7 +27,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'gohei' }],
   },
   sora: { // ranger: young tengu archer with little black wings ("テンジ")
-    P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.33, shin: 0.31, torso: 0.44, headR: 0.34, shoulderW: 0.21 },
+    P: { bodyW: 0.19, bodyD: 0.15, thigh: 0.42, shin: 0.4, torso: 0.56, headR: 0.27, shoulderW: 0.24, upper: 0.3, fore: 0.28 }, scale: 1.1,
     colors: { body: 0xf6f1e6, skin: 0xd8463a, arm: 0xf6f1e6, fore: 0xd8463a, leg: 0x2a2440, shin: 0x2a2440, foot: 0x8a5a2e, belt: 0x4a3270, hand: 0xd8463a },
     head: [{ t: 'cap', c: 0xf6f1e6, cover: 0.45, s: 1.06 }, { t: 'longnose', c: 0xd8463a, l: 0.8 }, { t: 'tokin', c: 0x1b1612 }, { t: 'brows', c: 0xf6f1e6, ang: -0.4 }],
     body: [PACK, { t: 'happi', c: 0x4a3270, trim: 0xd9b44a }, { t: 'wings', c: 0x1b1612 }],
@@ -35,7 +35,7 @@ const MODELS = {
     props: [{ bone: 'handL', t: 'yumi' }],
   },
   hayate: { // swift attacker: wind weasel with twin sickles ("カマチ")
-    P: { bodyW: 0.18, bodyD: 0.15, thigh: 0.31, shin: 0.29, headR: 0.33, armR: 0.055, legR: 0.065, tail: 0.85 },
+    P: { bodyW: 0.18, bodyD: 0.2, thigh: 0.2, shin: 0.18, torso: 0.58, headR: 0.29, armR: 0.055, legR: 0.065, upper: 0.24, fore: 0.22, tail: 0.55 }, lean: 0.3,
     colors: { body: 0x1f4a4a, skin: 0xd8b07a, arm: 0xd8b07a, fore: 0xd8b07a, leg: 0x1a2f36, shin: 0xd8b07a, foot: 0xd8b07a, belt: 0xd9b44a, hand: 0xd8b07a, tail: 0xd8b07a },
     head: [{ t: 'roundEars', c: 0xd8b07a, s: 0.18 }, { t: 'snout', c: 0xfff1dc, w: 0.26, l: 1.3 }, { t: 'scarf', c: 0xc8361e }, { t: 'brows', c: 0x6a4a2a, ang: -0.4 }],
     body: [PACK, { t: 'belly', c: 0xfff1dc }],
@@ -43,7 +43,7 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'sickle' }, { bone: 'handL', t: 'sickle' }],
   },
   gou: { // grappler tank: young blue oni with big gauntlets ("アオジ")
-    P: { bodyW: 0.31, bodyD: 0.23, shoulderW: 0.31, armR: 0.1, legR: 0.1, handR: 0.15, thigh: 0.27, shin: 0.25, torso: 0.5, headR: 0.34, belly: 1.08, foot: [0.14, 0.09, 0.22] },
+    P: { bodyW: 0.36, bodyD: 0.26, shoulderW: 0.36, armR: 0.12, legR: 0.11, handR: 0.17, thigh: 0.3, shin: 0.28, torso: 0.6, headR: 0.3, upper: 0.32, fore: 0.3, belly: 1.08, foot: [0.15, 0.1, 0.24] }, scale: 1.15,
     colors: { body: 0x4a7ac8, skin: 0x5a8ad8, arm: 0x5a8ad8, fore: 0x5a8ad8, leg: 0x4a7ac8, shin: 0x4a7ac8, foot: 0x2a3a6a, belt: 0x1b1612, hand: 0x6b4a2f },
     head: [{ t: 'cap', c: 0xf2c84a, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0xf2c84a, n: 3 }, { t: 'horns', c: 0xf6efe0, w: 0.15, h: 0.55, x: 0.4, y: 0.88, ang: 0.2 }, { t: 'mouth', c: 0x2a1a3a, w: 0.22, h: 0.35 }, { t: 'fangs' }],
     body: [PACK, { t: 'tiger' }, { t: 'tasuki', c: 0xc8361e }],
@@ -51,20 +51,21 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'fist' }, { bone: 'handL', t: 'fist' }],
   },
   lulu: { // healer: long-necked lantern-light girl with a bell ("ノビコ")
-    P: { bodyW: 0.19, bodyD: 0.16, headR: 0.36, thigh: 0.27, shin: 0.26, neck: 0.34, armR: 0.06 },
+    P: { bodyW: 0.18, bodyD: 0.15, headR: 0.28, thigh: 0.4, shin: 0.38, torso: 0.5, neck: 0.42, armR: 0.055, upper: 0.28, fore: 0.26 }, scale: 1.05,
     colors: { body: 0xe07aa8, skin: 0xfff0e6, arm: 0xe07aa8, fore: 0xfff0e6, leg: 0xe07aa8, shin: 0xfff0e6, foot: 0x8a2a4a, hand: 0xfff0e6, belt: 0xf2c84a },
     head: [{ t: 'cap', c: 0x1b1612, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0x1b1612 }, { t: 'longhair', c: 0x1b1612, h: 1.2 }, { t: 'blush', c: 0xff8fb8 }],
     body: [PACK, { t: 'longneck', c: 0xfff0e6 }, { t: 'hakama', c: 0xe07aa8, flare: 1.5, h: 0.42 }, { t: 'obiBow', c: 0xf2c84a }],
     eyes: { n: 2, y: -0.04, x: 0.35, size: 0.17, color: 0x8a1a5a, tall: 1.3, white: 0xfffbe8 },
     props: [{ bone: 'handR', t: 'bell' }],
   },
-  yuki: { // snow ranger: snow-spirit child with ice hairpin and fan ("ユキメ")
-    P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.31, shin: 0.3, headR: 0.35 },
-    colors: { body: 0xf4f8ff, skin: 0xcfe6ff, arm: 0xf4f8ff, fore: 0xcfe6ff, leg: 0xdfeeff, shin: 0xcfe6ff, foot: 0x6aaee8, belt: 0x6aaee8, hand: 0xcfe6ff },
-    head: [{ t: 'cap', c: 0xffffff, cover: 0.6, s: 1.09 }, { t: 'bangs', c: 0xffffff }, { t: 'longhair', c: 0xffffff, h: 2.2 }, { t: 'hairpin', c: 0x8fd8ff }, { t: 'blush', c: 0xa8c8ff }],
-    body: [PACK, { t: 'hakama', c: 0xdfeeff, flare: 1.7, h: 0.5 }, { t: 'obiBow', c: 0x6aaee8 }],
-    eyes: { n: 2, y: -0.05, x: 0.35, size: 0.17, color: 0x2a6fb0, white: 0xf4fbff },
+  yuki: { // snow ranger: a tiny floating snow-spirit child in a round snowball hood ("ユキメ")
+    P: { bodyW: 0.2, bodyD: 0.18, thigh: 0.12, shin: 0.1, torso: 0.3, headR: 0.36, upper: 0.17, fore: 0.15 }, scale: 0.82,
+    colors: { body: 0xcfe8ff, skin: 0xf4fbff, arm: 0xcfe8ff, fore: 0xf4fbff, leg: 0xcfe8ff, shin: 0xf4fbff, foot: 0x8fc8f0, belt: 0x5aa0e0, hand: 0xf4fbff },
+    head: [{ t: 'cap', c: 0xffffff, cover: 0.46, s: 1.1 }, { t: 'bangs', c: 0xffffff }, { t: 'hairpin', c: 0x8fd8ff }, { t: 'blush', c: 0xa8c8ff }],
+    body: [PACK, { t: 'skirt', c: 0x9ccff6, flare: 1.9, h: 0.3 }],
+    eyes: { n: 2, y: -0.06, x: 0.33, size: 0.16, color: 0x1f4f90, white: 0xf4fbff },
     props: [{ bone: 'handR', t: 'fan', c: 0xdff4ff }],
+    style: 'ghost',
   },
   // ----- yokai of the night town (all original designs) -----
   kemurin: { // paper-lantern ghost (shown as "ボンボリ")
@@ -154,18 +155,18 @@ const HEROES = {
     desc: '狐火をまとう刀使いの狐。素早い連続斬りで切りこむ。', skill: 'ほむら突き', special: 'ぐれんつむじ', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
   iwao: { name: 'ドンベエ', skillDesc: '敵を引きつけ、受けるダメージを大きく減らす', specialDesc: '地面をゆらして敵を気絶させ、仲間に守りの壁を張る', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
     desc: '太鼓のよろいを着た狸。敵を引きつけて仲間を守る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
-  mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.45,
+  mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.42,
     desc: '頭の皿に水をたたえた河童。光の玉と回復で隊を支える。', skill: 'みどりのわ', special: 'ひだまりのいのり', skillCd: 13, rangeAI: 7.5, ai: 'healer' },
   sora: { name: 'テンジ', skillDesc: '一直線の敵をまとめて射ぬく', specialDesc: '敵の群れに光の矢を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
     desc: '黒い羽を持つ若い天狗。遠くから矢を射ち続ける。', skill: 'つらぬき矢', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
   hayate: { name: 'カマチ', skillDesc: '敵の背後に回りこんで大きく斬る', specialDesc: '敵から敵へ飛びまわって斬りまくる', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
     desc: 'つむじ風に乗る鎌いたち。二丁の鎌で背後を取る。', skill: '影ぬい', special: 'せんぷうらんぶ', skillCd: 6, rangeAI: 1.9, ai: 'melee' },
-  gou: { name: 'アオジ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.58,
+  gou: { name: 'アオジ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.62,
     desc: '大きなこぶしの青鬼の子。体当たりで敵をはね飛ばす。', skill: 'ぶちかまし', special: 'いわくだき', skillCd: 10, rangeAI: 2.2, ai: 'tank' },
   lulu: { name: 'ノビコ', skillDesc: '仲間全員にバリアを張る', specialDesc: '敵を眠らせ、仲間全員を回復する', role: 'ヒーラー', color: '#e86aa8', hp: 1000, atk: 36, spd: 6.0, radius: 0.45,
     desc: '首がのびる鈴の娘。鈴の音で攻撃し、仲間にバリアを張る。', skill: 'まもりの鈴', special: 'ねむりの音色', skillCd: 12, rangeAI: 5.0, ai: 'healer' },
-  yuki: { name: 'ユキメ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.45,
-    desc: '雪の精の子。扇で雪玉を飛ばし、敵を凍えさせる。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
+  yuki: { name: 'ユキメ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.4,
+    desc: 'ふわふわ浮かぶ小さな雪ん子。扇で雪玉を飛ばし、敵を凍えさせる。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
 };
 const HERO_ORDER = ['akari', 'iwao', 'mint', 'sora', 'hayate', 'gou', 'lulu', 'yuki'];
 const DEFAULT_PARTY = ['akari', 'iwao', 'mint', 'sora'];
@@ -175,20 +176,20 @@ const ENEMIES = {
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
   kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
-  raigou: { name: '雷鼓将ライゴウ', hp: 76000, atk: 215, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
-  yasha: { name: '朱鬼丸シュキマル', hp: 88000, atk: 245, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
+  raigou: { name: '雷鼓将ライゴウ', hp: 88000, atk: 230, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
+  yasha: { name: '朱鬼丸シュキマル', hp: 118000, atk: 300, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };
 // bosses you can choose to fight, with how hard they are and what they do
 const BOSSES = {
-  kurayami: { stars: 2, stage: 'town', title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
+  kurayami: { stars: 2, rec: 1, stage: 'town', title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
     moves: ['爪のなぎはらい', 'やみの流れ星', '回転ビーム', 'カゲ武者よび'], mat: 'crystal', mat2: 'horn',
     patterns: { 1: ['sweep', 'slam', 'ring', 'orbs', 'charge'], 2: ['sweep', 'slam', 'ring', 'orbs', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp'],
       3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'] } },
-  raigou: { stars: 3, stage: 'peak', title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
+  raigou: { stars: 3, rec: 8, stage: 'peak', title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
     moves: ['落雷', '太鼓の衝撃波', '金槌の突進', '雷の嵐'], mat: 'bolt', mat2: 'horn',
     patterns: { 1: ['sweep', 'thunder', 'drumring', 'charge', 'slam'], 2: ['sweep', 'thunder', 'drumring', 'charge', 'slam', 'cross', 'orbs', 'warp', 'thunderAll'],
       3: ['thunder', 'drumring', 'charge', 'cross', 'storm', 'thunderAll', 'beam', 'combo', 'warp'] } },
-  yasha: { stars: 5, stage: 'keep', title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
+  yasha: { stars: 5, rec: 18, stage: 'keep', title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
     moves: ['居合い一閃', '三連居合い', '刃の雨', '紅蓮の波', '影分身'], mat: 'blade', mat2: 'horn',
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },

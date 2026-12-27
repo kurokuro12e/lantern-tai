@@ -86,6 +86,7 @@ class App {
     this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
+    this.friends = new Friends(this);
     this.onResize(); addEventListener('resize', () => this.onResize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.paused && !this.online.active) this.pause(true); });
     this.last = performance.now();
@@ -102,6 +103,12 @@ class App {
     this.toTitle();
     const invited = STANDALONE && /[?&]room=\d{4}/.test(location.search);
     if (!invited) this.ui.openAcct();
+    // listen for friends' invites while the game is open; a friend link (?friend=CODE) adds that friend
+    if (this.friends.available()) {
+      this.friends.listen();
+      const fm = /[?&]friend=([A-Z2-9]{6})/i.exec(location.search), nm = /[?&]n=([^&]*)/.exec(location.search);
+      if (fm) { let n = ''; try { n = decodeURIComponent(nm ? nm[1] : ''); } catch (e) {} const err = this.friends.add(fm[1], n); if (!err) this.ui.banner((cleanName(n) || 'フレンド') + ' をフレンドに追加しました', 'small'); }
+    }
     if (STANDALONE) {
       $('onHow').textContent = '1台が「ルームを作る」を押して、出てきた招待リンクを友だちに送ります。友だちはそのリンクを開くだけで参加できます。コードを入れて参加することもできます。';
       const m = /[?&]room=(\d{4})/.exec(location.search);
@@ -116,6 +123,7 @@ class App {
     this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
     this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
     if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
+    if (this.friends && this.friends.available()) this.friends.listen(); // each record has its own friend code
   }
   setMuted(m, quiet) { Sound.setMuted(m); this.ui.setMuteLabel(m); store.set('muted', m); }
   onResize() {
