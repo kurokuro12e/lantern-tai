@@ -425,10 +425,10 @@ class UI {
   setupHUD(game) {
     const nm = game.names, mirror = this.app.mode === 'mirror';
     const owner = h => !nm ? '' : mirror ? (h.slot === 0 ? nm[1] : h.slot === 1 ? nm[0] : '') : (h === game.players[0] ? nm[0] : h === game.players[1] ? nm[1] : '');
-    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
-    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp i'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
-    this.revShown = null;
+    this.revShown = null; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -438,7 +438,7 @@ class UI {
     for (const h of game.heroes) {
       const p = this.pm[h.kind]; if (!p) continue;
       const w = Math.round(h.hp / h.maxHp * 100), gg = Math.round(h.gauge);
-      if (w !== p.lw) { p.hp.style.width = w + '%'; p.lw = w; const low = w < 30; if (low !== p.low) { p.hp.classList.toggle('low', low); p.low = low; } }
+      if (w !== p.lw) { p.hp.style.width = w + '%'; p.lag.style.width = w + '%'; p.lw = w; const low = w < 30; if (low !== p.low) { p.hp.classList.toggle('low', low); p.low = low; } }
       if (gg !== p.lg) { p.g.style.width = gg + '%'; p.lg = gg; }
       if (h.downed !== p.down) { p.el.classList.toggle('down', h.downed); p.down = h.downed; }
       // downed tag with revive progress
@@ -452,7 +452,7 @@ class UI {
     const p = game.player;
     if (p) {
       const sp = $('bSp'); const ready = p.gauge >= 100;
-      if (ready !== this.spReady) { sp.classList.toggle('ready', ready); this.spReady = ready; }
+      if (ready !== this.spReady) { sp.classList.toggle('ready', ready); if (ready && this.spReady === false) this.popBtn(sp); this.spReady = ready; }
       sp.style.setProperty('--g', (p.gauge / 100).toFixed(3));
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.def.skillCd).toFixed(3));
       $('bRoll').style.setProperty('--p', Math.max(0, p.cd.roll / 1.0).toFixed(3));
@@ -460,11 +460,14 @@ class UI {
       const near = game.state === 'play' && !!game.nearDowned(p);
       if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
+      // the skill: seconds left while it cools, then a pop and a ring the moment it is ready again
+      const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
+      if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
     }
     const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
     const wv = game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
-    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
+    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
     if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
     if (b) {
@@ -511,7 +514,19 @@ class UI {
     const c = $('cutin'); c.style.setProperty('--c', a.def.color);
     $('cutWho').textContent = a.def.name + (a.isPlayer ? ' の必殺わざ' : ' の必殺');
     $('cutMove').textContent = a.def.special + '！';
+    $('cutFace').src = this.thumbImg(a.kind) ? this.app.pv.thumb(a.kind) : '';
+    if (a.isPlayer) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); this.cutT = a.isPlayer ? 1.2 : 0.9;
+  }
+  popBtn(b) { b.classList.remove('rdy'); void b.offsetWidth; b.classList.add('rdy'); clearTimeout(b._rdy); b._rdy = setTimeout(() => b.classList.remove('rdy'), 650); }
+  // a boss walks in: ink bands, its name brushed large, its stars
+  bossIntro(b) {
+    const m = BOSSES[b.kind] || {}, el = $('bossIntro');
+    $('biTitle').textContent = m.title || ''; $('biName').textContent = b.def.name; $('biStars').textContent = '★'.repeat(m.stars || 0);
+    el.style.setProperty('--bc', m.color || '#c8361e');
+    $('banner').classList.remove('on'); this.bannerT = 0; // the wave banner gives way to the entrance
+    el.classList.add('hide'); void el.offsetWidth; el.classList.remove('hide');
+    clearTimeout(this.biT); this.biT = setTimeout(() => el.classList.add('hide'), 2900);
   }
   hurtFlash() { $('hurt').classList.add('on'); this.hurtT = 0.12; }
   showResult(r, mirror) {

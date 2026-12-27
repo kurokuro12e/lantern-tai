@@ -317,6 +317,107 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   #party{width:min(176px,26vw)}#btns{transform:scale(calc(.85 * var(--bs,1)));transform-origin:right bottom}
 }
 @media (prefers-reduced-motion:reduce){#bSp.ready,#bRev{animation:none}#cutin,#banner{transition:none}}
+
+/* ===== festival night refresh (Dec 27): paper lanterns, vermilion lacquer, ink and washi; brighter, bouncier, quicker to read ===== */
+:root{--fest1:#ff5a36;--fest2:#d8301a;--fest3:#8e1c0c;--lamp:#ffcf6a;--lampglow:rgba(255,190,90,.55);--indigo:#2a3f7e;--indigo2:#14204a}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes glowp{0%,100%{filter:drop-shadow(0 0 6px var(--lampglow))}50%{filter:drop-shadow(0 0 16px rgba(255,200,110,.9))}}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.18)}70%{transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes flick{0%,100%{transform:scale(1) translateY(0)}30%{transform:scale(1.12,.92) translateY(.6px)}60%{transform:scale(.94,1.08) translateY(-.6px)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,214,120,.8)}100%{box-shadow:0 0 0 22px rgba(255,214,120,0)}}
+/* buttons: rounded lacquer that squashes when pressed */
+.big{border-radius:14px;background:radial-gradient(ellipse at 50% 0%,rgba(255,236,190,.55),transparent 55%),linear-gradient(var(--fest1),var(--fest2)) ;border:2px solid var(--fest3);
+box-shadow:0 5px 0 var(--fest3),0 0 0 3px rgba(255,214,140,.25),0 12px 26px rgba(0,0,0,.45);transition:transform .12s cubic-bezier(.3,1.8,.5,1),box-shadow .12s}
+.big:active{transform:translateY(4px) scale(.97);box-shadow:0 1px 0 var(--fest3),0 0 0 3px rgba(255,214,140,.35)}
+.big.alt{background:radial-gradient(ellipse at 50% 0%,rgba(190,210,255,.4),transparent 55%),linear-gradient(#3a56a8,var(--indigo));border-color:var(--indigo2);box-shadow:0 5px 0 var(--indigo2),0 12px 26px rgba(0,0,0,.45)}
+.ghost{border-radius:10px;transition:transform .12s cubic-bezier(.3,1.8,.5,1)}.ghost:active{transform:translateY(2px) scale(.96)}
+/* title: a swaying lantern logo, round crest buttons, the troupe large in the middle */
+.logo h1{text-shadow:3px 4px 0 var(--ink),0 0 26px rgba(255,170,80,.55),0 0 60px rgba(255,120,40,.35)}
+.seal{animation:sway 3.2s ease-in-out infinite;transform-origin:50% 0}
+.titlebtns{gap:9px}
+.crests{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.crest{display:flex;flex-direction:column;align-items:center;gap:2px;width:66px;white-space:nowrap;letter-spacing:-.03em;font:700 10px var(--body);color:var(--cream);text-shadow:0 1px 2px #000}
+.crest i{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:400 21px/1 var(--brush);font-style:normal;color:#fff4dc;
+background:radial-gradient(circle at 50% 30%,rgba(255,236,190,.5),transparent 60%),linear-gradient(#7a5230,#4a2c17);border:2px solid #2a1a0e;box-shadow:0 3px 0 #2a1a0e,0 0 0 2px rgba(255,214,140,.25);transition:transform .12s cubic-bezier(.3,1.8,.5,1)}
+.crest:active i{transform:scale(.9)}
+#title .note{text-shadow:0 1px 3px #000}
+/* character cards and preview: lit like a lantern stall */
+.card{border-radius:8px;transition:transform .12s cubic-bezier(.3,1.8,.5,1)}.card:active{transform:scale(.95)}
+.card.focus{outline:3px solid var(--lamp);box-shadow:0 0 14px var(--lampglow)}
+.info .stage,.gearpv .stage{border-radius:10px;background:radial-gradient(ellipse at 50% 92%,rgba(255,196,110,.75),transparent 46%),radial-gradient(ellipse at 50% 30%,#6a4a7a,#2a2148 62%,#141a33)}
+.bosspv .stage{border-radius:10px}
+.box,.washi{border-radius:10px}
+/* battle bars: each ally's face in a lantern ring */
+.pm{grid-template-columns:34px minmax(0,1fr);gap:7px;padding:3px 8px 4px 3px;border-radius:22px 8px 8px 22px;background:linear-gradient(90deg,rgba(24,16,10,.88),rgba(60,36,20,.82));border:1px solid rgba(255,214,140,.25)}
+.pm .face{position:relative;width:34px;height:34px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#6a5a8a,#241a34);box-shadow:0 0 0 2px var(--c),0 0 0 3px rgba(0,0,0,.6)}
+.pm .face img{position:absolute;inset:-3px;width:40px;height:40px;object-fit:cover}
+.pm .face b{position:absolute;inset:0;display:grid;place-items:center;font:400 17px/1 var(--brush);color:#fff}
+.pm.me{box-shadow:0 0 0 2px var(--lamp),0 0 12px var(--lampglow)}.pm.me .face{box-shadow:0 0 0 2px var(--lamp),0 0 0 3px rgba(0,0,0,.6)}
+.pm .hp{position:relative;height:7px;border-radius:4px;background:rgba(0,0,0,.55)}
+.pm .hp i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.pm .hp i.cur{background:linear-gradient(#c8f08a,#6cbf3c);transition:width .15s}.pm .hp i.cur.low{background:linear-gradient(#ff9a7a,#e0442a)}
+.pm .hp i.lag{background:rgba(255,240,210,.85);transition:width .6s .25s}
+.pm .sh{height:3px;border-radius:2px;background:rgba(0,0,0,.35)}.pm .sh i{background:linear-gradient(90deg,#ffd86a,#ffb02e)}
+.pm.down .face{filter:grayscale(1) brightness(.6)}
+/* wave and boss bars */
+#wavebox{border-radius:10px;background:radial-gradient(ellipse at 50% 0,rgba(255,220,150,.3),transparent 70%),linear-gradient(#6a4022,#3e2412);box-shadow:0 0 12px rgba(255,170,80,.25)}
+#bossbar .bt{height:14px;border-radius:7px;border-color:#1a0f08}
+#bossbar .bt i{background:linear-gradient(#ff6a48,#c8261e);border-radius:7px}
+.ic{border-radius:10px}
+/* action buttons: same places and sizes; an icon on lacquer, a squash when pressed, a glow when ready */
+.ab{background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.28),transparent 46%),radial-gradient(circle,var(--ab2,#3a2a20),var(--ink) 78%);transition:transform .1s cubic-bezier(.3,1.8,.5,1),filter .1s}
+.ab span{display:flex;flex-direction:column;align-items:center}
+.ab .ico{width:58%;height:auto;max-width:56px;overflow:visible;fill:none;stroke:#fff4dc;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 0 rgba(0,0,0,.45))}
+.ab .ico .s1{stroke-width:1.4}.ab .ico .s2{stroke-width:2.4}.ab .ico .s3{stroke-width:3.2}.ab .ico .f{fill:#ffe08a;stroke:none}.ab .ico .fl{fill:rgba(255,224,160,.14)}
+.ab span small{font-size:9.5px;margin-top:1px}
+.ab.press{transform:scale(.88);filter:brightness(1.35)}
+#bAtk{--ab2:#7a2414}#bAtk .ico{width:54%}
+#bSk{--ab2:#24427a}#bRoll{--ab2:#1e5a4a}#bSwap{--ab2:#4a2e7a}#bDash{--ab2:#6a4a1a}#bSp{--ab2:#5a4214}
+#bSk .ico,#bRoll .ico{width:50%}#bSwap .ico,#bDash .ico{width:48%}
+.ab .sec{position:absolute;z-index:3;inset:0;display:grid;place-items:center;font:700 22px var(--body);font-style:normal;color:#fff;text-shadow:0 2px 3px #000;pointer-events:none}
+.ab .sec:empty{display:none}
+.ab.cooling .ico{opacity:.45}
+.ab.rdy{animation:pop .42s cubic-bezier(.3,1.6,.5,1)}
+.ab.rdy::after{content:"";position:absolute;inset:0;border-radius:50%;animation:ring .6s ease-out}
+#bSp .ok{position:absolute;z-index:3;top:4px;right:6px;font:700 11px var(--body);font-style:normal;padding:0 5px;border-radius:6px;background:var(--lamp);color:#3a2408;opacity:0;transform:scale(.4);transition:opacity .2s,transform .3s cubic-bezier(.3,1.8,.5,1)}
+#bSp.ready{--ab:var(--lamp);background:radial-gradient(circle at 50% 30%,rgba(255,240,200,.6),transparent 50%),radial-gradient(circle,#b8781a,#3a2408 80%)}
+#bSp.ready .ok{opacity:1;transform:scale(1)}
+#bSp.ready .flame{animation:flick .35s ease-in-out infinite;transform-origin:16px 18px;fill:#fff2b0}
+#bSp.ready .ico{animation:glowp 1s ease-in-out infinite}
+#bSp .gauge{background:conic-gradient(#ffd86a calc(var(--g,0)*360deg),transparent 0)}
+/* damage numbers and words: thick ink outline, pop in */
+.num{font-weight:400;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.45);letter-spacing:.02em}
+.num.crit{font-size:34px;color:#ffe25a}.num.crit::before{content:"会心 ";font-size:.55em;color:#fff;vertical-align:.35em}
+.num.hurt{color:#ff8a6a}.num.heal{color:#b4f58a}.num.heal::before{content:"+"}
+.num.buff{color:#d0e2ff;font-size:19px}.num.miss{-webkit-text-stroke:4px var(--ink)}
+/* banner: a lit paper strip */
+#banner{color:var(--ink);text-shadow:none;background:linear-gradient(90deg,transparent,rgba(250,236,204,.95) 14%,rgba(250,236,204,.95) 86%,transparent);
+box-shadow:0 -3px 0 -1px rgba(200,54,30,.85) inset,0 3px 0 -1px rgba(200,54,30,.85) inset;filter:drop-shadow(0 0 18px rgba(255,190,90,.45))}
+#banner.warn{color:#9a1c0c}#banner.boss{color:#8e1c0c}#banner.break{color:#7a5208}
+#banner.on{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+/* special: speed lines, the hero's face, a white flash */
+#cutin{height:110px}
+#cutin .lines{position:absolute;inset:-10px 0;background:repeating-linear-gradient(100deg,transparent 0 18px,rgba(255,255,255,.35) 18px 20px,transparent 20px 46px);clip-path:inset(8% 0 8% 0);opacity:.7}
+#cutFace{position:relative;width:104px;height:104px;margin-left:4vw;border-radius:50%;object-fit:cover;background:radial-gradient(circle,#fff6d8,rgba(255,255,255,0) 70%);filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+#cutFace[src=""]{display:none}
+#cutin .tx{margin-left:3vw}
+#flash{position:fixed;inset:0;z-index:13;pointer-events:none;background:radial-gradient(circle,rgba(255,250,230,.95),rgba(255,220,150,.6));opacity:0}
+#flash.on{animation:flashA .45s ease-out}
+@keyframes flashA{0%{opacity:.85}100%{opacity:0}}
+/* boss entrance: ink bands close in, the name is brushed across them */
+#bossIntro{position:fixed;inset:0;z-index:14;pointer-events:none;display:grid;place-items:center}
+#bossIntro .bi-band{position:absolute;left:0;right:0;top:34%;height:32%;background:linear-gradient(90deg,rgba(10,6,4,.0),rgba(10,6,4,.9) 12%,rgba(10,6,4,.9) 88%,rgba(10,6,4,0));
+border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e);transform:scaleY(0);animation:biBand 2.8s ease-out forwards}
+#bossIntro .bi-tx{position:relative;text-align:center;color:#fff6e4;opacity:0;animation:biTx 2.8s ease-out forwards}
+#bossIntro small{display:block;font:700 clamp(13px,3.4vw,17px) var(--body);letter-spacing:.2em;color:var(--bc,#ffb8a0)}
+#bossIntro b{display:block;font:400 clamp(40px,10vw,76px)/1.1 var(--brush);text-shadow:4px 4px 0 #000,0 0 30px var(--bc,#c8361e)}
+#bossIntro i{display:block;font-style:normal;font-size:clamp(18px,4.4vw,26px);color:var(--lamp);letter-spacing:.2em;margin-top:2px}
+@keyframes biBand{0%{transform:scaleY(0)}12%{transform:scaleY(1.08)}18%,82%{transform:scaleY(1)}100%{transform:scaleY(0)}}
+@keyframes biTx{0%,10%{opacity:0;transform:translateX(30%) scale(1.3)}22%{opacity:1;transform:translateX(0) scale(1)}80%{opacity:1;transform:scale(1.03)}100%{opacity:0;transform:scale(1.08)}}
+@media (orientation:portrait){ .info .stage{min-height:150px} }
+@media (orientation:landscape){ #title{align-items:flex-start} .titlebtns{position:absolute;right:calc(20px + var(--sar));bottom:calc(12px + var(--sab));margin:0} .titlebtns .note{display:none} .logo{margin-top:0} }
+@media (prefers-reduced-motion:reduce){.seal,#bSp.ready .ico,#bSp.ready .flame,.ab.rdy,#banner.on{animation:none}}
 </style>
 </head>
 <body>
@@ -329,8 +430,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
-    <button class="ghost" id="friendBtn">フレンド</button>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="craftBtn">工房</button><button class="ghost" id="howBtn">あそびかた</button><button class="ghost" id="ctlBtn">操作設定</button><button class="ghost" id="fsBtn">全画面</button></div>
+    <div class="crests"><button class="crest" id="friendBtn"><i>友</i>フレンド</button><button class="crest" id="craftBtn"><i>工</i>工房</button><button class="crest" id="howBtn"><i>？</i>あそびかた</button><button class="crest" id="ctlBtn"><i>操</i>操作設定</button><button class="crest" id="fsBtn"><i>全</i>全画面</button></div>
     <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
   </div>
 </div>
@@ -359,18 +459,20 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 <div id="ctl" class="hide">
   <div id="stick"><div id="knob"></div></div>
   <div id="btns">
-    <div class="ab" id="bSp"><div class="gauge"></div><span>奥義<small>ひっさつ</small></span></div>
-    <div class="ab" id="bRoll"><div class="cd"></div><span>避<small>かいひ</small></span></div>
-    <div class="ab" id="bSwap"><div class="cd"></div><span>替<small>こうたい</small></span></div>
-    <div class="ab" id="bDash"><span>走<small>ダッシュ</small></span></div>
-    <div class="ab hide" id="bRev"><span>蘇<small>連打で起こす</small></span></div>
-    <div class="ab" id="bSk"><div class="cd"></div><span>技<small id="skName">わざ</small></span></div>
-    <div class="ab" id="bAtk"><span>攻<small>こうげき</small></span></div>
+    <div class="ab" id="bSp"><div class="gauge"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M12 6h8M12 26h8M16 2v4" class="s2"/><ellipse cx="16" cy="16" rx="8.5" ry="10" class="s2 fl"/><path d="M10 11h12M8.5 16h15M10 21h12" class="s1"/><path d="M16 11c2.5 2.5 2.8 4.6 1.4 6.4-.9 1.1-2 1.4-2.8 1.4 1-1.6.2-2.6-.6-3.3-.6 1.4-1.8 1.8-1.8 3.3-1.5-2.3-.7-5.2 3.8-7.8z" class="f flame"/></svg><small>奥義</small></span><em class="ok">OK</em></div>
+    <div class="ab" id="bRoll"><div class="cd"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16m-1.5 0a1.5 1.5 0 1 1 3 0a4.5 4.5 0 1 1-9 0a7.5 7.5 0 1 1 15 0a10.5 10.5 0 0 1-12 10.4" class="s2"/></svg><small>かいひ</small></span></div>
+    <div class="ab" id="bSwap"><div class="cd"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 13a9 9 0 0 1 16-4l2 2" class="s2"/><path d="M26 6v6h-6" class="s2"/><path d="M25 19a9 9 0 0 1-16 4l-2-2" class="s2"/><path d="M6 26v-6h6" class="s2"/></svg><small>こうたい</small></span></div>
+    <div class="ab" id="bDash"><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 10h9M2 16h11M4 22h9" class="s2"/><path d="M16 8l8 8-8 8M22 8l8 8-8 8" class="s2"/></svg><small>ダッシュ</small></span></div>
+    <div class="ab hide" id="bRev"><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V11M10 16l6-6 6 6" class="s3"/><path d="M8 5l1 2.4 2.4 1-2.4 1L8 12l-1-2.6-2.4-1 2.4-1zM24 4l.8 1.8 1.8.8-1.8.8L24 9l-.8-1.6-1.8-.8 1.8-.8z" class="f"/></svg><small>連打で起こす</small></span></div>
+    <div class="ab" id="bSk"><div class="cd"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 4h12v24l-6-3-6 3z" class="s2 fl"/><path d="M16 9l1.6 3.4 3.6.4-2.7 2.4.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.7-2.4 3.6-.4z" class="f"/></svg><small id="skName">わざ</small></span><em class="sec" id="skSec"></em></div>
+    <div class="ab" id="bAtk"><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25C12 18 17 12 26 5" class="s3"/><path d="M4 18C9 13 13 9 19 4" class="s2"/><path d="M12 28C17 23 21 18 28 12" class="s2"/><circle cx="26" cy="5" r="2.2" class="f"/></svg><small>こうげき</small></span></div>
   </div>
 </div>
 <div id="nums"></div>
 <div id="banner"></div>
-<div id="cutin"><div class="strip"></div><div class="tx"><small id="cutWho"></small><b id="cutMove"></b></div></div>
+<div id="cutin"><div class="strip"></div><div class="lines"></div><img id="cutFace" alt=""><div class="tx"><small id="cutWho"></small><b id="cutMove"></b></div></div>
+<div id="flash"></div>
+<div id="bossIntro" class="hide"><div class="bi-band"></div><div class="bi-tx"><small id="biTitle"></small><b id="biName"></b><i id="biStars"></i></div></div>
 <div id="hurt"></div>
 
 <div id="howto" class="modal hide"><div class="box">
@@ -11451,10 +11553,10 @@ class UI {
   setupHUD(game) {
     const nm = game.names, mirror = this.app.mode === 'mirror';
     const owner = h => !nm ? '' : mirror ? (h.slot === 0 ? nm[1] : h.slot === 1 ? nm[0] : '') : (h === game.players[0] ? nm[0] : h === game.players[1] ? nm[1] : '');
-    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
-    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp i'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
-    this.revShown = null;
+    this.revShown = null; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -11464,7 +11566,7 @@ class UI {
     for (const h of game.heroes) {
       const p = this.pm[h.kind]; if (!p) continue;
       const w = Math.round(h.hp / h.maxHp * 100), gg = Math.round(h.gauge);
-      if (w !== p.lw) { p.hp.style.width = w + '%'; p.lw = w; const low = w < 30; if (low !== p.low) { p.hp.classList.toggle('low', low); p.low = low; } }
+      if (w !== p.lw) { p.hp.style.width = w + '%'; p.lag.style.width = w + '%'; p.lw = w; const low = w < 30; if (low !== p.low) { p.hp.classList.toggle('low', low); p.low = low; } }
       if (gg !== p.lg) { p.g.style.width = gg + '%'; p.lg = gg; }
       if (h.downed !== p.down) { p.el.classList.toggle('down', h.downed); p.down = h.downed; }
       // downed tag with revive progress
@@ -11478,7 +11580,7 @@ class UI {
     const p = game.player;
     if (p) {
       const sp = $('bSp'); const ready = p.gauge >= 100;
-      if (ready !== this.spReady) { sp.classList.toggle('ready', ready); this.spReady = ready; }
+      if (ready !== this.spReady) { sp.classList.toggle('ready', ready); if (ready && this.spReady === false) this.popBtn(sp); this.spReady = ready; }
       sp.style.setProperty('--g', (p.gauge / 100).toFixed(3));
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.def.skillCd).toFixed(3));
       $('bRoll').style.setProperty('--p', Math.max(0, p.cd.roll / 1.0).toFixed(3));
@@ -11486,11 +11588,14 @@ class UI {
       const near = game.state === 'play' && !!game.nearDowned(p);
       if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
+      // the skill: seconds left while it cools, then a pop and a ring the moment it is ready again
+      const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
+      if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
     }
     const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
     const wv = game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
-    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
+    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
     if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
     if (b) {
@@ -11537,7 +11642,19 @@ class UI {
     const c = $('cutin'); c.style.setProperty('--c', a.def.color);
     $('cutWho').textContent = a.def.name + (a.isPlayer ? ' の必殺わざ' : ' の必殺');
     $('cutMove').textContent = a.def.special + '！';
+    $('cutFace').src = this.thumbImg(a.kind) ? this.app.pv.thumb(a.kind) : '';
+    if (a.isPlayer) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); this.cutT = a.isPlayer ? 1.2 : 0.9;
+  }
+  popBtn(b) { b.classList.remove('rdy'); void b.offsetWidth; b.classList.add('rdy'); clearTimeout(b._rdy); b._rdy = setTimeout(() => b.classList.remove('rdy'), 650); }
+  // a boss walks in: ink bands, its name brushed large, its stars
+  bossIntro(b) {
+    const m = BOSSES[b.kind] || {}, el = $('bossIntro');
+    $('biTitle').textContent = m.title || ''; $('biName').textContent = b.def.name; $('biStars').textContent = '★'.repeat(m.stars || 0);
+    el.style.setProperty('--bc', m.color || '#c8361e');
+    $('banner').classList.remove('on'); this.bannerT = 0; // the wave banner gives way to the entrance
+    el.classList.add('hide'); void el.offsetWidth; el.classList.remove('hide');
+    clearTimeout(this.biT); this.biT = setTimeout(() => el.classList.add('hide'), 2900);
   }
   hurtFlash() { $('hurt').classList.add('on'); this.hurtT = 0.12; }
   showResult(r, mirror) {
@@ -11747,11 +11864,12 @@ class App {
   menuScene() {
     const g = this.game; g.clear(); g.state = 'menu'; g.boss = null; g.world.setStage('town');
     g.gear = this.ui.gearFor();
-    HERO_ORDER.forEach((k, i) => {
-      const off = i - 3.5;
-      const a = new Actor(g, k, 0, off * 1.75, 2.4 - Math.abs(off) * 0.35); a.facing = -off * 0.08; a.isPlayer = false;
-      g.actors.push(a); g.heroes.push(a);
-    });
+    // the troupe you play with stands up front, large; the others wait a step behind
+    const front = (this.party && this.party.length ? this.party : DEFAULT_PARTY).filter(k => HEROES[k]).slice(0, 4), back = HERO_ORDER.filter(k => !front.includes(k));
+    front.forEach((k, i) => { const off = i - (front.length - 1) / 2;
+      const a = new Actor(g, k, 0, off * 1.55, 4.2 - Math.abs(off) * 0.45); a.facing = -off * 0.16; a.isPlayer = false; a.menuFront = true; g.actors.push(a); g.heroes.push(a); });
+    back.forEach((k, i) => { const off = i - (back.length - 1) / 2;
+      const a = new Actor(g, k, 0, off * 2.1, 0.6 - Math.abs(off) * 0.3); a.facing = -off * 0.1; a.isPlayer = false; g.actors.push(a); g.heroes.push(a); });
     // a few ghosts lurking in the back for the title screen
     const ghosts = [['kemurin', -5, -5], ['hitotsume', 4.5, -6], ['kemurin', 7, -3]];
     for (const [k, x, z] of ghosts) { const e = new Actor(g, k, 1, x, z); e.facing = angTo(e.pos, { x: 0, z: 3 }); g.actors.push(e); }
@@ -11881,9 +11999,11 @@ class App {
       pos = new THREE.Vector3(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
-      target = new THREE.Vector3(0, 1.2, 0);
-      const a = Math.sin(t * 0.15) * 0.35;
-      pos = new THREE.Vector3(Math.sin(a) * 11, this.portrait ? 6 : 3.8, 2 + Math.cos(a) * (this.portrait ? 19 : 11.5));
+      // title: close on the troupe, which greets now and then; in portrait they stand between the logo and the buttons
+      target = new THREE.Vector3(this.portrait ? 0 : 2.6, this.portrait ? 0.35 : 1.0, this.portrait ? 3.2 : 2.6); // landscape: the buttons sit right, the troupe left of centre
+      const a = Math.sin(t * 0.15) * 0.22;
+      pos = new THREE.Vector3(Math.sin(a) * 5 + (this.portrait ? 0 : 2.6), this.portrait ? 3.3 : 2.5, 3.2 + Math.cos(a) * (this.portrait ? 9.5 : 7.5));
+      if (this.mode === 'title') { this.greetT = (this.greetT || 0) - dt; if (this.greetT <= 0) { this.greetT = 2.4 + Math.random() * 1.6; const fr = this.game.heroes.filter(h => h.menuFront); const h = fr[Math.floor(Math.random() * fr.length)]; if (h && !h.anim.action) h.anim.play('victory'); } }
     }
     const k = 1 - Math.exp(-dt * 3);
     this.camPos.lerp(pos, k); this.camLook.lerp(target, k);

@@ -149,11 +149,12 @@ class App {
   menuScene() {
     const g = this.game; g.clear(); g.state = 'menu'; g.boss = null; g.world.setStage('town');
     g.gear = this.ui.gearFor();
-    HERO_ORDER.forEach((k, i) => {
-      const off = i - 3.5;
-      const a = new Actor(g, k, 0, off * 1.75, 2.4 - Math.abs(off) * 0.35); a.facing = -off * 0.08; a.isPlayer = false;
-      g.actors.push(a); g.heroes.push(a);
-    });
+    // the troupe you play with stands up front, large; the others wait a step behind
+    const front = (this.party && this.party.length ? this.party : DEFAULT_PARTY).filter(k => HEROES[k]).slice(0, 4), back = HERO_ORDER.filter(k => !front.includes(k));
+    front.forEach((k, i) => { const off = i - (front.length - 1) / 2;
+      const a = new Actor(g, k, 0, off * 1.55, 4.2 - Math.abs(off) * 0.45); a.facing = -off * 0.16; a.isPlayer = false; a.menuFront = true; g.actors.push(a); g.heroes.push(a); });
+    back.forEach((k, i) => { const off = i - (back.length - 1) / 2;
+      const a = new Actor(g, k, 0, off * 2.1, 0.6 - Math.abs(off) * 0.3); a.facing = -off * 0.1; a.isPlayer = false; g.actors.push(a); g.heroes.push(a); });
     // a few ghosts lurking in the back for the title screen
     const ghosts = [['kemurin', -5, -5], ['hitotsume', 4.5, -6], ['kemurin', 7, -3]];
     for (const [k, x, z] of ghosts) { const e = new Actor(g, k, 1, x, z); e.facing = angTo(e.pos, { x: 0, z: 3 }); g.actors.push(e); }
@@ -283,9 +284,11 @@ class App {
       pos = new THREE.Vector3(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
-      target = new THREE.Vector3(0, 1.2, 0);
-      const a = Math.sin(t * 0.15) * 0.35;
-      pos = new THREE.Vector3(Math.sin(a) * 11, this.portrait ? 6 : 3.8, 2 + Math.cos(a) * (this.portrait ? 19 : 11.5));
+      // title: close on the troupe, which greets now and then; in portrait they stand between the logo and the buttons
+      target = new THREE.Vector3(this.portrait ? 0 : 2.6, this.portrait ? 0.35 : 1.0, this.portrait ? 3.2 : 2.6); // landscape: the buttons sit right, the troupe left of centre
+      const a = Math.sin(t * 0.15) * 0.22;
+      pos = new THREE.Vector3(Math.sin(a) * 5 + (this.portrait ? 0 : 2.6), this.portrait ? 3.3 : 2.5, 3.2 + Math.cos(a) * (this.portrait ? 9.5 : 7.5));
+      if (this.mode === 'title') { this.greetT = (this.greetT || 0) - dt; if (this.greetT <= 0) { this.greetT = 2.4 + Math.random() * 1.6; const fr = this.game.heroes.filter(h => h.menuFront); const h = fr[Math.floor(Math.random() * fr.length)]; if (h && !h.anim.action) h.anim.play('victory'); } }
     }
     const k = 1 - Math.exp(-dt * 3);
     this.camPos.lerp(pos, k); this.camLook.lerp(target, k);
