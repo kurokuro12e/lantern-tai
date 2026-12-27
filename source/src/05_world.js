@@ -27,6 +27,7 @@ class World {
     const moon = this.sun = new THREE.DirectionalLight(0xdfe4ff, 1.5); moon.position.set(-12, 22, 10); s.add(moon);
     const warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
     this.buildArena();
+    this.mergeStatic();
     this.fx = new FX(s);
   }
   buildArena() {
@@ -118,6 +119,29 @@ class World {
     for (let i = 0; i < 400; i++) { const a = rnd() * TAU, e = 0.25 + rnd() * 1.1, r = 90; sp.push(Math.cos(e) * Math.sin(a) * r, Math.sin(e) * r, Math.cos(e) * Math.cos(a) * r); }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     s.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xe9e4ff, size: 0.45, fog: false })));
+  }
+  // lighter scene: bake every static, untextured, opaque piece of the town into one mesh per material
+  mergeStatic() {
+    const s = this.scene, groups = new Map(), drop = [];
+    s.updateMatrixWorld(true);
+    s.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.material.map || o.material.transparent || o.userData.keep) return;
+      const key = o.material.uuid; if (!groups.has(key)) groups.set(key, { mat: o.material, geos: [] });
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      g.applyMatrix4(o.matrixWorld); groups.get(key).geos.push(g); drop.push(o);
+    });
+    for (const o of drop) o.parent.remove(o);
+    for (const { mat, geos } of groups.values()) {
+      let n = 0; for (const g of geos) n += g.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let off = 0;
+      for (const g of geos) { pos.set(g.attributes.position.array, off * 3); nor.set(g.attributes.normal.array, off * 3); off += g.attributes.position.count; g.dispose(); }
+      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      mg.computeBoundingSphere(); s.add(new THREE.Mesh(mg, mat));
+    }
+    // empty groups left behind
+    const empty = []; s.traverse(o => { if (o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent && o.parent.remove(o);
   }
   update(dt, t) {
     this.lanterns.forEach((l, i) => l.material.opacity = 0.6 + Math.sin(t * 3 + i * 1.7) * 0.08 + Math.sin(t * 7.3 + i) * 0.04);

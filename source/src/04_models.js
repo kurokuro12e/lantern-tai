@@ -111,7 +111,42 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'head', t: 'ofuda' }],
     scale: 3.0, outline: 0.012, style: 'heavy',
   },
+  raigou: { // boss: the thunder-drum general, a towering oni with a ring of drums on his back (original design)
+    P: { thigh: 0.3, shin: 0.27, torso: 0.66, headR: 0.34, bodyW: 0.42, bodyD: 0.32, upper: 0.38, fore: 0.36, armR: 0.13, legR: 0.13, handR: 0.16, shoulderW: 0.44, hipW: 0.16, belly: 1.05, foot: [0.16, 0.1, 0.26] },
+    colors: { body: 0x2a3048, skin: 0x3aa89a, arm: 0x3aa89a, fore: 0x3aa89a, leg: 0x2a3048, shin: 0x3aa89a, foot: 0x12141f, hand: 0x3aa89a, belt: 0xd9b44a },
+    head: [{ t: 'longhair', c: 0xf6f1e6, h: 2.0 }, { t: 'horns', c: 0xd9b44a, w: 0.17, h: 1.1, x: 0.42, y: 0.82, ang: 0.3 }, { t: 'crest', c: 0xd9b44a }, { t: 'brows', c: 0xf6f1e6, ang: -0.5 }, { t: 'mouth', c: 0x2a0a08, w: 0.42, h: 0.32, y: 0.4 }, { t: 'fangs' }],
+    body: [{ t: 'drumring', c: 0x8a2a1e, c2: 0xd9b44a }, { t: 'pads', c: 0xd9b44a }, { t: 'tiger' }, { t: 'cape', c: 0x1a2a5a }],
+    eyes: { n: 2, y: 0.04, x: 0.36, size: 0.15, color: 0x1b1612, white: 0xfff04a },
+    props: [{ bone: 'handR', t: 'hammer', c: 0xd9b44a, s: 0.85 }, { bone: 'handL', t: 'flame', c: 0xfff06a, s: 1.6 }],
+    scale: 2.9, outline: 0.012, style: 'heavy',
+  },
+  yasha: { // boss: the crimson-masked demon samurai, black lacquer armour and a ring of floating swords (original design)
+    P: { thigh: 0.34, shin: 0.32, torso: 0.6, headR: 0.31, bodyW: 0.3, bodyD: 0.24, upper: 0.36, fore: 0.34, armR: 0.09, legR: 0.1, handR: 0.12, shoulderW: 0.38, hipW: 0.13, foot: [0.12, 0.08, 0.24] },
+    colors: { body: 0x16101c, skin: 0xc8261e, arm: 0x16101c, fore: 0x2a1a26, leg: 0x16101c, shin: 0x2a1a26, foot: 0x0a080e, hand: 0x2a1a26, belt: 0xd9b44a },
+    head: [{ t: 'longhair', c: 0x8a8aa8, h: 1.7 }, { t: 'helmet', c: 0x16101c }, { t: 'horns', c: 0xd9b44a, w: 0.09, h: 1.5, x: 0.34, y: 0.9, ang: 0.62 }, { t: 'brows', c: 0xd9b44a, ang: -0.55 }, { t: 'mouth', c: 0x0a0408, w: 0.36, h: 0.24, y: 0.42 }, { t: 'fangs' }],
+    body: [{ t: 'pads', c: 0xa81e18 }, { t: 'cape', c: 0x7a1018 }, { t: 'hakama', c: 0x1c1424, flare: 1.8 }],
+    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.14, color: 0xffd040, white: 0x2a0a10, tall: 0.7 },
+    props: [{ bone: 'handR', t: 'katana', c: 0xffe0d8, s: 1.6 }, { bone: 'head', t: 'blades', c: 0xff4a3a }],
+    scale: 2.6, outline: 0.012, style: 'heavy',
+  },
 };
+
+// how a weapon or charm looks when it is equipped: weapons replace what the hero holds, charms hang at the belt
+function heroModelDef(k, ids) {
+  const base = MODELS[k], gs = (ids || []).map(id => GEAR[id]).filter(Boolean);
+  const w = gs.find(g => g.slot === 'w' && g.prop), c = gs.find(g => g.slot === 'c' && g.prop);
+  if (!w && !c) return base;
+  let props = base.props.slice();
+  if (w) {
+    const pr = w.prop;
+    if (pr.off) props = props.filter(p => p.bone !== 'handL');
+    else props = props.filter(p => p.bone !== 'handR' && p.bone !== 'handL');
+    props.push(Object.assign({ bone: pr.off ? 'handL' : 'handR' }, pr));
+    if (pr.twin) props.push(Object.assign({}, pr, { bone: 'handL' }));
+  }
+  if (c) props.push(Object.assign({ bone: 'hips' }, c.prop));
+  return Object.assign({}, base, { props });
+}
 
 // gameplay definitions
 const HEROES = {
@@ -140,30 +175,53 @@ const ENEMIES = {
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
   kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
+  raigou: { name: '雷鼓将ライゴウ', hp: 76000, atk: 215, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
+  yasha: { name: '朱鬼丸シュキマル', hp: 88000, atk: 245, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };
+// bosses you can choose to fight, with how hard they are and what they do
+const BOSSES = {
+  kurayami: { stars: 2, title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
+    moves: ['爪のなぎはらい', 'やみの流れ星', '回転ビーム', 'カゲ武者よび'], mat: 'crystal', mat2: 'horn',
+    patterns: { 1: ['sweep', 'slam', 'ring', 'orbs', 'charge'], 2: ['sweep', 'slam', 'ring', 'orbs', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp'],
+      3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'] } },
+  raigou: { stars: 3, title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
+    moves: ['落雷', '太鼓の衝撃波', '金槌の突進', '雷の嵐'], mat: 'bolt', mat2: 'horn',
+    patterns: { 1: ['sweep', 'thunder', 'drumring', 'charge', 'slam'], 2: ['sweep', 'thunder', 'drumring', 'charge', 'slam', 'cross', 'orbs', 'warp', 'thunderAll'],
+      3: ['thunder', 'drumring', 'charge', 'cross', 'storm', 'thunderAll', 'beam', 'combo', 'warp'] } },
+  yasha: { stars: 5, title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
+    moves: ['居合い一閃', '三連居合い', '刃の雨', '紅蓮の波', '影分身'], mat: 'blade', mat2: 'horn',
+    patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
+      3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
+};
+const BOSS_ORDER = ['kurayami', 'raigou', 'yasha'];
 
 // ===== materials & equipment (crafted from what you collect) =====
 const MATS = {
   cloth: { name: 'おばけ布', desc: '雑魚おばけが落とす' },
   fang: { name: 'ドンガラの牙', desc: 'ドンガラが落とす' },
   crystal: { name: 'ヤミの結晶', desc: 'クラヤミ大王が落とす' },
-  horn: { name: '大王の角', desc: 'クラヤミ大王がまれに落とす' },
+  horn: { name: '大王の角', desc: 'ボスがまれに落とす' },
   gold: { name: '金のランタン片', desc: 'Sランクでもらえる' },
+  bolt: { name: '雷の宝玉', desc: 'ライゴウが落とす' },
+  blade: { name: '朱鬼の刃金', desc: 'シュキマルが落とす' },
 };
-const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold'];
+const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold', 'bolt', 'blade'];
 const GEAR = {
   // weapons
-  w_glow: { slot: 'w', name: '夜光のつるぎ', fx: { atk: 0.12 }, cost: { crystal: 2, fang: 1 }, text: '攻撃 +12%' },
-  w_moon: { slot: 'w', name: '月影の刃', fx: { atk: 0.18, crit: 0.06 }, cost: { crystal: 4, horn: 1 }, text: '攻撃 +18%・会心 +6%' },
-  w_king: { slot: 'w', name: '大王くだき', fx: { atk: 0.25, boss: 0.15 }, cost: { crystal: 6, horn: 2, gold: 1 }, text: '攻撃 +25%・ボスへのダメージ +15%' },
-  w_wall: { slot: 'w', name: '鉄壁のうでわ', fx: { dr: 0.12, hp: 0.1 }, cost: { fang: 3, crystal: 2 }, text: '受けるダメージ -12%・体力 +10%' },
-  w_heal: { slot: 'w', name: 'いやしの花かざり', fx: { heal: 0.3, cd: 0.1 }, cost: { cloth: 8, crystal: 2 }, text: '回復量 +30%・スキル待ち -10%' },
+  w_glow: { slot: 'w', name: '夜光のつるぎ', prop: { t: 'blade', c: 0x9fe8ff },  fx: { atk: 0.12 }, cost: { crystal: 2, fang: 1 }, text: '攻撃 +12%' },
+  w_moon: { slot: 'w', name: '月影の刃', prop: { t: 'katana', c: 0xc8d8ff, s: 1.15 },  fx: { atk: 0.18, crit: 0.06 }, cost: { crystal: 4, horn: 1 }, text: '攻撃 +18%・会心 +6%' },
+  w_king: { slot: 'w', name: '大王くだき', prop: { t: 'kanabo', c: 0x5a3a8a, s: 1.1 },  fx: { atk: 0.25, boss: 0.15 }, cost: { crystal: 6, horn: 2, gold: 1 }, text: '攻撃 +25%・ボスへのダメージ +15%' },
+  w_wall: { slot: 'w', name: '鉄壁のうでわ', prop: { t: 'shield', c: 0x8a9ab0, off: true },  fx: { dr: 0.12, hp: 0.1 }, cost: { fang: 3, crystal: 2 }, text: '受けるダメージ -12%・体力 +10%' },
+  w_heal: { slot: 'w', name: 'いやしの花かざり', prop: { t: 'wand', c: 0xff9ac8 },  fx: { heal: 0.3, cd: 0.1 }, cost: { cloth: 8, crystal: 2 }, text: '回復量 +30%・スキル待ち -10%' },
+  w_thunder: { slot: 'w', name: '雷鳴のつち', prop: { t: 'hammer', c: 0xf2c84a, s: 1.1 }, fx: { atk: 0.22, gauge: 0.15 }, cost: { bolt: 3, crystal: 2 }, text: '攻撃 +22%・必殺ゲージ +15%' },
+  w_yasha: { slot: 'w', name: '朱鬼の太刀', prop: { t: 'katana', c: 0xff5a4a, s: 1.3 }, fx: { atk: 0.32, crit: 0.1, boss: 0.15 }, cost: { blade: 3, bolt: 1, horn: 1 }, text: '攻撃 +32%・会心 +10%・ボスへのダメージ +15%' },
   // charms
-  c_cloth: { slot: 'c', name: '布のお守り', fx: { hp: 0.12 }, cost: { cloth: 6 }, text: '体力 +12%' },
-  c_fang: { slot: 'c', name: '牙のお守り', fx: { atk: 0.08 }, cost: { fang: 2, cloth: 4 }, text: '攻撃 +8%' },
-  c_crystal: { slot: 'c', name: '結晶のお守り', fx: { cd: 0.18 }, cost: { crystal: 3, cloth: 4 }, text: 'スキル待ち -18%' },
-  c_horn: { slot: 'c', name: '角のお守り', fx: { gauge: 0.3 }, cost: { horn: 1, crystal: 2 }, text: '必殺ゲージ +30%' },
-  c_gold: { slot: 'c', name: '金のランタン', fx: { atk: 0.1, hp: 0.1, revive: 0.6 }, cost: { gold: 1, horn: 1, crystal: 3 }, text: '攻撃・体力 +10%・救助が速い' },
+  c_cloth: { slot: 'c', name: '布のお守り', prop: { t: 'bell', s: 0.55 },  fx: { hp: 0.12 }, cost: { cloth: 6 }, text: '体力 +12%' },
+  c_fang: { slot: 'c', name: '牙のお守り', prop: { t: 'claw', c: 0xf6efe0, s: 0.8 },  fx: { atk: 0.08 }, cost: { fang: 2, cloth: 4 }, text: '攻撃 +8%' },
+  c_crystal: { slot: 'c', name: '結晶のお守り', prop: { t: 'flame', c: 0xb78cff, s: 0.8 },  fx: { cd: 0.18 }, cost: { crystal: 3, cloth: 4 }, text: 'スキル待ち -18%' },
+  c_horn: { slot: 'c', name: '角のお守り', prop: { t: 'flame', c: 0xd9b44a, s: 0.9 },  fx: { gauge: 0.3 }, cost: { horn: 1, crystal: 2 }, text: '必殺ゲージ +30%' },
+  c_bolt: { slot: 'c', name: '雷のお守り', prop: { t: 'flame', c: 0xfff06a, s: 0.9 }, fx: { cd: 0.12, gauge: 0.15 }, cost: { bolt: 2, cloth: 4 }, text: 'スキル待ち -12%・必殺ゲージ +15%' },
+  c_gold: { slot: 'c', name: '金のランタン', prop: { t: 'flame', c: 0xffd77a, s: 1.1 },  fx: { atk: 0.1, hp: 0.1, revive: 0.6 }, cost: { gold: 1, horn: 1, crystal: 3 }, text: '攻撃・体力 +10%・救助が速い' },
 };
 function gearMods(ids) {
   const m = { atk: 1, hp: 1, cd: 1, gauge: 1, heal: 1, dr: 0, crit: 0, boss: 1, revive: 1 };

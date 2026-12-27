@@ -65,6 +65,8 @@ class Game {
     const party = cfg.party.slice(0, 4), heroKind = cfg.leader || party[0];
     this.levels = opts.levels || {}; this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
+    this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
+    this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
       const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
@@ -90,8 +92,9 @@ class Game {
   nextWave() {
     this.waveIdx++;
     if (this.waveIdx > 0) this.stats.waveTimes.push(Math.round(this.clock));
-    if (this.waveIdx >= WAVES.length) { this.finish(true); return; }
-    const w = WAVES[this.waveIdx];
+    const waves = this.waves || WAVES;
+    if (this.waveIdx >= waves.length) { this.finish(true); return; }
+    const w = waves[this.waveIdx];
     this.banner(w.title + '\n' + w.sub, w.boss ? 'boss' : 'big');
     this.sfx(w.boss ? 'roar' : 'wave');
     if (w.boss) { Sound.music('boss'); }
@@ -102,8 +105,8 @@ class Game {
   spawnGroup(kind, n) {
     const base = rnd() * TAU;
     for (let i = 0; i < n; i++) {
-      const ang = base + (i / n) * 1.4 - 0.7, r = kind === 'kurayami' ? 0 : ARENA_R - 3 - rnd() * 3;
-      const x = kind === 'kurayami' ? 0 : Math.sin(ang) * r, z = kind === 'kurayami' ? -6 : Math.cos(ang) * r;
+      const boss = ENEMIES[kind].boss, ang = base + (i / n) * 1.4 - 0.7, r = boss ? 0 : ARENA_R - 3 - rnd() * 3;
+      const x = boss ? 0 : Math.sin(ang) * r, z = boss ? -6 : Math.cos(ang) * r;
       this.spawnEnemy(kind, x, z);
     }
   }
@@ -117,15 +120,16 @@ class Game {
     if (win) score = 100 - Math.max(0, (t - 180) / 4) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
-    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0 };
+    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
     if (win) {
-      const hard = this.diffKey === 'hard';
-      loot.crystal = (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
-      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) ? 1 : 0);
+      const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
+      loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
+      if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
+      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
-    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1));
-    this.result = { xp, loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
+    this.result = { xp, loot, win, boss: this.bossKind, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     this.sfx(win ? 'win' : 'lose');
     Sound.music('calm');
@@ -242,7 +246,7 @@ class Game {
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
       for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
-      this.banner('クラヤミ大王をたおした！', 'big');
+      this.banner(t.def.name + 'をたおした！', 'big');
     }
   }
   nearDowned(a, range = 2.2) {

@@ -53,7 +53,7 @@ class PeerRoom {
 class Online {
   constructor(app) {
     this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
-    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
+    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
     this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
     this.ready = (async () => {
       try {
@@ -75,6 +75,7 @@ class Online {
     tap('onClose', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onClose2', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
+    tap('onBoss', () => this.app.ui.openBoss('online'));
     $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
   }
   open() {
@@ -126,7 +127,8 @@ class Online {
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
+    const nm = (Accounts.current() || {}).name || '';
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
     this.named.presence(p).catch(() => {});
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
@@ -150,8 +152,11 @@ class Online {
     const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
     const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
-    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, 'あなた', levelOf(this.hero).lv)}</div>` +
-      `<div class="mem">${mate ? memo(mate, this.role === 'host' ? 'なかま' : 'ホスト', clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+    const myName = esc((Accounts.current() || {}).name || 'あなた'), otherName = other ? esc(cleanName(other.presence.nm) || (this.role === 'host' ? 'なかま' : 'ホスト')) : '';
+    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName, levelOf(this.hero).lv)}</div>` +
+      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+    const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
+    $('onBoss').innerHTML = this.app.ui.bossLabel(this.boss);
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
@@ -165,12 +170,12 @@ class Online {
     if (this.role === 'host') {
       if (!other) status = '友だちのスマホで同じページを開き、「ふたりで遊ぶ」からこのコードを入れてもらってください。';
       else if (other.presence.hero === this.hero) status = 'なかまと同じキャラです。どちらかが別のキャラをえらんでください。';
-      else status = '準備OK。出発すると、残り2人はAIの仲間になります。';
+      else status = `準備OK。相手は${ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
       go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero];
     } else {
       const hp = other && other.presence;
       status = !other ? 'コードが合っているか確認してください。ホストがルームを作ると表示されます。' : hp.hero === this.hero ? 'ホストと同じキャラです。別のキャラをえらんでください。' :
-        `ホストが出発するのを待っています（むずかしさ: ${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
+        `ホストが出発するのを待っています（相手: ${bk ? ENEMIES[bk].name : '未定'}・${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
     }
     $('onStatus').textContent = status;
   }
@@ -185,7 +190,8 @@ class Online {
     const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
     $('online').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
-    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels });
+    const names = [cleanName((Accounts.current() || {}).name) || 'ホスト', cleanName(g.presence.nm) || 'なかま'];
+    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels, boss: this.boss, names });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();
   }

@@ -62,7 +62,7 @@ padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) 
 .preview{display:flex;min-height:0;pointer-events:none}
 /* character card: framed 3D figure on the left, name and stats on the right, moves underneath */
 .info{pointer-events:auto;width:100%;padding:10px 12px;display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);
-grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:"stage top" "stage stats" "desc desc" "moves moves" "lv lv";column-gap:12px;row-gap:4px;align-items:start}
+grid-template-rows:auto minmax(min-content,1fr) auto auto auto;grid-template-areas:"stage top" "stage stats" "desc desc" "moves moves" "lv lv";column-gap:12px;row-gap:4px;align-items:start}
 #heroInfo{height:100%}
 .info .stage{grid-area:stage;align-self:stretch;position:relative;min-height:150px;border:2px solid #2a1c12;border-radius:2px;overflow:hidden;
 background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#2c3560,#141a33 75%);box-shadow:inset 0 0 0 2px rgba(239,228,201,.3)}
@@ -98,6 +98,37 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .seg{display:flex;border:2px solid var(--ink);border-radius:2px;overflow:hidden}
 .seg button{min-height:40px;padding:2px 14px 0;font:400 16px var(--brush);color:var(--ink)}
 .seg button.on{background:var(--ink);color:var(--cream)}
+/* accounts, bosses, gear preview */
+.acctbtn{position:absolute;right:calc(12px + var(--sar));top:calc(10px + var(--sat));display:flex;align-items:center;gap:6px;padding:4px 12px 3px;border-radius:2px;
+background:var(--washi) var(--paper);color:var(--ink);border:2px solid #2a1c12;box-shadow:0 3px 0 #2a1c12;z-index:2}
+.acctbtn span{font:700 11px var(--body);opacity:.7}.acctbtn b{font:400 18px var(--brush);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acctbtn small{font:700 11px var(--body);color:var(--shu2)}
+.acctlist{display:grid;gap:6px}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:stretch}
+.arow .apick{text-align:left;padding:6px 10px;border:2px solid rgba(28,23,18,.5);border-radius:2px;color:var(--ink);background:rgba(255,255,255,.25)}
+.arow.on .apick{border-color:var(--shu);background:rgba(200,54,30,.08)}
+.arow .apick b{display:block;font:400 21px/1.2 var(--brush)}.arow .apick small{font-size:12px;opacity:.85}
+.arow .ghost{min-height:0;font-size:14px;padding:3px 10px 0}
+.arow input{min-height:44px;border-radius:2px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 18px var(--body);padding:0 8px}
+.bossbtn{white-space:nowrap}.bossbtn b{color:var(--gold);font-family:var(--body);font-size:12px;margin-left:4px}
+.gearpv,.bosspv{display:grid;grid-template-columns:minmax(120px,34%) minmax(0,1fr);gap:12px;align-items:stretch;margin-bottom:10px}
+.gearpv .stage,.bosspv .stage{position:relative;min-height:150px;border:2px solid #2a1c12;border-radius:2px;overflow:hidden;
+background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#2c3560,#141a33 75%);box-shadow:inset 0 0 0 2px rgba(239,228,201,.3)}
+.bosspv .stage{min-height:190px;background:radial-gradient(ellipse at 50% 88%,rgba(255,90,60,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#3a1c30,#120c18 75%)}
+.stage .pvcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gpinfo{font-size:13px;line-height:1.5;color:var(--ink)}.gpinfo h3{margin:0;font:400 26px/1.15 var(--brush)}.gpinfo .stars{color:var(--shu);font-size:18px;letter-spacing:.05em}
+.gpinfo .tl{font-weight:700;font-size:12px;color:var(--shu2)}.gpinfo ul{margin:4px 0 0;padding-left:1.2em}.gpinfo p{margin:4px 0}
+.bosslist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bcard{text-align:left;padding:6px 8px;border-radius:2px;background:var(--grain),linear-gradient(#3a2440,#1e1424);color:var(--cream);border:2px solid #120c18;box-shadow:0 2px 0 #120c18}
+.bcard b{display:block;font:400 17px/1.15 var(--brush)}.bcard i{font-style:normal;color:var(--gold);font-size:13px;letter-spacing:.04em}
+.bcard.on{outline:3px solid var(--gold);outline-offset:1px;background:var(--grain),linear-gradient(#8e2412,#5a1408)}
+.bcard small{display:block;font-size:10.5px;opacity:.8}
+.card .th{width:38px;height:38px;border-radius:2px;background:rgba(0,0,0,.25);object-fit:cover;flex:none;margin:-1px 0}
+.card .rs{position:absolute;left:3px;top:3px;width:18px;height:18px;font-size:12px;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+@media (orientation:landscape){
+  #bossSel .box{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"h h" "pv list" "b b";column-gap:12px;align-items:start}
+  #bossSel .box>h2{grid-area:h}#bossSel .bosspv{grid-area:pv;margin:0}#bossSel .bosslist{grid-area:list;grid-template-columns:1fr}#bossSel .btns{grid-area:b;margin-top:8px}
+}
+@media (max-height:430px) and (orientation:landscape){ .bosspv .stage{min-height:160px}#bossSel .box>h2,#craft .box>h2,#equip .box>h2{font-size:22px;margin-bottom:4px} }
 /* result */
 #result .rank{font:400 92px/1 var(--brush);color:var(--shu);text-align:center;text-shadow:2px 3px 0 rgba(0,0,0,.15)}
 #result .sum{display:flex;justify-content:center;gap:18px;margin:8px 0 12px;font-weight:700}
@@ -121,7 +152,9 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .pm .hp i{display:block;height:100%;background:#9fd46a;transition:width .15s}.pm .hp i.low{background:#e8553c}
 .pm .sh{height:2px;margin-top:1px;overflow:hidden}.pm .sh i{display:block;height:100%;background:var(--gold)}
 .pm.down{opacity:.65}.pm.down .nm::after{content:"ダウン";font:700 10px var(--body);color:#ff9a8a}
-.pm.p2 .nm span::after{content:" 友";font-size:11px;color:#c8d0ff}
+.pm.p2:not(.named) .nm span::after{content:" 友";font-size:11px;color:#c8d0ff}
+.pm .nm em{font:700 10px var(--body);font-style:normal;margin-left:5px;padding:0 4px;border-radius:2px;background:rgba(0,0,0,.35);color:var(--gold)}.pm.p2 .nm em{color:#c8d0ff}
+.info h3{font-size:32px}
 #wavebox{position:absolute;left:50%;top:calc(6px + var(--sat));transform:translateX(-50%);text-align:center;padding:3px 14px 4px;border-radius:2px;background:var(--grain),linear-gradient(var(--wood),var(--wood2));border:2px solid #2a1a0e}
 #wavebox .w{font:400 14px var(--brush);color:var(--gold)}#wavebox .tm{font:700 17px var(--body);font-variant-numeric:tabular-nums;line-height:1.1}
 #bossbar{position:absolute;left:50%;top:calc(62px + var(--sat));transform:translateX(-50%);width:min(520px,60vw);text-align:center}
@@ -229,10 +262,11 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 @media (orientation:portrait){
   #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(auto,1fr) auto;gap:8px;overflow-y:auto;justify-content:stretch;align-content:stretch}
   .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.slot{min-width:0;padding:2px 4px 0;font-size:14px;min-height:36px;white-space:nowrap;overflow:hidden}
-  .selrow{gap:6px;flex-wrap:nowrap}.selrow .ghost{padding:3px 12px 0;font-size:16px;min-height:42px}.seg button{padding:2px 10px 0;font-size:15px;min-height:42px}
+  .selrow{gap:6px;flex-wrap:nowrap}.selrow .ghost{padding:3px 10px 0;font-size:15px;min-height:42px;white-space:nowrap}.seg button{padding:2px 8px 0;font-size:14px;min-height:42px;white-space:nowrap}
+  .roster h2 small{display:none}
   .roster .big{min-width:0;flex:1;max-width:240px}
   .info{padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
-  .info .stage{min-height:140px}
+  .info .stage{min-height:122px}
   .roster{max-height:none;padding:10px;gap:6px}.roster h2{font-size:21px}.roster h2 small{font-size:11px}
   .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-height:50px}.card b{font-size:16px}.card i{display:none}
   .roster .big{min-height:48px;font-size:21px}
@@ -258,6 +292,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 <canvas id="gl"></canvas>
 
 <div id="title" class="screen hide">
+  <button class="acctbtn" id="acctBtn"><span>記録</span><b id="acctName0">プレイヤー1</b><small>きりかえ</small></button>
   <div class="logo"><div><h1>ランタン隊</h1><p>夜の町、あやかし退治</p></div><span class="seal">夜廻り</span></div>
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
@@ -276,9 +311,9 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="selrow">
       <div class="seg" id="diff"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div>
       <button class="ghost" id="equipBtn">装備</button>
-      <button class="ghost" id="craftBtn2">工房</button>
+      <button class="ghost bossbtn" id="bossBtn">相手</button>
     </div>
-    <div class="selrow"><button class="ghost" id="backTitle">もどる</button><button class="big" id="goPlay">出発する</button></div>
+    <div class="selrow"><button class="ghost" id="backTitle">もどる</button><button class="ghost" id="craftBtn2">工房</button><button class="big" id="goPlay">出発する</button></div>
   </div>
 </div>
 
@@ -323,6 +358,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 
 <div id="craft" class="modal hide"><div class="box wide">
   <h2>ランタン工房</h2>
+  <div class="gearpv"><div class="stage" id="craftStage"></div><div class="gpinfo" id="craftPv"></div></div>
   <div class="mats" id="mats"></div>
   <div class="recipes" id="recipes"></div>
   <div class="btns"><button class="big" id="craftClose">とじる</button></div>
@@ -331,6 +367,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 <div id="equip" class="modal hide"><div class="box wide">
   <h2>装備</h2>
   <div class="tabs" id="eqTabs"></div>
+  <div class="gearpv"><div class="stage" id="equipStage"></div><div class="gpinfo" id="equipPv"></div></div>
   <div id="eqBody"></div>
   <div class="btns"><button class="big" id="equipClose">とじる</button></div>
 </div></div>
@@ -351,10 +388,25 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="cards" id="onHeroes"></div>
     <div class="eqslot" id="onMateHead">なかまのキャラ</div>
     <div class="mate" id="onMate"></div>
-    <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div></div><p class="note" id="onStatus" style="text-align:left"></p></div>
+    <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div><button class="ghost bossbtn" id="onBoss">相手</button></div><p class="note" id="onStatus" style="text-align:left"></p></div>
     <div class="btns"><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button><button class="ghost" id="onClose2">とじる</button></div>
   </div>
   <div class="btns"><button class="ghost" id="onClose">とじる</button></div>
+</div></div>
+
+<div id="acct" class="modal hide"><div class="box">
+  <h2>だれの記録で遊ぶ？</h2>
+  <p class="note" style="text-align:left;margin:0 0 8px">レベル・装備・素材は、名前ごとにこのスマホの中に保存されます。友だちは自分のスマホで自分の記録を使います。</p>
+  <div class="acctlist" id="acctList"></div>
+  <div class="joinrow"><input id="acctNew" maxlength="10" autocomplete="off" placeholder="新しい名前" aria-label="新しい名前"><button class="ghost" id="acctMake">作る</button></div>
+  <p class="note" id="acctMsg"></p>
+</div></div>
+
+<div id="bossSel" class="modal hide"><div class="box wide">
+  <h2>相手をえらぶ</h2>
+  <div class="bosspv"><div class="stage" id="bossStage"></div><div class="gpinfo" id="bossInfo"></div></div>
+  <div class="bosslist" id="bossList"></div>
+  <div class="btns"><button class="big" id="bossOk">この相手にする</button></div>
 </div></div>
 
 <div id="pause" class="modal hide"><div class="box" style="text-align:center">

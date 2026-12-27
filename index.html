@@ -61,7 +61,7 @@ padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) 
 .preview{display:flex;min-height:0;pointer-events:none}
 /* character card: framed 3D figure on the left, name and stats on the right, moves underneath */
 .info{pointer-events:auto;width:100%;padding:10px 12px;display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);
-grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:"stage top" "stage stats" "desc desc" "moves moves" "lv lv";column-gap:12px;row-gap:4px;align-items:start}
+grid-template-rows:auto minmax(min-content,1fr) auto auto auto;grid-template-areas:"stage top" "stage stats" "desc desc" "moves moves" "lv lv";column-gap:12px;row-gap:4px;align-items:start}
 #heroInfo{height:100%}
 .info .stage{grid-area:stage;align-self:stretch;position:relative;min-height:150px;border:2px solid #2a1c12;border-radius:2px;overflow:hidden;
 background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#2c3560,#141a33 75%);box-shadow:inset 0 0 0 2px rgba(239,228,201,.3)}
@@ -97,6 +97,37 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .seg{display:flex;border:2px solid var(--ink);border-radius:2px;overflow:hidden}
 .seg button{min-height:40px;padding:2px 14px 0;font:400 16px var(--brush);color:var(--ink)}
 .seg button.on{background:var(--ink);color:var(--cream)}
+/* accounts, bosses, gear preview */
+.acctbtn{position:absolute;right:calc(12px + var(--sar));top:calc(10px + var(--sat));display:flex;align-items:center;gap:6px;padding:4px 12px 3px;border-radius:2px;
+background:var(--washi) var(--paper);color:var(--ink);border:2px solid #2a1c12;box-shadow:0 3px 0 #2a1c12;z-index:2}
+.acctbtn span{font:700 11px var(--body);opacity:.7}.acctbtn b{font:400 18px var(--brush);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acctbtn small{font:700 11px var(--body);color:var(--shu2)}
+.acctlist{display:grid;gap:6px}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:stretch}
+.arow .apick{text-align:left;padding:6px 10px;border:2px solid rgba(28,23,18,.5);border-radius:2px;color:var(--ink);background:rgba(255,255,255,.25)}
+.arow.on .apick{border-color:var(--shu);background:rgba(200,54,30,.08)}
+.arow .apick b{display:block;font:400 21px/1.2 var(--brush)}.arow .apick small{font-size:12px;opacity:.85}
+.arow .ghost{min-height:0;font-size:14px;padding:3px 10px 0}
+.arow input{min-height:44px;border-radius:2px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 18px var(--body);padding:0 8px}
+.bossbtn{white-space:nowrap}.bossbtn b{color:var(--gold);font-family:var(--body);font-size:12px;margin-left:4px}
+.gearpv,.bosspv{display:grid;grid-template-columns:minmax(120px,34%) minmax(0,1fr);gap:12px;align-items:stretch;margin-bottom:10px}
+.gearpv .stage,.bosspv .stage{position:relative;min-height:150px;border:2px solid #2a1c12;border-radius:2px;overflow:hidden;
+background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#2c3560,#141a33 75%);box-shadow:inset 0 0 0 2px rgba(239,228,201,.3)}
+.bosspv .stage{min-height:190px;background:radial-gradient(ellipse at 50% 88%,rgba(255,90,60,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#3a1c30,#120c18 75%)}
+.stage .pvcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gpinfo{font-size:13px;line-height:1.5;color:var(--ink)}.gpinfo h3{margin:0;font:400 26px/1.15 var(--brush)}.gpinfo .stars{color:var(--shu);font-size:18px;letter-spacing:.05em}
+.gpinfo .tl{font-weight:700;font-size:12px;color:var(--shu2)}.gpinfo ul{margin:4px 0 0;padding-left:1.2em}.gpinfo p{margin:4px 0}
+.bosslist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bcard{text-align:left;padding:6px 8px;border-radius:2px;background:var(--grain),linear-gradient(#3a2440,#1e1424);color:var(--cream);border:2px solid #120c18;box-shadow:0 2px 0 #120c18}
+.bcard b{display:block;font:400 17px/1.15 var(--brush)}.bcard i{font-style:normal;color:var(--gold);font-size:13px;letter-spacing:.04em}
+.bcard.on{outline:3px solid var(--gold);outline-offset:1px;background:var(--grain),linear-gradient(#8e2412,#5a1408)}
+.bcard small{display:block;font-size:10.5px;opacity:.8}
+.card .th{width:38px;height:38px;border-radius:2px;background:rgba(0,0,0,.25);object-fit:cover;flex:none;margin:-1px 0}
+.card .rs{position:absolute;left:3px;top:3px;width:18px;height:18px;font-size:12px;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+@media (orientation:landscape){
+  #bossSel .box{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"h h" "pv list" "b b";column-gap:12px;align-items:start}
+  #bossSel .box>h2{grid-area:h}#bossSel .bosspv{grid-area:pv;margin:0}#bossSel .bosslist{grid-area:list;grid-template-columns:1fr}#bossSel .btns{grid-area:b;margin-top:8px}
+}
+@media (max-height:430px) and (orientation:landscape){ .bosspv .stage{min-height:160px}#bossSel .box>h2,#craft .box>h2,#equip .box>h2{font-size:22px;margin-bottom:4px} }
 /* result */
 #result .rank{font:400 92px/1 var(--brush);color:var(--shu);text-align:center;text-shadow:2px 3px 0 rgba(0,0,0,.15)}
 #result .sum{display:flex;justify-content:center;gap:18px;margin:8px 0 12px;font-weight:700}
@@ -120,7 +151,9 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .pm .hp i{display:block;height:100%;background:#9fd46a;transition:width .15s}.pm .hp i.low{background:#e8553c}
 .pm .sh{height:2px;margin-top:1px;overflow:hidden}.pm .sh i{display:block;height:100%;background:var(--gold)}
 .pm.down{opacity:.65}.pm.down .nm::after{content:"ダウン";font:700 10px var(--body);color:#ff9a8a}
-.pm.p2 .nm span::after{content:" 友";font-size:11px;color:#c8d0ff}
+.pm.p2:not(.named) .nm span::after{content:" 友";font-size:11px;color:#c8d0ff}
+.pm .nm em{font:700 10px var(--body);font-style:normal;margin-left:5px;padding:0 4px;border-radius:2px;background:rgba(0,0,0,.35);color:var(--gold)}.pm.p2 .nm em{color:#c8d0ff}
+.info h3{font-size:32px}
 #wavebox{position:absolute;left:50%;top:calc(6px + var(--sat));transform:translateX(-50%);text-align:center;padding:3px 14px 4px;border-radius:2px;background:var(--grain),linear-gradient(var(--wood),var(--wood2));border:2px solid #2a1a0e}
 #wavebox .w{font:400 14px var(--brush);color:var(--gold)}#wavebox .tm{font:700 17px var(--body);font-variant-numeric:tabular-nums;line-height:1.1}
 #bossbar{position:absolute;left:50%;top:calc(62px + var(--sat));transform:translateX(-50%);width:min(520px,60vw);text-align:center}
@@ -228,10 +261,11 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 @media (orientation:portrait){
   #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(auto,1fr) auto;gap:8px;overflow-y:auto;justify-content:stretch;align-content:stretch}
   .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.slot{min-width:0;padding:2px 4px 0;font-size:14px;min-height:36px;white-space:nowrap;overflow:hidden}
-  .selrow{gap:6px;flex-wrap:nowrap}.selrow .ghost{padding:3px 12px 0;font-size:16px;min-height:42px}.seg button{padding:2px 10px 0;font-size:15px;min-height:42px}
+  .selrow{gap:6px;flex-wrap:nowrap}.selrow .ghost{padding:3px 10px 0;font-size:15px;min-height:42px;white-space:nowrap}.seg button{padding:2px 8px 0;font-size:14px;min-height:42px;white-space:nowrap}
+  .roster h2 small{display:none}
   .roster .big{min-width:0;flex:1;max-width:240px}
   .info{padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
-  .info .stage{min-height:140px}
+  .info .stage{min-height:122px}
   .roster{max-height:none;padding:10px;gap:6px}.roster h2{font-size:21px}.roster h2 small{font-size:11px}
   .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-height:50px}.card b{font-size:16px}.card i{display:none}
   .roster .big{min-height:48px;font-size:21px}
@@ -257,6 +291,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 <canvas id="gl"></canvas>
 
 <div id="title" class="screen hide">
+  <button class="acctbtn" id="acctBtn"><span>記録</span><b id="acctName0">プレイヤー1</b><small>きりかえ</small></button>
   <div class="logo"><div><h1>ランタン隊</h1><p>夜の町、あやかし退治</p></div><span class="seal">夜廻り</span></div>
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
@@ -275,9 +310,9 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="selrow">
       <div class="seg" id="diff"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div>
       <button class="ghost" id="equipBtn">装備</button>
-      <button class="ghost" id="craftBtn2">工房</button>
+      <button class="ghost bossbtn" id="bossBtn">相手</button>
     </div>
-    <div class="selrow"><button class="ghost" id="backTitle">もどる</button><button class="big" id="goPlay">出発する</button></div>
+    <div class="selrow"><button class="ghost" id="backTitle">もどる</button><button class="ghost" id="craftBtn2">工房</button><button class="big" id="goPlay">出発する</button></div>
   </div>
 </div>
 
@@ -322,6 +357,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 
 <div id="craft" class="modal hide"><div class="box wide">
   <h2>ランタン工房</h2>
+  <div class="gearpv"><div class="stage" id="craftStage"></div><div class="gpinfo" id="craftPv"></div></div>
   <div class="mats" id="mats"></div>
   <div class="recipes" id="recipes"></div>
   <div class="btns"><button class="big" id="craftClose">とじる</button></div>
@@ -330,6 +366,7 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 <div id="equip" class="modal hide"><div class="box wide">
   <h2>装備</h2>
   <div class="tabs" id="eqTabs"></div>
+  <div class="gearpv"><div class="stage" id="equipStage"></div><div class="gpinfo" id="equipPv"></div></div>
   <div id="eqBody"></div>
   <div class="btns"><button class="big" id="equipClose">とじる</button></div>
 </div></div>
@@ -350,10 +387,25 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <div class="cards" id="onHeroes"></div>
     <div class="eqslot" id="onMateHead">なかまのキャラ</div>
     <div class="mate" id="onMate"></div>
-    <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div></div><p class="note" id="onStatus" style="text-align:left"></p></div>
+    <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div><button class="ghost bossbtn" id="onBoss">相手</button></div><p class="note" id="onStatus" style="text-align:left"></p></div>
     <div class="btns"><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button><button class="ghost" id="onClose2">とじる</button></div>
   </div>
   <div class="btns"><button class="ghost" id="onClose">とじる</button></div>
+</div></div>
+
+<div id="acct" class="modal hide"><div class="box">
+  <h2>だれの記録で遊ぶ？</h2>
+  <p class="note" style="text-align:left;margin:0 0 8px">レベル・装備・素材は、名前ごとにこのスマホの中に保存されます。友だちは自分のスマホで自分の記録を使います。</p>
+  <div class="acctlist" id="acctList"></div>
+  <div class="joinrow"><input id="acctNew" maxlength="10" autocomplete="off" placeholder="新しい名前" aria-label="新しい名前"><button class="ghost" id="acctMake">作る</button></div>
+  <p class="note" id="acctMsg"></p>
+</div></div>
+
+<div id="bossSel" class="modal hide"><div class="box wide">
+  <h2>相手をえらぶ</h2>
+  <div class="bosspv"><div class="stage" id="bossStage"></div><div class="gpinfo" id="bossInfo"></div></div>
+  <div class="bosslist" id="bossList"></div>
+  <div class="btns"><button class="big" id="bossOk">この相手にする</button></div>
 </div></div>
 
 <div id="pause" class="modal hide"><div class="box" style="text-align:center">
@@ -774,6 +826,10 @@ function buildModel(def) {
       trs([0, wp[BI.neck].y - (wp[BI.neck].y - hp.y) * 0.65, -P.bodyD * 0.4]));
     if (a.t === 'skirt') add(new THREE.CylinderGeometry(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
       v => [BI.hips, 1], trs([0, hp.y - (a.h || 0.25) * 0.4, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
+    if (a.t === 'drumring') { const cy = ch.y + P.torso * 0.3, cz = -P.bodyD - P.bodyW * 0.45, R = P.bodyW * 1.35;
+      add(new THREE.TorusGeometry(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
+      for (let i = 0; i < 8; i++) { const ang = i / 8 * TAU;
+        add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.bodyW * 0.28, 10), a.c, rigid(BI.chest), trs([Math.sin(ang) * R, cy + Math.cos(ang) * R, cz], [Math.PI / 2, 0, 0])); } }
     if (a.t === 'pack') { // lantern backpack (signature of the team)
       add(new THREE.BoxGeometry(P.bodyW * 1.1, P.torso * 0.55, P.bodyD * 0.8), a.c, rigid(BI.chest), trs([0, ch.y - 0.02, -P.bodyD - P.bodyD * 0.25]));
       add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.torso * 0.4, 10), a.glow, rigid(BI.chest), trs([0, ch.y + P.torso * 0.32, -P.bodyD - P.bodyD * 0.3]));
@@ -831,6 +887,7 @@ function buildModel(def) {
   const B = {}; bones.forEach(b => B[b.name] = b);
   (def.props || []).forEach(pr => {
     const obj = makeProp(pr, P);
+    if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
     if (obj) B[pr.bone].add(obj);
   });
   return { group, mesh, outline, bones: B, P, mat, height: (wp[BI.head].y + P.headR * 1.8) * scale };
@@ -849,11 +906,11 @@ function makeProp(pr, P) {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), propMat(0x4a2d1e)); h.position.y = 0;
     const gd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.08), propMat(0xffc94a));
     gd.position.y = 0.16;
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.025), propMat(0xfff1d6, true)); bl.position.y = 0.55;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.025), propMat(pr.c || 0xfff1d6, true)); bl.position.y = 0.55;
     g.add(h, gd, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'shield') {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 8), propMat(0x5a7db8));
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 8), propMat(pr.c || 0x5a7db8));
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 8), propMat(0xe8c15a));
     const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), propMat(0xffe7a0, true));
     st.position.y = 0.05; r.rotation.x = Math.PI / 2;
@@ -861,7 +918,7 @@ function makeProp(pr, P) {
   }
   if (pr.t === 'hammer') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.8, 6), propMat(0x5a3b26));
-    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.22), propMat(0x8b8f9c));
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.22), propMat(pr.c || 0x8b8f9c));
     hd.position.y = 0.4; h.position.y = 0.05;
     g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
@@ -882,7 +939,7 @@ function makeProp(pr, P) {
   if (pr.t === 'katana') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
     const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(pr.c || 0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
     g.add(h, tsuba, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'taiko') {
@@ -915,7 +972,7 @@ function makeProp(pr, P) {
     g.add(f, d); g.rotation.x = -0.3; g.position.set(0, y - 0.05, 0.08);
   }
   if (pr.t === 'kanabo') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(0x2b2433)); h.position.y = 0.45;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(pr.c || 0x2b2433)); h.position.y = 0.45;
     g.add(h);
     for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
     g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
@@ -952,6 +1009,13 @@ function makeProp(pr, P) {
   if (pr.t === 'claw') {
     for (let i = -1; i <= 1; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.05 * pr.s, 0.3 * pr.s, 5), propMat(pr.c || 0xe8e0ff));
       c.position.set(i * 0.07 * pr.s, y - 0.15 * pr.s, 0.05); c.rotation.x = Math.PI; g.add(c); }
+  }
+  if (pr.t === 'blades') { // a ring of floating swords
+    for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU, k = new THREE.Group();
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.016), propMat(pr.c || 0xff5a4a, true)); bl.position.y = 0.2;
+      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 5), propMat(0x1b1612)); hd.position.y = -0.18;
+      k.add(bl, hd); k.position.set(Math.sin(ang) * 0.75, 0.25, Math.cos(ang) * 0.75); k.rotation.set(0, ang, 0.35); g.add(k); }
+    g.userData.spin = true; g.position.y = 0.2;
   }
   if (pr.t === 'flame') {
     const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 * (pr.s || 1), 0), propMat(pr.c || 0xb78cff, true));
@@ -1176,7 +1240,42 @@ const MODELS = {
     props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'head', t: 'ofuda' }],
     scale: 3.0, outline: 0.012, style: 'heavy',
   },
+  raigou: { // boss: the thunder-drum general, a towering oni with a ring of drums on his back (original design)
+    P: { thigh: 0.3, shin: 0.27, torso: 0.66, headR: 0.34, bodyW: 0.42, bodyD: 0.32, upper: 0.38, fore: 0.36, armR: 0.13, legR: 0.13, handR: 0.16, shoulderW: 0.44, hipW: 0.16, belly: 1.05, foot: [0.16, 0.1, 0.26] },
+    colors: { body: 0x2a3048, skin: 0x3aa89a, arm: 0x3aa89a, fore: 0x3aa89a, leg: 0x2a3048, shin: 0x3aa89a, foot: 0x12141f, hand: 0x3aa89a, belt: 0xd9b44a },
+    head: [{ t: 'longhair', c: 0xf6f1e6, h: 2.0 }, { t: 'horns', c: 0xd9b44a, w: 0.17, h: 1.1, x: 0.42, y: 0.82, ang: 0.3 }, { t: 'crest', c: 0xd9b44a }, { t: 'brows', c: 0xf6f1e6, ang: -0.5 }, { t: 'mouth', c: 0x2a0a08, w: 0.42, h: 0.32, y: 0.4 }, { t: 'fangs' }],
+    body: [{ t: 'drumring', c: 0x8a2a1e, c2: 0xd9b44a }, { t: 'pads', c: 0xd9b44a }, { t: 'tiger' }, { t: 'cape', c: 0x1a2a5a }],
+    eyes: { n: 2, y: 0.04, x: 0.36, size: 0.15, color: 0x1b1612, white: 0xfff04a },
+    props: [{ bone: 'handR', t: 'hammer', c: 0xd9b44a, s: 0.85 }, { bone: 'handL', t: 'flame', c: 0xfff06a, s: 1.6 }],
+    scale: 2.9, outline: 0.012, style: 'heavy',
+  },
+  yasha: { // boss: the crimson-masked demon samurai, black lacquer armour and a ring of floating swords (original design)
+    P: { thigh: 0.34, shin: 0.32, torso: 0.6, headR: 0.31, bodyW: 0.3, bodyD: 0.24, upper: 0.36, fore: 0.34, armR: 0.09, legR: 0.1, handR: 0.12, shoulderW: 0.38, hipW: 0.13, foot: [0.12, 0.08, 0.24] },
+    colors: { body: 0x16101c, skin: 0xc8261e, arm: 0x16101c, fore: 0x2a1a26, leg: 0x16101c, shin: 0x2a1a26, foot: 0x0a080e, hand: 0x2a1a26, belt: 0xd9b44a },
+    head: [{ t: 'longhair', c: 0x8a8aa8, h: 1.7 }, { t: 'helmet', c: 0x16101c }, { t: 'horns', c: 0xd9b44a, w: 0.09, h: 1.5, x: 0.34, y: 0.9, ang: 0.62 }, { t: 'brows', c: 0xd9b44a, ang: -0.55 }, { t: 'mouth', c: 0x0a0408, w: 0.36, h: 0.24, y: 0.42 }, { t: 'fangs' }],
+    body: [{ t: 'pads', c: 0xa81e18 }, { t: 'cape', c: 0x7a1018 }, { t: 'hakama', c: 0x1c1424, flare: 1.8 }],
+    eyes: { n: 2, y: 0.02, x: 0.36, size: 0.14, color: 0xffd040, white: 0x2a0a10, tall: 0.7 },
+    props: [{ bone: 'handR', t: 'katana', c: 0xffe0d8, s: 1.6 }, { bone: 'head', t: 'blades', c: 0xff4a3a }],
+    scale: 2.6, outline: 0.012, style: 'heavy',
+  },
 };
+
+// how a weapon or charm looks when it is equipped: weapons replace what the hero holds, charms hang at the belt
+function heroModelDef(k, ids) {
+  const base = MODELS[k], gs = (ids || []).map(id => GEAR[id]).filter(Boolean);
+  const w = gs.find(g => g.slot === 'w' && g.prop), c = gs.find(g => g.slot === 'c' && g.prop);
+  if (!w && !c) return base;
+  let props = base.props.slice();
+  if (w) {
+    const pr = w.prop;
+    if (pr.off) props = props.filter(p => p.bone !== 'handL');
+    else props = props.filter(p => p.bone !== 'handR' && p.bone !== 'handL');
+    props.push(Object.assign({ bone: pr.off ? 'handL' : 'handR' }, pr));
+    if (pr.twin) props.push(Object.assign({}, pr, { bone: 'handL' }));
+  }
+  if (c) props.push(Object.assign({ bone: 'hips' }, c.prop));
+  return Object.assign({}, base, { props });
+}
 
 // gameplay definitions
 const HEROES = {
@@ -1205,30 +1304,53 @@ const ENEMIES = {
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
   kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
+  raigou: { name: '雷鼓将ライゴウ', hp: 76000, atk: 215, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
+  yasha: { name: '朱鬼丸シュキマル', hp: 88000, atk: 245, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };
+// bosses you can choose to fight, with how hard they are and what they do
+const BOSSES = {
+  kurayami: { stars: 2, title: '夜の町の影の王', color: '#7a4ac8', fx: 0x9a6aff, desc: '影の術で手下や分身を呼ぶ。まずはこの相手から。',
+    moves: ['爪のなぎはらい', 'やみの流れ星', '回転ビーム', 'カゲ武者よび'], mat: 'crystal', mat2: 'horn',
+    patterns: { 1: ['sweep', 'slam', 'ring', 'orbs', 'charge'], 2: ['sweep', 'slam', 'ring', 'orbs', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp'],
+      3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'] } },
+  raigou: { stars: 3, title: '雷太鼓を背負う鬼の大将', color: '#2f9c8a', fx: 0xfff06a, desc: '太鼓を鳴らして雷を落とす。足元に出る黄色い円から素早くはなれよう。',
+    moves: ['落雷', '太鼓の衝撃波', '金槌の突進', '雷の嵐'], mat: 'bolt', mat2: 'horn',
+    patterns: { 1: ['sweep', 'thunder', 'drumring', 'charge', 'slam'], 2: ['sweep', 'thunder', 'drumring', 'charge', 'slam', 'cross', 'orbs', 'warp', 'thunderAll'],
+      3: ['thunder', 'drumring', 'charge', 'cross', 'storm', 'thunderAll', 'beam', 'combo', 'warp'] } },
+  yasha: { stars: 5, title: '紅い面の鬼武者', color: '#c8261e', fx: 0xff4a3a, desc: '目にも止まらぬ居合い斬りと刃の雨。とにかく強い、最後の相手。',
+    moves: ['居合い一閃', '三連居合い', '刃の雨', '紅蓮の波', '影分身'], mat: 'blade', mat2: 'horn',
+    patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
+      3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
+};
+const BOSS_ORDER = ['kurayami', 'raigou', 'yasha'];
 
 // ===== materials & equipment (crafted from what you collect) =====
 const MATS = {
   cloth: { name: 'おばけ布', desc: '雑魚おばけが落とす' },
   fang: { name: 'ドンガラの牙', desc: 'ドンガラが落とす' },
   crystal: { name: 'ヤミの結晶', desc: 'クラヤミ大王が落とす' },
-  horn: { name: '大王の角', desc: 'クラヤミ大王がまれに落とす' },
+  horn: { name: '大王の角', desc: 'ボスがまれに落とす' },
   gold: { name: '金のランタン片', desc: 'Sランクでもらえる' },
+  bolt: { name: '雷の宝玉', desc: 'ライゴウが落とす' },
+  blade: { name: '朱鬼の刃金', desc: 'シュキマルが落とす' },
 };
-const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold'];
+const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold', 'bolt', 'blade'];
 const GEAR = {
   // weapons
-  w_glow: { slot: 'w', name: '夜光のつるぎ', fx: { atk: 0.12 }, cost: { crystal: 2, fang: 1 }, text: '攻撃 +12%' },
-  w_moon: { slot: 'w', name: '月影の刃', fx: { atk: 0.18, crit: 0.06 }, cost: { crystal: 4, horn: 1 }, text: '攻撃 +18%・会心 +6%' },
-  w_king: { slot: 'w', name: '大王くだき', fx: { atk: 0.25, boss: 0.15 }, cost: { crystal: 6, horn: 2, gold: 1 }, text: '攻撃 +25%・ボスへのダメージ +15%' },
-  w_wall: { slot: 'w', name: '鉄壁のうでわ', fx: { dr: 0.12, hp: 0.1 }, cost: { fang: 3, crystal: 2 }, text: '受けるダメージ -12%・体力 +10%' },
-  w_heal: { slot: 'w', name: 'いやしの花かざり', fx: { heal: 0.3, cd: 0.1 }, cost: { cloth: 8, crystal: 2 }, text: '回復量 +30%・スキル待ち -10%' },
+  w_glow: { slot: 'w', name: '夜光のつるぎ', prop: { t: 'blade', c: 0x9fe8ff },  fx: { atk: 0.12 }, cost: { crystal: 2, fang: 1 }, text: '攻撃 +12%' },
+  w_moon: { slot: 'w', name: '月影の刃', prop: { t: 'katana', c: 0xc8d8ff, s: 1.15 },  fx: { atk: 0.18, crit: 0.06 }, cost: { crystal: 4, horn: 1 }, text: '攻撃 +18%・会心 +6%' },
+  w_king: { slot: 'w', name: '大王くだき', prop: { t: 'kanabo', c: 0x5a3a8a, s: 1.1 },  fx: { atk: 0.25, boss: 0.15 }, cost: { crystal: 6, horn: 2, gold: 1 }, text: '攻撃 +25%・ボスへのダメージ +15%' },
+  w_wall: { slot: 'w', name: '鉄壁のうでわ', prop: { t: 'shield', c: 0x8a9ab0, off: true },  fx: { dr: 0.12, hp: 0.1 }, cost: { fang: 3, crystal: 2 }, text: '受けるダメージ -12%・体力 +10%' },
+  w_heal: { slot: 'w', name: 'いやしの花かざり', prop: { t: 'wand', c: 0xff9ac8 },  fx: { heal: 0.3, cd: 0.1 }, cost: { cloth: 8, crystal: 2 }, text: '回復量 +30%・スキル待ち -10%' },
+  w_thunder: { slot: 'w', name: '雷鳴のつち', prop: { t: 'hammer', c: 0xf2c84a, s: 1.1 }, fx: { atk: 0.22, gauge: 0.15 }, cost: { bolt: 3, crystal: 2 }, text: '攻撃 +22%・必殺ゲージ +15%' },
+  w_yasha: { slot: 'w', name: '朱鬼の太刀', prop: { t: 'katana', c: 0xff5a4a, s: 1.3 }, fx: { atk: 0.32, crit: 0.1, boss: 0.15 }, cost: { blade: 3, bolt: 1, horn: 1 }, text: '攻撃 +32%・会心 +10%・ボスへのダメージ +15%' },
   // charms
-  c_cloth: { slot: 'c', name: '布のお守り', fx: { hp: 0.12 }, cost: { cloth: 6 }, text: '体力 +12%' },
-  c_fang: { slot: 'c', name: '牙のお守り', fx: { atk: 0.08 }, cost: { fang: 2, cloth: 4 }, text: '攻撃 +8%' },
-  c_crystal: { slot: 'c', name: '結晶のお守り', fx: { cd: 0.18 }, cost: { crystal: 3, cloth: 4 }, text: 'スキル待ち -18%' },
-  c_horn: { slot: 'c', name: '角のお守り', fx: { gauge: 0.3 }, cost: { horn: 1, crystal: 2 }, text: '必殺ゲージ +30%' },
-  c_gold: { slot: 'c', name: '金のランタン', fx: { atk: 0.1, hp: 0.1, revive: 0.6 }, cost: { gold: 1, horn: 1, crystal: 3 }, text: '攻撃・体力 +10%・救助が速い' },
+  c_cloth: { slot: 'c', name: '布のお守り', prop: { t: 'bell', s: 0.55 },  fx: { hp: 0.12 }, cost: { cloth: 6 }, text: '体力 +12%' },
+  c_fang: { slot: 'c', name: '牙のお守り', prop: { t: 'claw', c: 0xf6efe0, s: 0.8 },  fx: { atk: 0.08 }, cost: { fang: 2, cloth: 4 }, text: '攻撃 +8%' },
+  c_crystal: { slot: 'c', name: '結晶のお守り', prop: { t: 'flame', c: 0xb78cff, s: 0.8 },  fx: { cd: 0.18 }, cost: { crystal: 3, cloth: 4 }, text: 'スキル待ち -18%' },
+  c_horn: { slot: 'c', name: '角のお守り', prop: { t: 'flame', c: 0xd9b44a, s: 0.9 },  fx: { gauge: 0.3 }, cost: { horn: 1, crystal: 2 }, text: '必殺ゲージ +30%' },
+  c_bolt: { slot: 'c', name: '雷のお守り', prop: { t: 'flame', c: 0xfff06a, s: 0.9 }, fx: { cd: 0.12, gauge: 0.15 }, cost: { bolt: 2, cloth: 4 }, text: 'スキル待ち -12%・必殺ゲージ +15%' },
+  c_gold: { slot: 'c', name: '金のランタン', prop: { t: 'flame', c: 0xffd77a, s: 1.1 },  fx: { atk: 0.1, hp: 0.1, revive: 0.6 }, cost: { gold: 1, horn: 1, crystal: 3 }, text: '攻撃・体力 +10%・救助が速い' },
 };
 function gearMods(ids) {
   const m = { atk: 1, hp: 1, cd: 1, gauge: 1, heal: 1, dr: 0, crit: 0, boss: 1, revive: 1 };
@@ -1275,6 +1397,7 @@ class World {
     const moon = this.sun = new THREE.DirectionalLight(0xdfe4ff, 1.5); moon.position.set(-12, 22, 10); s.add(moon);
     const warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
     this.buildArena();
+    this.mergeStatic();
     this.fx = new FX(s);
   }
   buildArena() {
@@ -1366,6 +1489,29 @@ class World {
     for (let i = 0; i < 400; i++) { const a = rnd() * TAU, e = 0.25 + rnd() * 1.1, r = 90; sp.push(Math.cos(e) * Math.sin(a) * r, Math.sin(e) * r, Math.cos(e) * Math.cos(a) * r); }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     s.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xe9e4ff, size: 0.45, fog: false })));
+  }
+  // lighter scene: bake every static, untextured, opaque piece of the town into one mesh per material
+  mergeStatic() {
+    const s = this.scene, groups = new Map(), drop = [];
+    s.updateMatrixWorld(true);
+    s.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.material.map || o.material.transparent || o.userData.keep) return;
+      const key = o.material.uuid; if (!groups.has(key)) groups.set(key, { mat: o.material, geos: [] });
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      g.applyMatrix4(o.matrixWorld); groups.get(key).geos.push(g); drop.push(o);
+    });
+    for (const o of drop) o.parent.remove(o);
+    for (const { mat, geos } of groups.values()) {
+      let n = 0; for (const g of geos) n += g.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let off = 0;
+      for (const g of geos) { pos.set(g.attributes.position.array, off * 3); nor.set(g.attributes.normal.array, off * 3); off += g.attributes.position.count; g.dispose(); }
+      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      mg.computeBoundingSphere(); s.add(new THREE.Mesh(mg, mat));
+    }
+    // empty groups left behind
+    const empty = []; s.traverse(o => { if (o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent && o.parent.remove(o);
   }
   update(dt, t) {
     this.lanterns.forEach((l, i) => l.material.opacity = 0.6 + Math.sin(t * 3 + i * 1.7) * 0.08 + Math.sin(t * 7.3 + i) * 0.04);
@@ -1527,7 +1673,7 @@ class Actor {
     this.id = ++ACTOR_ID; this.game = game; this.kind = kind; this.team = team;
     const isHero = team === 0;
     this.def = isHero ? HEROES[kind] : ENEMIES[kind];
-    const mdef = MODELS[kind];
+    const mdef = isHero ? heroModelDef(kind, game.gear && game.gear[kind]) : MODELS[kind];
     this.model = buildModel(mdef);
     this.anim = new Animator(this.model, mdef.style);
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
@@ -1644,13 +1790,13 @@ class Actor {
       this.ringMesh.scale.setScalar(this.isPlayer ? 0.85 : 0.7);
     }
     const e = this.model.mat.emissive;
-    if (this.flash > 0) e.setRGB(0.9, 0.9, 0.9);
+    if (this.flash > 0) { const f = this.def.boss || this.kind === 'kage' ? 0.28 : 0.9; e.setRGB(f, f, f); }
     else if (this.taunt > 0) e.setRGB(0.05, 0.12, 0.3 + 0.1 * Math.sin(this.game.time * 8));
     else if (this.breakStun > 0) e.setRGB(0.25, 0.2, 0.0);
     else if (this.enraged) e.setRGB(0.18 + 0.06 * Math.sin(this.game.time * 5), 0.0, 0.12);
     else e.setRGB(0, 0, 0);
     // spin flame props
-    for (const k of ['handR', 'handL', 'head']) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
+    for (const k of ['handR', 'handL', 'head', 'hips']) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
   }
   dispose() {
     const s = this.game.world.scene;
@@ -2180,14 +2326,15 @@ const BOSS_PATTERNS = {
   3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'],
 };
 class BossAI extends EnemyAI {
-  constructor(a) { super(a); this.patternCd = 2.0; this.phase = 1; this.summons = [0.8, 0.45]; this.last = []; this.tauntT = 0; a.breakVal = 0; a.breakT = 0; a.breakStun = 0; a.cd.atk = 1.5; }
+  constructor(a) { super(a); this.patternCd = 2.0; this.phase = 1; this.summons = [0.8, 0.45]; this.last = []; this.tauntT = 0; a.breakVal = 0; a.breakT = 0; a.breakStun = 0; a.cd.atk = 1.5;
+    this.meta = BOSSES[a.kind] || BOSSES.kurayami; this.fxc = this.meta.fx; this.name = a.def.name; }
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.patternCd -= dt; if (this.tauntT > 0) this.tauntT -= dt;
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
-      if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner('クラヤミ大王が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
-      if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3; g.banner('クラヤミ大王が暴走した！', 'boss'); this.roar(); this.patternCd = 1.0; return; }
+      if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
+      if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3; g.banner(a.kind === 'yasha' ? 'シュキマルが覚醒した！\n刃が速くなる' : this.name + 'が暴走した！', 'boss'); this.roar(); this.patternCd = 1.0; return; }
       for (let i = 0; i < this.summons.length; i++) if (a.hp < a.maxHp * this.summons[i]) { this.summons.splice(i, 1); this.summon(); return; }
     }
     if (!a.target || !a.target.active || this.retarget <= 0) { a.target = (this.tauntT > 0 && this.taunter?.active) ? this.taunter : this.pickTarget(); this.retarget = 2.5; }
@@ -2200,20 +2347,21 @@ class BossAI extends EnemyAI {
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
     a.facing = angLerp(a.facing, angTo(a.pos, t.pos), Math.min(1, dt * 3));
   }
-  speed() { return this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1; }
+  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1); }
   roar() {
     const a = this.a, g = a.game;
     a.cancelAction();
     a.anim.play('roar'); g.sfx('roar'); g.shake(0.5);
-    g.world.fx.ring(a.pos, 0xa070ff, 2, 14, 0.9);
+    g.world.fx.ring(a.pos, this.fxc, 2, 14, 0.9);
     for (const h of g.heroes) if (h.active && dist(h.pos, a.pos) < 7) { const ang = angTo(a.pos, h.pos); h.vx += Math.sin(ang) * 10; h.vz += Math.cos(ang) * 10; }
     a.act(null, 1.3, [], { state: 'roar' });
   }
   summon() {
     const a = this.a, g = a.game; this.roar();
     g.banner('手下を呼んだ！', 'warn');
+    if (a.kind === 'yasha') { this.run('clones'); return; }
     for (let i = 0; i < 3; i++) { const ang = a.facing + (i - 1) * 1.2; g.spawnEnemy('kemurin', a.pos.x + Math.sin(ang) * 5, a.pos.z + Math.cos(ang) * 5); }
-    if (this.phase >= 2) g.spawnEnemy('hitotsume', -a.pos.x * 0.5, -a.pos.z * 0.5 + 6);
+    if (this.phase >= 2) g.spawnEnemy(a.kind === 'raigou' ? 'dossun' : 'hitotsume', -a.pos.x * 0.5, -a.pos.z * 0.5 + 6);
   }
   claw(t) {
     const a = this.a, g = a.game, w = 0.85 * this.speed();
@@ -2224,16 +2372,16 @@ class BossAI extends EnemyAI {
     a.act(null, w + 0.5, [[w, () => a.tele = null]], { state: 'attack' });
   }
   pattern() {
-    const a = this.a, list = BOSS_PATTERNS[this.phase].filter(p => !this.last.includes(p));
+    const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = (this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd();
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : 1);
     this.run(p);
   }
   run(p) {
     const a = this.a, g = a.game, sp = this.speed(), t = a.target || g.heroes.find(h => h.active);
     if (!t) return;
     const circleAt = (x, z, r, delay, mult, extra = {}) => g.telegraph(Object.assign({ owner: a, shape: 'circle', x, z, r, delay, hurts: 0,
-      onFire: tl => { g.teleHit(tl, a, mult, { knock: 6 }); g.world.fx.pillar(tl, 0x9a6aff, 8, r * 0.7, 0.5); g.world.fx.burst(new THREE.Vector3(tl.x, 0.3, tl.z), 0xb08aff, 14, 6, 3, 0.6, true); g.shake(0.3); g.sfx('stomp'); } }, extra));
+      onFire: tl => { g.teleHit(tl, a, mult, { knock: 6 }); g.world.fx.pillar(tl, this.fxc, 8, r * 0.7, 0.5); g.world.fx.burst(new THREE.Vector3(tl.x, 0.3, tl.z), this.fxc, 14, 6, 3, 0.6, true); g.shake(0.3); g.sfx('stomp'); } }, extra));
     if (p === 'sweep') {
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 1.15 * sp;
       a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 9, ang: 2.4, delay: w, hurts: 0,
@@ -2355,6 +2503,72 @@ class BossAI extends EnemyAI {
       }]);
       a.act(null, 1.2, ev);
     }
+    const bolt = (x, z, r, delay, mult, layer = 0) => g.telegraph({ owner: a, shape: 'circle', x, z, r, delay, hurts: 0, color: 0xffe04a, layer,
+      onFire: tl => { g.teleHit(tl, a, mult, { knock: 5, stun: 0.4 }); g.world.fx.pillar(tl, 0xfff6a0, 14, r * 0.45, 0.35); g.world.fx.burst(new THREE.Vector3(tl.x, 0.4, tl.z), 0xfff06a, 12, 7, 4, 0.5, true); g.world.fx.ring(tl, 0xffe04a, 0.3, r + 0.6, 0.35); g.shake(0.25); g.sfx('stomp'); } });
+    const alive = () => g.heroes.filter(h => h.active);
+    if (p === 'thunder') { // lightning falls where the heroes stand, three times
+      a.anim.play('pray'); g.sfx('roar'); const ev = [];
+      for (let k = 0; k < 3; k++) ev.push([0.25 + k * 0.7 * sp, () => { const h = alive()[Math.floor(rnd() * alive().length)] || t; bolt(h.pos.x + h.vx * 0.3, h.pos.z + h.vz * 0.3, 2.6, 1.0 * sp, 1.1, k); }]);
+      a.act(null, 0.25 + 2.1 * sp + 0.4, ev);
+    }
+    if (p === 'thunderAll') { // a bolt on every hero at once
+      a.anim.play('roar'); g.banner('落雷！ 足元から逃げて', 'warn');
+      a.tele = alive().map((h, i) => bolt(h.pos.x, h.pos.z, 3.0, 1.15 * sp, 1.3, i));
+      a.act(null, 1.15 * sp + 0.6, [[1.15 * sp + 0.2, () => a.tele = null]]);
+    }
+    if (p === 'storm') { // lightning storm over the whole plaza
+      a.anim.setLoop('windup'); g.banner(a.kind === 'yasha' ? '紅蓮の嵐' : '雷の嵐', 'warn');
+      const n = this.phase === 3 ? 20 : 14, ev = [];
+      for (let i = 0; i < n; i++) ev.push([0.2 + i * 0.16, () => {
+        const h = rnd() < 0.55 ? alive()[Math.floor(rnd() * alive().length)] : null, ang = rnd() * TAU, r = Math.sqrt(rnd()) * (ARENA_R - 2);
+        const x = h ? h.pos.x + rr(-1.2, 1.2) : Math.sin(ang) * r, z = h ? h.pos.z + rr(-1.2, 1.2) : Math.cos(ang) * r;
+        if (a.kind === 'yasha') circleAt(x, z, 2.0, 0.95, 0.95, { layer: i % 4, color: 0xff3a2a }); else bolt(x, z, 2.2, 0.95, 0.95, i % 4);
+      }]);
+      ev.push([0.2 + n * 0.16 + 0.2, () => a.anim.setLoop(null)]);
+      a.act(null, 0.2 + n * 0.16 + 0.5, ev);
+    }
+    if (p === 'drumring') { // three shockwaves rolling out from the drums
+      a.anim.play('roar'); const ev = [], w = 0.9 * sp;
+      a.tele = [];
+      [[0, 5], [5, 9.5], [9.5, 14]].forEach(([r0, r1], i) => a.tele.push(g.telegraph({ owner: a, shape: r0 ? 'donut' : 'circle', x: a.pos.x, z: a.pos.z, r0, r: r1, delay: w + i * 0.55, hurts: 0, layer: i, color: 0xffe04a,
+        onFire: tl => { g.teleHit(tl, a, 1.0, { knock: 7 }); g.world.fx.ring(a.pos, 0xfff06a, Math.max(0.5, r0), r1, 0.4); g.shake(0.3); g.sfx('stomp'); } })));
+      ev.push([w + 1.4, () => a.tele = null]);
+      a.act(null, w + 1.6, ev);
+    }
+    const iaiAt = (tt, w, mult) => { // one quick-draw slash: a long line, then the boss is suddenly at its far end
+      a.faceTo(tt.pos); const f = a.facing, len = 17;
+      const ex = clamp(a.pos.x + Math.sin(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2), ez = clamp(a.pos.z + Math.cos(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2);
+      return g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: f, len, w: 2.4, delay: w, hurts: 0, color: 0xff2a2a,
+        onFire: tl => { a.anim.setLoop(null); a.anim.play('sweep'); g.teleHit(tl, a, mult, { knock: 8 });
+          for (let k = 1; k < len; k += 2.5) g.world.fx.burst(new THREE.Vector3(tl.x + Math.sin(f) * k, 1.2, tl.z + Math.cos(f) * k), 0xff5a4a, 3, 3, 2, 0.35);
+          a.pos.x = ex; a.pos.z = ez; g.world.fx.slash(a.pos, f + Math.PI, 0xff4a3a, 4, false, 1.4); g.shake(0.35); g.sfx('heavy'); } });
+    };
+    if (p === 'iai') {
+      a.anim.setLoop('windup'); const w = 1.0 * sp;
+      a.tele = [iaiAt(t, w, 1.4)];
+      a.act(null, w + 0.6, [[w + 0.1, () => a.tele = null]]);
+    }
+    if (p === 'iaiTriple') {
+      g.banner('三連居合い！', 'warn'); const ev = [], step = 0.85 * sp;
+      a.anim.setLoop('windup');
+      for (let k = 0; k < 3; k++) ev.push([k * (step + 0.25), () => { a.anim.setLoop('windup'); const hs = alive(); a.tele = [iaiAt(hs[k % Math.max(1, hs.length)] || t, step, 1.15)]; }]);
+      ev.push([3 * (step + 0.25) + 0.1, () => a.tele = null]);
+      a.act(null, 3 * (step + 0.25) + 0.5, ev);
+    }
+    if (p === 'bladeRain') { // the floating swords rain down around the heroes
+      a.anim.play('pray'); g.sfx('roar'); g.banner('刃の雨', 'warn');
+      const n = this.phase >= 2 ? 15 : 10, ev = [];
+      for (let i = 0; i < n; i++) ev.push([0.2 + i * 0.13, () => { const h = alive()[i % Math.max(1, alive().length)] || t;
+        circleAt(clamp(h.pos.x + rr(-2.2, 2.2), -17, 17), clamp(h.pos.z + rr(-2.2, 2.2), -17, 17), 1.6, 0.85, 0.75, { layer: i % 4, color: 0xff3a2a }); }]);
+      a.act(null, 0.2 + n * 0.13 + 0.4, ev);
+    }
+    if (p === 'flameWave') { // crimson fire fans out in waves
+      a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 0.7 * sp, waves = this.phase >= 2 ? 3 : 2, ev = [];
+      for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos);
+        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5 });
+        g.sfx('enemyShot'); }]);
+      a.act(null, w + waves * 0.45 + 0.3, ev);
+    }
     if (p === 'combo') { // claw -> ring -> slam on everyone
       this.run('sweep');
       const ev = a.events.map(e => [e.t, e.fn]);
@@ -2451,6 +2665,8 @@ class Game {
     const party = cfg.party.slice(0, 4), heroKind = cfg.leader || party[0];
     this.levels = opts.levels || {}; this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
+    this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
+    this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
       const a = new Actor(this, k, 0, (i - 1.5) * 1.8, 6);
@@ -2476,8 +2692,9 @@ class Game {
   nextWave() {
     this.waveIdx++;
     if (this.waveIdx > 0) this.stats.waveTimes.push(Math.round(this.clock));
-    if (this.waveIdx >= WAVES.length) { this.finish(true); return; }
-    const w = WAVES[this.waveIdx];
+    const waves = this.waves || WAVES;
+    if (this.waveIdx >= waves.length) { this.finish(true); return; }
+    const w = waves[this.waveIdx];
     this.banner(w.title + '\n' + w.sub, w.boss ? 'boss' : 'big');
     this.sfx(w.boss ? 'roar' : 'wave');
     if (w.boss) { Sound.music('boss'); }
@@ -2488,8 +2705,8 @@ class Game {
   spawnGroup(kind, n) {
     const base = rnd() * TAU;
     for (let i = 0; i < n; i++) {
-      const ang = base + (i / n) * 1.4 - 0.7, r = kind === 'kurayami' ? 0 : ARENA_R - 3 - rnd() * 3;
-      const x = kind === 'kurayami' ? 0 : Math.sin(ang) * r, z = kind === 'kurayami' ? -6 : Math.cos(ang) * r;
+      const boss = ENEMIES[kind].boss, ang = base + (i / n) * 1.4 - 0.7, r = boss ? 0 : ARENA_R - 3 - rnd() * 3;
+      const x = boss ? 0 : Math.sin(ang) * r, z = boss ? -6 : Math.cos(ang) * r;
       this.spawnEnemy(kind, x, z);
     }
   }
@@ -2503,15 +2720,16 @@ class Game {
     if (win) score = 100 - Math.max(0, (t - 180) / 4) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
-    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0 };
+    const loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
     if (win) {
-      const hard = this.diffKey === 'hard';
-      loot.crystal = (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
-      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) ? 1 : 0);
+      const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
+      loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
+      if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
+      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
-    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1));
-    this.result = { xp, loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
+    this.result = { xp, loot, win, boss: this.bossKind, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     this.sfx(win ? 'win' : 'lose');
     Sound.music('calm');
@@ -2628,7 +2846,7 @@ class Game {
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
       for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
-      this.banner('クラヤミ大王をたおした！', 'big');
+      this.banner(t.def.name + 'をたおした！', 'big');
     }
   }
   nearDowned(a, range = 2.2) {
@@ -2792,7 +3010,7 @@ Game.prototype.applyRemoteInput = function (inp) {
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];
   const s = { g: gid, st: this.state === 'play' ? 0 : 1, c: q10(this.clock), w: this.waveIdx, me: me ? me.id : 0, hp: this.players[0] ? this.players[0].id : 0,
-    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
+    pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
       (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
@@ -2831,6 +3049,9 @@ class MirrorGame extends Game {
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
     this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
     if (s.mu !== this.musicMode) { this.musicMode = s.mu; Sound.music(s.mu ? 'boss' : 'calm'); }
+    // what each hero has equipped, so weapons look the same on both phones
+    if (Array.isArray(s.pt) && Array.isArray(s.gv)) { this.gear = {}; s.pt.forEach((ki, i) => { const k = KINDS[ki]; if (k && typeof s.gv[i] === 'string') this.gear[k] = s.gv[i].split(',').filter(id => GEAR[id]).slice(0, 2); }); }
+    if (Array.isArray(s.nm)) this.names = s.nm.slice(0, 2).map(n => String(n || '').slice(0, 10));
     // actors
     const seen = new Set();
     for (const row of s.a) {
@@ -2996,7 +3217,7 @@ class PeerRoom {
 class Online {
   constructor(app) {
     this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
-    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
+    this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
     this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
     this.ready = (async () => {
       try {
@@ -3018,6 +3239,7 @@ class Online {
     tap('onClose', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onClose2', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
+    tap('onBoss', () => this.app.ui.openBoss('online'));
     $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
   }
   open() {
@@ -3069,7 +3291,8 @@ class Online {
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
+    const nm = (Accounts.current() || {}).name || '';
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
     this.named.presence(p).catch(() => {});
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
@@ -3093,8 +3316,11 @@ class Online {
     const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
     const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
-    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, 'あなた', levelOf(this.hero).lv)}</div>` +
-      `<div class="mem">${mate ? memo(mate, this.role === 'host' ? 'なかま' : 'ホスト', clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+    const myName = esc((Accounts.current() || {}).name || 'あなた'), otherName = other ? esc(cleanName(other.presence.nm) || (this.role === 'host' ? 'なかま' : 'ホスト')) : '';
+    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName, levelOf(this.hero).lv)}</div>` +
+      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
+    const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
+    $('onBoss').innerHTML = this.app.ui.bossLabel(this.boss);
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
@@ -3108,12 +3334,12 @@ class Online {
     if (this.role === 'host') {
       if (!other) status = '友だちのスマホで同じページを開き、「ふたりで遊ぶ」からこのコードを入れてもらってください。';
       else if (other.presence.hero === this.hero) status = 'なかまと同じキャラです。どちらかが別のキャラをえらんでください。';
-      else status = '準備OK。出発すると、残り2人はAIの仲間になります。';
+      else status = `準備OK。相手は${ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
       go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero];
     } else {
       const hp = other && other.presence;
       status = !other ? 'コードが合っているか確認してください。ホストがルームを作ると表示されます。' : hp.hero === this.hero ? 'ホストと同じキャラです。別のキャラをえらんでください。' :
-        `ホストが出発するのを待っています（むずかしさ: ${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
+        `ホストが出発するのを待っています（相手: ${bk ? ENEMIES[bk].name : '未定'}・${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
     }
     $('onStatus').textContent = status;
   }
@@ -3128,7 +3354,8 @@ class Online {
     const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
     $('online').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
-    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels });
+    const names = [cleanName((Accounts.current() || {}).name) || 'ホスト', cleanName(g.presence.nm) || 'なかま'];
+    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels, boss: this.boss, names });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();
   }
@@ -3200,10 +3427,42 @@ MirrorGame.prototype.swapTo = function (h) { const o = this.ui && this.ui.app.on
 
 // ===== browser UI: HUD, touch controls, menus =====
 const $ = id => document.getElementById(id);
+// saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
+// so several people can share one phone; each phone in two-player keeps its own.
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss'];
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('lantern_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('lantern_' + k, JSON.stringify(v)); } catch (e) {} },
+  acct: null,
+  key(k) { return 'lantern_' + (this.acct && ACCT_KEYS.includes(k) ? 'u' + this.acct + '_' : '') + k; },
+  get(k, d) { try { const v = localStorage.getItem(this.key(k)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(this.key(k)); } catch (e) {} },
 };
+const Accounts = {
+  list() { const a = store.get('accounts', null); return Array.isArray(a) ? a.filter(x => x && x.id) : []; },
+  save(l) { store.set('accounts', l); },
+  current() { return this.list().find(a => a.id === store.acct) || null; },
+  // the first time: move the old single save into the first account
+  init() {
+    let l = this.list();
+    if (!l.length) {
+      const a = { id: 1, name: 'プレイヤー1', at: Date.now() }; l = [a]; this.save(l);
+      for (const k of ACCT_KEYS) { try { const v = localStorage.getItem('lantern_' + k); if (v !== null) localStorage.setItem('lantern_u1_' + k, v); } catch (e) {} }
+    }
+    const last = store.get('acct', 0);
+    store.acct = (l.find(a => a.id === last) || l[0]).id;
+    return l;
+  },
+  use(id) { if (!this.list().some(a => a.id === id)) return false; store.acct = id; store.set('acct', id); return true; },
+  create(name) { const l = this.list(); const id = l.reduce((m, a) => Math.max(m, a.id), 0) + 1; l.push({ id, name: cleanName(name) || 'プレイヤー' + id, at: Date.now() }); this.save(l); return id; },
+  rename(id, name) { const l = this.list(), a = l.find(x => x.id === id); if (a && cleanName(name)) { a.name = cleanName(name); this.save(l); } },
+  remove(id) { const l = this.list().filter(a => a.id !== id); if (!l.length) return false; this.save(l);
+    const keep = store.acct; store.acct = id; for (const k of ACCT_KEYS) store.del(k); store.acct = keep;
+    if (store.acct === id) this.use(l[0].id); return true; },
+  summary(id) { const keep = store.acct; store.acct = id; const xp = store.get('xp', {}), mats = store.get('mats', {}), items = store.get('items', []); store.acct = keep;
+    const lvs = HERO_ORDER.map(k => levelFromXp(xp[k] || 0).lv); return { top: Math.max(...lvs), total: lvs.reduce((s, v) => s + v, 0), items: items.length, mats: Object.values(mats).reduce((s, v) => s + (v | 0), 0) }; },
+};
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const cleanName = n => String(n || '').replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 10);
 
 class UI {
   constructor(app) {
@@ -3217,10 +3476,43 @@ class UI {
   buildCards() {
     const best = store.get('best', {});
     $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k]; const [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="ord"></span></button>`; }).join('');
+      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}">${this.thumbImg(k)}<span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="ord"></span></button>`; }).join('');
     $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
     if (this.app.party) this.markCard();
   }
+  thumbImg(k) { const src = this.app.pv ? this.app.pv.thumb(k) : ''; return src ? `<img class="th" alt="" src="${src}">` : ''; }
+  // ---------- accounts ----------
+  markAcct() { const a = Accounts.current(); $('acctName0').textContent = a ? a.name : ''; }
+  openAcct() { this.acctEdit = null; this.acctDel = null; this.renderAcct(); $('acctMsg').textContent = ''; $('acct').classList.remove('hide'); }
+  renderAcct() {
+    const cur = store.acct;
+    $('acctList').innerHTML = Accounts.list().map(a => { const m = Accounts.summary(a.id);
+      if (this.acctEdit === a.id) return `<div class="arow on"><input data-n="${a.id}" maxlength="10" value="${a.name}" aria-label="名前"><button class="ghost" data-ok="${a.id}">決定</button><button class="ghost" data-x="1">やめる</button></div>`;
+      return `<div class="arow ${a.id === cur ? 'on' : ''}"><button class="apick" data-id="${a.id}"><b>${a.name}</b><small>いちばん高いLv${m.top}・装備${m.items}個・素材${m.mats}個${a.id === cur ? '・前回の記録' : ''}</small></button>
+        <button class="ghost" data-ren="${a.id}">名前</button><button class="ghost" data-del="${a.id}">${this.acctDel === a.id ? '本当に消す' : '消す'}</button></div>`; }).join('');
+    const L = $('acctList');
+    L.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.useAccount(+b.dataset.id); }));
+    L.querySelectorAll('[data-ren]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.acctEdit = +b.dataset.ren; this.acctDel = null; this.renderAcct(); const i = L.querySelector('input'); i && i.focus(); }));
+    L.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => { const v = L.querySelector('input').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください。'; return; } Accounts.rename(+b.dataset.ok, v); this.acctEdit = null; this.markAcct(); this.renderAcct(); }));
+    L.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => { this.acctEdit = null; this.renderAcct(); }));
+    L.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); const id = +b.dataset.del;
+      if (Accounts.list().length < 2) { $('acctMsg').textContent = '記録が1つだけのときは消せません。'; return; }
+      if (this.acctDel !== id) { this.acctDel = id; $('acctMsg').textContent = 'もう一度押すと、この名前の記録がすべて消えます。'; this.renderAcct(); return; }
+      Accounts.remove(id); this.acctDel = null; $('acctMsg').textContent = '記録を消しました。'; this.app.loadAccount(); this.renderAcct(); }));
+  }
+  // ---------- bosses ----------
+  bossLabel(k) { const b = BOSSES[k] || BOSSES.kurayami; return `相手<b>${'★'.repeat(b.stars)}</b>`; }
+  markBoss() { const k = this.app.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', '相手: ' + ENEMIES[k].name); }
+  openBoss(from) { this.bossFrom = from || 'select'; this.bossPick = from === 'online' ? this.app.online.boss : this.app.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
+  renderBoss() {
+    const k = this.bossPick, b = BOSSES[k], e = ENEMIES[k];
+    $('bossList').innerHTML = BOSS_ORDER.map(x => `<button class="bcard ${x === k ? 'on' : ''}" data-b="${x}"><i>${'★'.repeat(BOSSES[x].stars)}</i><b>${ENEMIES[x].name}</b><small>${BOSSES[x].title}</small></button>`).join('');
+    $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
+    const diff = ['', 'やさしい', 'ふつう', 'むずかしい', 'とてもむずかしい', 'さいきょう'][b.stars];
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars">${'★'.repeat(b.stars)}<span style="opacity:.25">${'★'.repeat(5 - b.stars)}</span> <span class="tl">${diff}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">落とす素材: ${MATS[b.mat].name}</p>`;
+    this.app.pv.mount($('bossStage'), k, null, true);
+  }
+  closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
   markCard() {
     const A = this.app;
     $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.classList.toggle('focus', c.dataset.k === A.focus); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? '先頭' : '隊員'); });
@@ -3248,7 +3540,7 @@ class UI {
     if (el.offsetParent !== null) this.app.pv && this.app.pv.mount(el.querySelector('.stage'), k);
   }
   // ---------- craft & equip ----------
-  openCraft() { this.renderCraft(); $('craft').classList.remove('hide'); }
+  openCraft() { if (!GEAR[this.craftPv]) this.craftPv = Object.keys(GEAR)[0]; this.renderCraft(); $('craft').classList.remove('hide'); }
   renderCraft() {
     const mats = store.get('mats', {}), items = store.get('items', []);
     $('mats').innerHTML = MAT_ORDER.map(m => `<span class="mat" title="${MATS[m].desc}">${MATS[m].name}<b>${mats[m] || 0}</b></span>`).join('');
@@ -3256,7 +3548,17 @@ class UI {
       const ok = Object.entries(g.cost).every(([m, n]) => (mats[m] || 0) >= n);
       const cost = Object.entries(g.cost).map(([m, n]) => `<span class="${(mats[m] || 0) >= n ? '' : 'no'}">${MATS[m].name} ${mats[m] || 0}/${n}</span>`).join('、');
       return `<div class="rc"><b>${g.name}<span class="s">${g.slot === 'w' ? '武器' : 'お守り'}</span></b><p>${g.text}</p><div class="cost">${cost}</div><button data-id="${id}" ${own || !ok ? 'disabled' : ''}>${own ? '作成ずみ' : '作る'}</button></div>`; }).join('');
-    $('recipes').querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', () => this.craft(b.dataset.id)));
+    $('recipes').querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this.craft(b.dataset.id); }));
+    $('recipes').querySelectorAll('.rc').forEach((r, i) => { const id = Object.keys(GEAR)[i]; r.classList.toggle('pv', id === this.craftPv); r.addEventListener('click', () => { Sound.play('ui'); this.craftPv = id; this.renderCraft(); }); });
+    this.gearPreview('craftStage', 'craftPv', this.craftPv);
+  }
+  // show a hero holding the weapon (or wearing the charm) in the modal's frame
+  gearPreview(stage, info, id) {
+    const g = GEAR[id], k = this.app.focus || this.app.party[0] || 'akari', eq = store.get('equip', {})[k] || {};
+    const ids = g ? [g.slot === 'w' ? id : eq.w, g.slot === 'c' ? id : eq.c].filter(Boolean) : [eq.w, eq.c].filter(Boolean);
+    this.app.pv.modal = true; this.app.pv.mount($(stage), k, ids, true);
+    $(info).innerHTML = g ? `<h3>${g.name}</h3><div class="tl">${g.slot === 'w' ? '武器（手に持つ）' : 'お守り（腰につける）'}</div><p>${g.text}</p><p class="note" style="text-align:left;margin:0">${HEROES[k].name}が持ったときの見た目です。</p>`
+      : `<h3>${HEROES[k].name}</h3><p>作りたい装備の札をタップすると、持ったときの姿が見られます。</p>`;
   }
   craft(id) {
     const mats = store.get('mats', {}), items = store.get('items', []), g = GEAR[id];
@@ -3288,6 +3590,8 @@ class UI {
       html += '</div>';
     }
     $('eqBody').innerHTML = html;
+    { const ids = [eq[k]?.w, eq[k]?.c].filter(id => GEAR[id]); this.app.pv.modal = true; this.app.pv.mount($('equipStage'), k, ids, true);
+      $('equipPv').innerHTML = `<h3>${HEROES[k].name}</h3><div class="tl">${HEROES[k].role}</div><p>${ids.length ? ids.map(id => GEAR[id].name).join('・') + ' を装備中' : 'まだ何もつけていません'}</p><p class="note" style="text-align:left;margin:0">下の装備をタップすると、つけた姿に変わります。</p>`; }
     $('eqBody').querySelectorAll('.eqi').forEach(b => b.addEventListener('click', () => {
       const eq = store.get('equip', {}), id = b.dataset.id, slot = b.dataset.s;
       for (const h in eq) if (eq[h] && eq[h][slot] === id) delete eq[h][slot];
@@ -3315,9 +3619,18 @@ class UI {
     const A = this.app, tap = (id, fn) => $(id).addEventListener('click', e => { Sound.resume(); Sound.play('ui'); fn(e); });
     tap('goSelect', () => A.toSelect());
     for (const id of ['craftBtn', 'craftBtn2', 'craftBtn3']) tap(id, () => this.openCraft());
-    tap('craftClose', () => { $('craft').classList.add('hide'); });
+    tap('craftClose', () => { $('craft').classList.add('hide'); this.closeModalStage(); });
     tap('equipBtn', () => this.openEquip());
-    tap('equipClose', () => { $('equip').classList.add('hide'); });
+    tap('equipClose', () => { $('equip').classList.add('hide'); this.closeModalStage(); if (A.mode === 'select') this.markCard(); });
+    tap('acctBtn', () => this.openAcct());
+    tap('acctMake', () => { const v = $('acctNew').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください（10文字まで）。'; return; }
+      if (Accounts.list().length >= 8) { $('acctMsg').textContent = '記録は8つまでです。使わない記録を消してください。'; return; }
+      const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
+    tap('bossBtn', () => this.openBoss('select'));
+    tap('bossOk', () => { $('bossSel').classList.add('hide');
+      if (this.bossFrom === 'online') { A.online.boss = this.bossPick; A.online.renderLobby(); A.online.sendLobby(); }
+      else { A.boss = this.bossPick; store.set('boss', A.boss); this.markBoss(); }
+      this.closeModalStage(); });
     tap('howBtn', () => $('howto').classList.remove('hide'));
     tap('howBtn2', () => $('howto').classList.remove('hide'));
     tap('howOk', () => { $('howto').classList.add('hide'); store.set('howto', 1); if (A.pendingStart) { A.pendingStart = false; A.beginPlay(); } });
@@ -3417,7 +3730,9 @@ class UI {
 
   // ---------- HUD ----------
   setupHUD(game) {
-    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    const nm = game.names, mirror = this.app.mode === 'mirror';
+    const owner = h => !nm ? '' : mirror ? (h.slot === 0 ? nm[1] : h.slot === 1 ? nm[0] : '') : (h === game.players[0] ? nm[0] : h === game.players[1] ? nm[1] : '');
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp i'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
     this.revShown = null;
@@ -3456,6 +3771,7 @@ class UI {
     const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
     const wv = game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
+    const bn = game.boss ? game.boss.def.name : ''; if (bn !== this.lastBossName) { this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
     if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
     if (b) {
@@ -3569,20 +3885,40 @@ class Preview {
     this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
     this.kind = null; this.model = null; this.anim = null; this.t = 0; this.w = 0; this.h = 0;
   }
-  // put the canvas into a stage element and show hero k
-  mount(el, k) {
+  // put the canvas into a stage element and show character k (heroes with their equipped gear)
+  // a modal's stage takes priority over the one on the screen behind it
+  mount(el, k, ids, force) {
     if (!el) return;
+    if (this.modal && !force) return;
     if (this.cv.parentNode !== el) el.appendChild(this.cv);
-    if (k !== this.kind) this.show(k);
+    const key = k + '|' + (ids || []).join(',');
+    if (key !== this.key) { this.key = key; this.show(k, ids); }
   }
-  show(k) {
+  show(k, ids) {
     if (this.model) { this.scene.remove(this.model.group); this.model.mesh.geometry.dispose(); }
-    const def = MODELS[k]; if (!def) return;
+    const def = HEROES[k] ? heroModelDef(k, ids) : MODELS[k]; if (!def) return;
     this.kind = k; this.model = buildModel(def); this.anim = new Animator(this.model, def.style);
-    this.anim.setLoop('wave'); this.anim.play('victory');
+    if (HEROES[k]) { this.anim.setLoop('wave'); this.anim.play('victory'); } else { this.anim.setLoop('windup'); this.anim.play('roar'); }
     this.scene.add(this.model.group);
     const H = this.model.height || 1.6;
     this.look = new THREE.Vector3(0, H * 0.5, 0);
+  }
+  thumb(k) {
+    this.thumbs = this.thumbs || {};
+    if (this.thumbs[k] !== undefined) return this.thumbs[k];
+    if (/jsdom/.test(navigator.userAgent || '')) return (this.thumbs[k] = '');
+    try {
+      const def = MODELS[k], m = buildModel(def), anim = new Animator(m, def.style); anim.t = 0.3; anim.update(0.016, 0);
+      const keepModel = this.model; if (keepModel) keepModel.group.visible = false;
+      this.scene.add(m.group); m.group.rotation.y = 0.45;
+      const H = m.height || 1.6, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+      cam.position.set(0.25, H * 0.78, H * 1.25); cam.lookAt(0, H * 0.7, 0);
+      this.r.setSize(96, 96, false); this.r.render(this.scene, cam);
+      this.thumbs[k] = this.cv.toDataURL('image/png');
+      this.scene.remove(m.group); m.mesh.geometry.dispose(); if (keepModel) keepModel.group.visible = true;
+      this.w = this.h = 0;
+    } catch (e) { this.thumbs[k] = ''; }
+    return this.thumbs[k];
   }
   visible() { const p = this.cv.parentNode; return !!(p && p.offsetParent !== null && p.clientWidth > 0); }
   frame(dt) {
@@ -3591,6 +3927,8 @@ class Preview {
     if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / Math.max(1, h); this.cam.updateProjectionMatrix(); }
     this.t += dt;
     this.anim.update(dt, 0);
+    if (!HEROES[this.kind] && this.anim.loopName && this.t % 6 > 3.5) this.anim.setLoop(null); else if (!HEROES[this.kind] && !this.anim.loopName && this.t % 6 < 0.1) { this.anim.setLoop('windup'); }
+    for (const k of ['handR', 'handL', 'head', 'hips']) for (const c of this.model.bones[k].children) if (c.userData.spin) c.rotation.y += dt * 3;
     this.model.group.rotation.y = this.t * 0.8;
     // fit the whole figure: its height vertically, its width (arms, props) horizontally
     const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
@@ -3605,15 +3943,19 @@ class App {
   constructor() {
     const canvas = $('gl');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance' });
-    this.pr = Math.min(dpr, 1.75); this.renderer.setPixelRatio(this.pr);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance', stencil: false });
+    // lighter by default on phones: a lower pixel ratio, then adjusted to how fast this device really draws
+    this.prMax = Math.min(dpr, innerWidth * innerHeight > 900000 ? 1.25 : 1.5); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
+    this.slowWin = 0; this.fastWin = 0; this.menuSkip = 0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     this.pv = new Preview();
     this.ui = new UI(this);
     this.game = this.local = new Game({ ui: this.ui });
     this.camPos = new THREE.Vector3(0, 12, 18); this.camLook = new THREE.Vector3();
+    Accounts.init();
     this.mode = 'title'; this.paused = false; this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); this.focus = this.party[0] || 'akari'; this.diff = 'normal';
+    this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
     this.onResize(); addEventListener('resize', () => this.onResize());
@@ -3628,13 +3970,24 @@ class App {
     const m = d && typeof d.muted === 'boolean' ? d.muted : store.get('muted', false);
     this.setMuted(m, true);
     this.ui.markDiff(this.diff);
+    this.ui.markAcct(); this.ui.markBoss();
     this.toTitle();
+    const invited = STANDALONE && /[?&]room=\d{4}/.test(location.search);
+    if (!invited) this.ui.openAcct();
     if (STANDALONE) {
       $('onHow').textContent = '1台が「ルームを作る」を押して、出てきた招待リンクを友だちに送ります。友だちはそのリンクを開くだけで参加できます。コードを入れて参加することもできます。';
       const m = /[?&]room=(\d{4})/.exec(location.search);
       if (m) { this.online.open(); $('onCode').value = m[1]; this.online.join(m[1]); }
     }
     if (window.claude?.hot) window.claude.hot.snapshot(() => ({ party: this.party, diff: this.diff, muted: Sound.muted }));
+  }
+  // switch to another saved record: team, levels, gear and materials all follow the account
+  useAccount(id) { if (!Accounts.use(id)) return; this.loadAccount(); $('acct').classList.add('hide'); this.ui.banner((Accounts.current() || {}).name + ' の記録で遊びます', 'small'); }
+  loadAccount() {
+    this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); if (!this.party.length) this.party = DEFAULT_PARTY.slice();
+    this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
+    this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
+    if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
   }
   setMuted(m, quiet) { Sound.setMuted(m); this.ui.setMuteLabel(m); store.set('muted', m); }
   onResize() {
@@ -3701,8 +4054,8 @@ class App {
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
     if (this.party.length < 4) for (const k of HERO_ORDER) if (this.party.length < 4 && !this.party.includes(k)) this.party.push(k);
-    if (net) this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels });
-    else { this.game.disableNet(); this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap() }); }
+    if (net) { this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels, boss: net.boss }); this.game.names = net.names || null; }
+    else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
     Sound.music('calm');
@@ -3752,8 +4105,11 @@ class App {
       g.step(dt);
       this.menuCam(dt);
     }
-    this.renderer.render(g.world.scene, this.camera);
-    if (this.mode === 'select' || this.mode === 'title') this.pv.frame(dt);
+    // menus barely move, so they are drawn at half rate to save battery and heat
+    const menu = this.mode === 'select' || this.mode === 'title';
+    this.menuSkip = menu ? (this.menuSkip + 1) % 2 : 0;
+    this.pvAcc = (this.pvAcc || 0) + dt;
+    if (this.menuSkip === 0) { this.renderer.render(g.world.scene, this.camera); if (menu) { this.pv.frame(this.pvAcc); this.pvAcc = 0; } }
   }
   followCam(dt) {
     const g = this.game, p = g.player || g.heroes[0]; if (!p) return;
@@ -3788,16 +4144,24 @@ class App {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
   }
   adaptQuality(dt) {
+    if (this.mode !== 'play' && this.mode !== 'mirror') { this.frameTimes = []; return; }
     this.frameTimes.push(dt);
-    if (this.frameTimes.length < 90) return;
-    const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length; this.frameTimes = [];
-    if (avg > 1 / 42 && this.pr > 0.8) { this.pr = Math.max(0.8, this.pr - 0.25); this.renderer.setPixelRatio(this.pr); this.onResize(); }
+    if (this.frameTimes.length < 60) return;
+    const sorted = this.frameTimes.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1]; this.frameTimes = [];
+    // step down quickly when frames are slow, step back up slowly when there is room
+    if (med > 1 / 45) { this.fastWin = 0; if (++this.slowWin >= 1 && this.pr > 0.7) { this.pr = Math.max(0.7, +(this.pr - 0.2).toFixed(2)); this.slowWin = 0; this.applyQuality(); } }
+    else if (med < 1 / 57) { this.slowWin = 0; if (++this.fastWin >= 4 && this.pr < this.prMax) { this.pr = Math.min(this.prMax, +(this.pr + 0.1).toFixed(2)); this.fastWin = 0; this.applyQuality(); } }
+  }
+  applyQuality() {
+    this.renderer.setPixelRatio(this.pr); this.onResize();
+    // at the lowest setting the outlines on characters are dropped as well
+    const lite = this.pr <= 0.75; if (lite !== this.lite) { this.lite = lite; for (const a of this.game.actors) if (a.model.outline) a.model.outline.visible = !lite; }
   }
 }
 
 // ---------- boot ----------
 try {
-  const app = window.__app = new App();
+  const app = window.__app = new App(); window.__accounts = Accounts;
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});

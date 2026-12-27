@@ -5,7 +5,7 @@ class Actor {
     this.id = ++ACTOR_ID; this.game = game; this.kind = kind; this.team = team;
     const isHero = team === 0;
     this.def = isHero ? HEROES[kind] : ENEMIES[kind];
-    const mdef = MODELS[kind];
+    const mdef = isHero ? heroModelDef(kind, game.gear && game.gear[kind]) : MODELS[kind];
     this.model = buildModel(mdef);
     this.anim = new Animator(this.model, mdef.style);
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
@@ -122,13 +122,13 @@ class Actor {
       this.ringMesh.scale.setScalar(this.isPlayer ? 0.85 : 0.7);
     }
     const e = this.model.mat.emissive;
-    if (this.flash > 0) e.setRGB(0.9, 0.9, 0.9);
+    if (this.flash > 0) { const f = this.def.boss || this.kind === 'kage' ? 0.28 : 0.9; e.setRGB(f, f, f); }
     else if (this.taunt > 0) e.setRGB(0.05, 0.12, 0.3 + 0.1 * Math.sin(this.game.time * 8));
     else if (this.breakStun > 0) e.setRGB(0.25, 0.2, 0.0);
     else if (this.enraged) e.setRGB(0.18 + 0.06 * Math.sin(this.game.time * 5), 0.0, 0.12);
     else e.setRGB(0, 0, 0);
     // spin flame props
-    for (const k of ['handR', 'handL', 'head']) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
+    for (const k of ['handR', 'handL', 'head', 'hips']) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
   }
   dispose() {
     const s = this.game.world.scene;
@@ -658,14 +658,15 @@ const BOSS_PATTERNS = {
   3: ['slam', 'ring', 'charge', 'meteor', 'cross', 'pull', 'clones', 'warp', 'beam', 'puddles', 'combo'],
 };
 class BossAI extends EnemyAI {
-  constructor(a) { super(a); this.patternCd = 2.0; this.phase = 1; this.summons = [0.8, 0.45]; this.last = []; this.tauntT = 0; a.breakVal = 0; a.breakT = 0; a.breakStun = 0; a.cd.atk = 1.5; }
+  constructor(a) { super(a); this.patternCd = 2.0; this.phase = 1; this.summons = [0.8, 0.45]; this.last = []; this.tauntT = 0; a.breakVal = 0; a.breakT = 0; a.breakStun = 0; a.cd.atk = 1.5;
+    this.meta = BOSSES[a.kind] || BOSSES.kurayami; this.fxc = this.meta.fx; this.name = a.def.name; }
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.patternCd -= dt; if (this.tauntT > 0) this.tauntT -= dt;
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
-      if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner('クラヤミ大王が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
-      if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3; g.banner('クラヤミ大王が暴走した！', 'boss'); this.roar(); this.patternCd = 1.0; return; }
+      if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
+      if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3; g.banner(a.kind === 'yasha' ? 'シュキマルが覚醒した！\n刃が速くなる' : this.name + 'が暴走した！', 'boss'); this.roar(); this.patternCd = 1.0; return; }
       for (let i = 0; i < this.summons.length; i++) if (a.hp < a.maxHp * this.summons[i]) { this.summons.splice(i, 1); this.summon(); return; }
     }
     if (!a.target || !a.target.active || this.retarget <= 0) { a.target = (this.tauntT > 0 && this.taunter?.active) ? this.taunter : this.pickTarget(); this.retarget = 2.5; }
@@ -678,20 +679,21 @@ class BossAI extends EnemyAI {
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
     a.facing = angLerp(a.facing, angTo(a.pos, t.pos), Math.min(1, dt * 3));
   }
-  speed() { return this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1; }
+  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1); }
   roar() {
     const a = this.a, g = a.game;
     a.cancelAction();
     a.anim.play('roar'); g.sfx('roar'); g.shake(0.5);
-    g.world.fx.ring(a.pos, 0xa070ff, 2, 14, 0.9);
+    g.world.fx.ring(a.pos, this.fxc, 2, 14, 0.9);
     for (const h of g.heroes) if (h.active && dist(h.pos, a.pos) < 7) { const ang = angTo(a.pos, h.pos); h.vx += Math.sin(ang) * 10; h.vz += Math.cos(ang) * 10; }
     a.act(null, 1.3, [], { state: 'roar' });
   }
   summon() {
     const a = this.a, g = a.game; this.roar();
     g.banner('手下を呼んだ！', 'warn');
+    if (a.kind === 'yasha') { this.run('clones'); return; }
     for (let i = 0; i < 3; i++) { const ang = a.facing + (i - 1) * 1.2; g.spawnEnemy('kemurin', a.pos.x + Math.sin(ang) * 5, a.pos.z + Math.cos(ang) * 5); }
-    if (this.phase >= 2) g.spawnEnemy('hitotsume', -a.pos.x * 0.5, -a.pos.z * 0.5 + 6);
+    if (this.phase >= 2) g.spawnEnemy(a.kind === 'raigou' ? 'dossun' : 'hitotsume', -a.pos.x * 0.5, -a.pos.z * 0.5 + 6);
   }
   claw(t) {
     const a = this.a, g = a.game, w = 0.85 * this.speed();
@@ -702,16 +704,16 @@ class BossAI extends EnemyAI {
     a.act(null, w + 0.5, [[w, () => a.tele = null]], { state: 'attack' });
   }
   pattern() {
-    const a = this.a, list = BOSS_PATTERNS[this.phase].filter(p => !this.last.includes(p));
+    const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = (this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd();
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : 1);
     this.run(p);
   }
   run(p) {
     const a = this.a, g = a.game, sp = this.speed(), t = a.target || g.heroes.find(h => h.active);
     if (!t) return;
     const circleAt = (x, z, r, delay, mult, extra = {}) => g.telegraph(Object.assign({ owner: a, shape: 'circle', x, z, r, delay, hurts: 0,
-      onFire: tl => { g.teleHit(tl, a, mult, { knock: 6 }); g.world.fx.pillar(tl, 0x9a6aff, 8, r * 0.7, 0.5); g.world.fx.burst(new THREE.Vector3(tl.x, 0.3, tl.z), 0xb08aff, 14, 6, 3, 0.6, true); g.shake(0.3); g.sfx('stomp'); } }, extra));
+      onFire: tl => { g.teleHit(tl, a, mult, { knock: 6 }); g.world.fx.pillar(tl, this.fxc, 8, r * 0.7, 0.5); g.world.fx.burst(new THREE.Vector3(tl.x, 0.3, tl.z), this.fxc, 14, 6, 3, 0.6, true); g.shake(0.3); g.sfx('stomp'); } }, extra));
     if (p === 'sweep') {
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 1.15 * sp;
       a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 9, ang: 2.4, delay: w, hurts: 0,
@@ -832,6 +834,72 @@ class BossAI extends EnemyAI {
           onFire: tl => g.addZone({ owner: a, x: tl.x, z: tl.z, r: 2.6, t: 6, tick: 0.5, dmg: 0.25, color: 0x7a2aff, hostile: true }) });
       }]);
       a.act(null, 1.2, ev);
+    }
+    const bolt = (x, z, r, delay, mult, layer = 0) => g.telegraph({ owner: a, shape: 'circle', x, z, r, delay, hurts: 0, color: 0xffe04a, layer,
+      onFire: tl => { g.teleHit(tl, a, mult, { knock: 5, stun: 0.4 }); g.world.fx.pillar(tl, 0xfff6a0, 14, r * 0.45, 0.35); g.world.fx.burst(new THREE.Vector3(tl.x, 0.4, tl.z), 0xfff06a, 12, 7, 4, 0.5, true); g.world.fx.ring(tl, 0xffe04a, 0.3, r + 0.6, 0.35); g.shake(0.25); g.sfx('stomp'); } });
+    const alive = () => g.heroes.filter(h => h.active);
+    if (p === 'thunder') { // lightning falls where the heroes stand, three times
+      a.anim.play('pray'); g.sfx('roar'); const ev = [];
+      for (let k = 0; k < 3; k++) ev.push([0.25 + k * 0.7 * sp, () => { const h = alive()[Math.floor(rnd() * alive().length)] || t; bolt(h.pos.x + h.vx * 0.3, h.pos.z + h.vz * 0.3, 2.6, 1.0 * sp, 1.1, k); }]);
+      a.act(null, 0.25 + 2.1 * sp + 0.4, ev);
+    }
+    if (p === 'thunderAll') { // a bolt on every hero at once
+      a.anim.play('roar'); g.banner('落雷！ 足元から逃げて', 'warn');
+      a.tele = alive().map((h, i) => bolt(h.pos.x, h.pos.z, 3.0, 1.15 * sp, 1.3, i));
+      a.act(null, 1.15 * sp + 0.6, [[1.15 * sp + 0.2, () => a.tele = null]]);
+    }
+    if (p === 'storm') { // lightning storm over the whole plaza
+      a.anim.setLoop('windup'); g.banner(a.kind === 'yasha' ? '紅蓮の嵐' : '雷の嵐', 'warn');
+      const n = this.phase === 3 ? 20 : 14, ev = [];
+      for (let i = 0; i < n; i++) ev.push([0.2 + i * 0.16, () => {
+        const h = rnd() < 0.55 ? alive()[Math.floor(rnd() * alive().length)] : null, ang = rnd() * TAU, r = Math.sqrt(rnd()) * (ARENA_R - 2);
+        const x = h ? h.pos.x + rr(-1.2, 1.2) : Math.sin(ang) * r, z = h ? h.pos.z + rr(-1.2, 1.2) : Math.cos(ang) * r;
+        if (a.kind === 'yasha') circleAt(x, z, 2.0, 0.95, 0.95, { layer: i % 4, color: 0xff3a2a }); else bolt(x, z, 2.2, 0.95, 0.95, i % 4);
+      }]);
+      ev.push([0.2 + n * 0.16 + 0.2, () => a.anim.setLoop(null)]);
+      a.act(null, 0.2 + n * 0.16 + 0.5, ev);
+    }
+    if (p === 'drumring') { // three shockwaves rolling out from the drums
+      a.anim.play('roar'); const ev = [], w = 0.9 * sp;
+      a.tele = [];
+      [[0, 5], [5, 9.5], [9.5, 14]].forEach(([r0, r1], i) => a.tele.push(g.telegraph({ owner: a, shape: r0 ? 'donut' : 'circle', x: a.pos.x, z: a.pos.z, r0, r: r1, delay: w + i * 0.55, hurts: 0, layer: i, color: 0xffe04a,
+        onFire: tl => { g.teleHit(tl, a, 1.0, { knock: 7 }); g.world.fx.ring(a.pos, 0xfff06a, Math.max(0.5, r0), r1, 0.4); g.shake(0.3); g.sfx('stomp'); } })));
+      ev.push([w + 1.4, () => a.tele = null]);
+      a.act(null, w + 1.6, ev);
+    }
+    const iaiAt = (tt, w, mult) => { // one quick-draw slash: a long line, then the boss is suddenly at its far end
+      a.faceTo(tt.pos); const f = a.facing, len = 17;
+      const ex = clamp(a.pos.x + Math.sin(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2), ez = clamp(a.pos.z + Math.cos(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2);
+      return g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: f, len, w: 2.4, delay: w, hurts: 0, color: 0xff2a2a,
+        onFire: tl => { a.anim.setLoop(null); a.anim.play('sweep'); g.teleHit(tl, a, mult, { knock: 8 });
+          for (let k = 1; k < len; k += 2.5) g.world.fx.burst(new THREE.Vector3(tl.x + Math.sin(f) * k, 1.2, tl.z + Math.cos(f) * k), 0xff5a4a, 3, 3, 2, 0.35);
+          a.pos.x = ex; a.pos.z = ez; g.world.fx.slash(a.pos, f + Math.PI, 0xff4a3a, 4, false, 1.4); g.shake(0.35); g.sfx('heavy'); } });
+    };
+    if (p === 'iai') {
+      a.anim.setLoop('windup'); const w = 1.0 * sp;
+      a.tele = [iaiAt(t, w, 1.4)];
+      a.act(null, w + 0.6, [[w + 0.1, () => a.tele = null]]);
+    }
+    if (p === 'iaiTriple') {
+      g.banner('三連居合い！', 'warn'); const ev = [], step = 0.85 * sp;
+      a.anim.setLoop('windup');
+      for (let k = 0; k < 3; k++) ev.push([k * (step + 0.25), () => { a.anim.setLoop('windup'); const hs = alive(); a.tele = [iaiAt(hs[k % Math.max(1, hs.length)] || t, step, 1.15)]; }]);
+      ev.push([3 * (step + 0.25) + 0.1, () => a.tele = null]);
+      a.act(null, 3 * (step + 0.25) + 0.5, ev);
+    }
+    if (p === 'bladeRain') { // the floating swords rain down around the heroes
+      a.anim.play('pray'); g.sfx('roar'); g.banner('刃の雨', 'warn');
+      const n = this.phase >= 2 ? 15 : 10, ev = [];
+      for (let i = 0; i < n; i++) ev.push([0.2 + i * 0.13, () => { const h = alive()[i % Math.max(1, alive().length)] || t;
+        circleAt(clamp(h.pos.x + rr(-2.2, 2.2), -17, 17), clamp(h.pos.z + rr(-2.2, 2.2), -17, 17), 1.6, 0.85, 0.75, { layer: i % 4, color: 0xff3a2a }); }]);
+      a.act(null, 0.2 + n * 0.13 + 0.4, ev);
+    }
+    if (p === 'flameWave') { // crimson fire fans out in waves
+      a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 0.7 * sp, waves = this.phase >= 2 ? 3 : 2, ev = [];
+      for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos);
+        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5 });
+        g.sfx('enemyShot'); }]);
+      a.act(null, w + waves * 0.45 + 0.3, ev);
     }
     if (p === 'combo') { // claw -> ring -> slam on everyone
       this.run('sweep');

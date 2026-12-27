@@ -13,20 +13,40 @@ class Preview {
     this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
     this.kind = null; this.model = null; this.anim = null; this.t = 0; this.w = 0; this.h = 0;
   }
-  // put the canvas into a stage element and show hero k
-  mount(el, k) {
+  // put the canvas into a stage element and show character k (heroes with their equipped gear)
+  // a modal's stage takes priority over the one on the screen behind it
+  mount(el, k, ids, force) {
     if (!el) return;
+    if (this.modal && !force) return;
     if (this.cv.parentNode !== el) el.appendChild(this.cv);
-    if (k !== this.kind) this.show(k);
+    const key = k + '|' + (ids || []).join(',');
+    if (key !== this.key) { this.key = key; this.show(k, ids); }
   }
-  show(k) {
+  show(k, ids) {
     if (this.model) { this.scene.remove(this.model.group); this.model.mesh.geometry.dispose(); }
-    const def = MODELS[k]; if (!def) return;
+    const def = HEROES[k] ? heroModelDef(k, ids) : MODELS[k]; if (!def) return;
     this.kind = k; this.model = buildModel(def); this.anim = new Animator(this.model, def.style);
-    this.anim.setLoop('wave'); this.anim.play('victory');
+    if (HEROES[k]) { this.anim.setLoop('wave'); this.anim.play('victory'); } else { this.anim.setLoop('windup'); this.anim.play('roar'); }
     this.scene.add(this.model.group);
     const H = this.model.height || 1.6;
     this.look = new THREE.Vector3(0, H * 0.5, 0);
+  }
+  thumb(k) {
+    this.thumbs = this.thumbs || {};
+    if (this.thumbs[k] !== undefined) return this.thumbs[k];
+    if (/jsdom/.test(navigator.userAgent || '')) return (this.thumbs[k] = '');
+    try {
+      const def = MODELS[k], m = buildModel(def), anim = new Animator(m, def.style); anim.t = 0.3; anim.update(0.016, 0);
+      const keepModel = this.model; if (keepModel) keepModel.group.visible = false;
+      this.scene.add(m.group); m.group.rotation.y = 0.45;
+      const H = m.height || 1.6, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+      cam.position.set(0.25, H * 0.78, H * 1.25); cam.lookAt(0, H * 0.7, 0);
+      this.r.setSize(96, 96, false); this.r.render(this.scene, cam);
+      this.thumbs[k] = this.cv.toDataURL('image/png');
+      this.scene.remove(m.group); m.mesh.geometry.dispose(); if (keepModel) keepModel.group.visible = true;
+      this.w = this.h = 0;
+    } catch (e) { this.thumbs[k] = ''; }
+    return this.thumbs[k];
   }
   visible() { const p = this.cv.parentNode; return !!(p && p.offsetParent !== null && p.clientWidth > 0); }
   frame(dt) {
@@ -35,6 +55,8 @@ class Preview {
     if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / Math.max(1, h); this.cam.updateProjectionMatrix(); }
     this.t += dt;
     this.anim.update(dt, 0);
+    if (!HEROES[this.kind] && this.anim.loopName && this.t % 6 > 3.5) this.anim.setLoop(null); else if (!HEROES[this.kind] && !this.anim.loopName && this.t % 6 < 0.1) { this.anim.setLoop('windup'); }
+    for (const k of ['handR', 'handL', 'head', 'hips']) for (const c of this.model.bones[k].children) if (c.userData.spin) c.rotation.y += dt * 3;
     this.model.group.rotation.y = this.t * 0.8;
     // fit the whole figure: its height vertically, its width (arms, props) horizontally
     const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
@@ -49,15 +71,19 @@ class App {
   constructor() {
     const canvas = $('gl');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance' });
-    this.pr = Math.min(dpr, 1.75); this.renderer.setPixelRatio(this.pr);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance', stencil: false });
+    // lighter by default on phones: a lower pixel ratio, then adjusted to how fast this device really draws
+    this.prMax = Math.min(dpr, innerWidth * innerHeight > 900000 ? 1.25 : 1.5); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
+    this.slowWin = 0; this.fastWin = 0; this.menuSkip = 0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     this.pv = new Preview();
     this.ui = new UI(this);
     this.game = this.local = new Game({ ui: this.ui });
     this.camPos = new THREE.Vector3(0, 12, 18); this.camLook = new THREE.Vector3();
+    Accounts.init();
     this.mode = 'title'; this.paused = false; this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); this.focus = this.party[0] || 'akari'; this.diff = 'normal';
+    this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
     this.onResize(); addEventListener('resize', () => this.onResize());
@@ -72,13 +98,24 @@ class App {
     const m = d && typeof d.muted === 'boolean' ? d.muted : store.get('muted', false);
     this.setMuted(m, true);
     this.ui.markDiff(this.diff);
+    this.ui.markAcct(); this.ui.markBoss();
     this.toTitle();
+    const invited = STANDALONE && /[?&]room=\d{4}/.test(location.search);
+    if (!invited) this.ui.openAcct();
     if (STANDALONE) {
       $('onHow').textContent = '1台が「ルームを作る」を押して、出てきた招待リンクを友だちに送ります。友だちはそのリンクを開くだけで参加できます。コードを入れて参加することもできます。';
       const m = /[?&]room=(\d{4})/.exec(location.search);
       if (m) { this.online.open(); $('onCode').value = m[1]; this.online.join(m[1]); }
     }
     if (window.claude?.hot) window.claude.hot.snapshot(() => ({ party: this.party, diff: this.diff, muted: Sound.muted }));
+  }
+  // switch to another saved record: team, levels, gear and materials all follow the account
+  useAccount(id) { if (!Accounts.use(id)) return; this.loadAccount(); $('acct').classList.add('hide'); this.ui.banner((Accounts.current() || {}).name + ' の記録で遊びます', 'small'); }
+  loadAccount() {
+    this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); if (!this.party.length) this.party = DEFAULT_PARTY.slice();
+    this.focus = this.party[0]; this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
+    this.ui.buildCards(); this.ui.markAcct(); this.ui.markBoss();
+    if (this.online.named) { this.online.renderLobby(); this.online.sendLobby(); }
   }
   setMuted(m, quiet) { Sound.setMuted(m); this.ui.setMuteLabel(m); store.set('muted', m); }
   onResize() {
@@ -145,8 +182,8 @@ class App {
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
     if (this.party.length < 4) for (const k of HERO_ORDER) if (this.party.length < 4 && !this.party.includes(k)) this.party.push(k);
-    if (net) this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels });
-    else { this.game.disableNet(); this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap() }); }
+    if (net) { this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels, boss: net.boss }); this.game.names = net.names || null; }
+    else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
     Sound.music('calm');
@@ -196,8 +233,11 @@ class App {
       g.step(dt);
       this.menuCam(dt);
     }
-    this.renderer.render(g.world.scene, this.camera);
-    if (this.mode === 'select' || this.mode === 'title') this.pv.frame(dt);
+    // menus barely move, so they are drawn at half rate to save battery and heat
+    const menu = this.mode === 'select' || this.mode === 'title';
+    this.menuSkip = menu ? (this.menuSkip + 1) % 2 : 0;
+    this.pvAcc = (this.pvAcc || 0) + dt;
+    if (this.menuSkip === 0) { this.renderer.render(g.world.scene, this.camera); if (menu) { this.pv.frame(this.pvAcc); this.pvAcc = 0; } }
   }
   followCam(dt) {
     const g = this.game, p = g.player || g.heroes[0]; if (!p) return;
@@ -232,16 +272,24 @@ class App {
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
   }
   adaptQuality(dt) {
+    if (this.mode !== 'play' && this.mode !== 'mirror') { this.frameTimes = []; return; }
     this.frameTimes.push(dt);
-    if (this.frameTimes.length < 90) return;
-    const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length; this.frameTimes = [];
-    if (avg > 1 / 42 && this.pr > 0.8) { this.pr = Math.max(0.8, this.pr - 0.25); this.renderer.setPixelRatio(this.pr); this.onResize(); }
+    if (this.frameTimes.length < 60) return;
+    const sorted = this.frameTimes.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1]; this.frameTimes = [];
+    // step down quickly when frames are slow, step back up slowly when there is room
+    if (med > 1 / 45) { this.fastWin = 0; if (++this.slowWin >= 1 && this.pr > 0.7) { this.pr = Math.max(0.7, +(this.pr - 0.2).toFixed(2)); this.slowWin = 0; this.applyQuality(); } }
+    else if (med < 1 / 57) { this.slowWin = 0; if (++this.fastWin >= 4 && this.pr < this.prMax) { this.pr = Math.min(this.prMax, +(this.pr + 0.1).toFixed(2)); this.fastWin = 0; this.applyQuality(); } }
+  }
+  applyQuality() {
+    this.renderer.setPixelRatio(this.pr); this.onResize();
+    // at the lowest setting the outlines on characters are dropped as well
+    const lite = this.pr <= 0.75; if (lite !== this.lite) { this.lite = lite; for (const a of this.game.actors) if (a.model.outline) a.model.outline.visible = !lite; }
   }
 }
 
 // ---------- boot ----------
 try {
-  const app = window.__app = new App();
+  const app = window.__app = new App(); window.__accounts = Accounts;
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});

@@ -255,6 +255,10 @@ function buildModel(def) {
       trs([0, wp[BI.neck].y - (wp[BI.neck].y - hp.y) * 0.65, -P.bodyD * 0.4]));
     if (a.t === 'skirt') add(new THREE.CylinderGeometry(P.bodyW * 0.95, P.bodyW * (a.flare || 1.45), a.h || 0.25, 14, 2, true), a.c,
       v => [BI.hips, 1], trs([0, hp.y - (a.h || 0.25) * 0.4, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
+    if (a.t === 'drumring') { const cy = ch.y + P.torso * 0.3, cz = -P.bodyD - P.bodyW * 0.45, R = P.bodyW * 1.35;
+      add(new THREE.TorusGeometry(R, P.bodyW * 0.07, 5, 24), a.c2 || 0xd9b44a, rigid(BI.chest), trs([0, cy, cz]));
+      for (let i = 0; i < 8; i++) { const ang = i / 8 * TAU;
+        add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.bodyW * 0.28, 10), a.c, rigid(BI.chest), trs([Math.sin(ang) * R, cy + Math.cos(ang) * R, cz], [Math.PI / 2, 0, 0])); } }
     if (a.t === 'pack') { // lantern backpack (signature of the team)
       add(new THREE.BoxGeometry(P.bodyW * 1.1, P.torso * 0.55, P.bodyD * 0.8), a.c, rigid(BI.chest), trs([0, ch.y - 0.02, -P.bodyD - P.bodyD * 0.25]));
       add(new THREE.CylinderGeometry(P.bodyW * 0.32, P.bodyW * 0.32, P.torso * 0.4, 10), a.glow, rigid(BI.chest), trs([0, ch.y + P.torso * 0.32, -P.bodyD - P.bodyD * 0.3]));
@@ -312,6 +316,7 @@ function buildModel(def) {
   const B = {}; bones.forEach(b => B[b.name] = b);
   (def.props || []).forEach(pr => {
     const obj = makeProp(pr, P);
+    if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
     if (obj) B[pr.bone].add(obj);
   });
   return { group, mesh, outline, bones: B, P, mat, height: (wp[BI.head].y + P.headR * 1.8) * scale };
@@ -330,11 +335,11 @@ function makeProp(pr, P) {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), propMat(0x4a2d1e)); h.position.y = 0;
     const gd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.08), propMat(0xffc94a));
     gd.position.y = 0.16;
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.025), propMat(0xfff1d6, true)); bl.position.y = 0.55;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.025), propMat(pr.c || 0xfff1d6, true)); bl.position.y = 0.55;
     g.add(h, gd, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'shield') {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 8), propMat(0x5a7db8));
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 8), propMat(pr.c || 0x5a7db8));
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 8), propMat(0xe8c15a));
     const st = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), propMat(0xffe7a0, true));
     st.position.y = 0.05; r.rotation.x = Math.PI / 2;
@@ -342,7 +347,7 @@ function makeProp(pr, P) {
   }
   if (pr.t === 'hammer') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.8, 6), propMat(0x5a3b26));
-    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.22), propMat(0x8b8f9c));
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.22), propMat(pr.c || 0x8b8f9c));
     hd.position.y = 0.4; h.position.y = 0.05;
     g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
@@ -363,7 +368,7 @@ function makeProp(pr, P) {
   if (pr.t === 'katana') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
     const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(pr.c || 0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
     g.add(h, tsuba, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
   }
   if (pr.t === 'taiko') {
@@ -396,7 +401,7 @@ function makeProp(pr, P) {
     g.add(f, d); g.rotation.x = -0.3; g.position.set(0, y - 0.05, 0.08);
   }
   if (pr.t === 'kanabo') {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(0x2b2433)); h.position.y = 0.45;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(pr.c || 0x2b2433)); h.position.y = 0.45;
     g.add(h);
     for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
     g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
@@ -433,6 +438,13 @@ function makeProp(pr, P) {
   if (pr.t === 'claw') {
     for (let i = -1; i <= 1; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.05 * pr.s, 0.3 * pr.s, 5), propMat(pr.c || 0xe8e0ff));
       c.position.set(i * 0.07 * pr.s, y - 0.15 * pr.s, 0.05); c.rotation.x = Math.PI; g.add(c); }
+  }
+  if (pr.t === 'blades') { // a ring of floating swords
+    for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU, k = new THREE.Group();
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.016), propMat(pr.c || 0xff5a4a, true)); bl.position.y = 0.2;
+      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 5), propMat(0x1b1612)); hd.position.y = -0.18;
+      k.add(bl, hd); k.position.set(Math.sin(ang) * 0.75, 0.25, Math.cos(ang) * 0.75); k.rotation.set(0, ang, 0.35); g.add(k); }
+    g.userData.spin = true; g.position.y = 0.2;
   }
   if (pr.t === 'flame') {
     const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 * (pr.s || 1), 0), propMat(pr.c || 0xb78cff, true));
