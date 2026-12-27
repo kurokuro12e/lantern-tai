@@ -57,10 +57,17 @@ padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) 
 .how .k{display:inline-grid;place-items:center;min-width:54px;height:36px;padding:2px 10px 0;border-radius:2px;background:var(--ink);color:var(--cream);font:400 17px var(--brush)}
 .how p{margin:0}
 /* character select */
-#select{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:12px;align-items:end;justify-items:stretch}
-.preview{align-self:stretch;display:flex;align-items:flex-end;pointer-events:none}
-.info{pointer-events:auto;width:min(440px,100%);padding:12px 14px 12px}
-.info .top{display:flex;align-items:center;gap:10px}
+#select{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:12px;align-items:stretch;justify-items:stretch}
+.preview{display:flex;min-height:0;pointer-events:none}
+/* character card: framed 3D figure on the left, name and stats on the right, moves underneath */
+.info{pointer-events:auto;width:100%;padding:10px 12px;display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);
+grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:"stage top" "stage stats" "desc desc" "moves moves" "lv lv";column-gap:12px;row-gap:4px;align-items:start}
+#heroInfo{height:100%}
+.info .stage{grid-area:stage;align-self:stretch;position:relative;min-height:150px;border:2px solid #2a1c12;border-radius:2px;overflow:hidden;
+background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 45%),radial-gradient(ellipse at 50% 40%,#2c3560,#141a33 75%);box-shadow:inset 0 0 0 2px rgba(239,228,201,.3)}
+.info .stage .pvcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.info .top{grid-area:top;display:flex;align-items:center;gap:10px}.info .stats{grid-area:stats;align-self:start}
+.info .desc{grid-area:desc}.info .moves{grid-area:moves}.info .lvbar{grid-area:lv}
 .rseal{flex:none;display:grid;place-items:center;width:46px;height:46px;background:var(--rc,var(--shu));color:#fff3dc;font:400 28px/1 var(--brush);border-radius:3px;box-shadow:inset 0 0 0 2px #fff3dc,inset 0 0 0 4px var(--rc,var(--shu))}
 .info h3{margin:0;font:400 28px/1.1 var(--brush)}.info .role{font-weight:700;font-size:13px;color:var(--rc)}
 .info p{margin:6px 0;font-size:13.5px;line-height:1.45}
@@ -71,16 +78,17 @@ padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) 
 .roster{padding:12px;display:flex;flex-direction:column;gap:8px;max-height:100%;overflow:auto}
 .roster h2{margin:0;font:400 24px var(--brush);color:var(--ink)}.roster h2 small{display:block;font:500 12px var(--body);opacity:.75}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.card{position:relative;text-align:left;padding:6px 6px 6px 8px;min-height:62px;border-radius:2px;background:var(--grain),linear-gradient(#7a5230,#5e3a20);color:var(--cream);border:2px solid #2a1a0e;box-shadow:0 2px 0 #2a1a0e;overflow:hidden}
-.card .rs{position:absolute;right:4px;top:4px;width:22px;height:22px;display:grid;place-items:center;background:var(--rc);color:#fff;font:400 14px/1 var(--brush);border-radius:2px}
-.card b{display:block;font:400 19px/1.1 var(--brush);margin-top:2px}
-.card i{font-style:normal;font-size:11px;font-weight:700;opacity:.85}
-.card .lv{display:block;font-size:11px;opacity:.8}
+.card{position:relative;text-align:left;padding:5px 5px 6px 6px;min-height:62px;display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:2px 5px;border-radius:2px;background:var(--grain),linear-gradient(#7a5230,#5e3a20);color:var(--cream);border:2px solid #2a1a0e;box-shadow:0 2px 0 #2a1a0e;overflow:hidden}
+.card .rs{flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--rc);color:#fff;font:400 14px/1 var(--brush);border-radius:2px}
+.card b{flex-basis:100%;display:block;font:400 18px/1.15 var(--brush);white-space:nowrap;letter-spacing:-.02em}
+.card i{flex-basis:100%;font-style:normal;font-size:11px;font-weight:700;opacity:.85}
+.card .lv{font-size:11px;font-weight:700;opacity:.85}
+.card:has(.ord:not(:empty)){padding-bottom:18px}
 .card .ord{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:10.5px;font-weight:700;background:rgba(0,0,0,.35)}
 .card .ord:empty{display:none}
 .card.on{background:var(--grain),linear-gradient(#b8321c,#8e2412);border-color:#4a0f06}
 .card.focus{outline:3px solid var(--gold);outline-offset:1px}
-.card .best{position:absolute;right:30px;top:5px;font-weight:700;font-size:11px;color:var(--gold)}
+.card .best{position:absolute;right:5px;top:5px;font-weight:700;font-size:11px;color:var(--gold)}
 .selrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 .slots{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 .slot{min-height:38px;min-width:76px;padding:2px 10px 0;border-radius:2px;background:transparent;border:2px dashed rgba(28,23,18,.45);color:var(--ink);font:400 15px var(--brush)}
@@ -190,28 +198,55 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 .joinrow input{width:8em;min-height:46px;border-radius:2px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 22px/1 var(--body);text-align:center;letter-spacing:.2em}
 .code{font:400 18px var(--brush);margin-bottom:8px}.code b{font:700 34px var(--body);color:var(--shu);letter-spacing:.15em;margin-left:8px}
 .mem{border:2px solid rgba(28,23,18,.4);border-radius:2px;padding:6px 10px;margin-bottom:5px;font-size:14px}.mem.you{border-color:var(--shu)}
-#online.lobby{background:linear-gradient(90deg,transparent 35%,rgba(8,8,18,.55));justify-items:end}
-#online.lobby .box{width:min(470px,100%)}
-.oninfo{width:100%;padding:8px 0 2px;border-top:2px solid rgba(28,23,18,.25);margin-top:8px}
-.oninfo h3{color:var(--ink)}
+/* room screen: the chosen character card first, then the cards to pick from */
+#online.lobby .box{width:min(900px,100%);max-height:100%;padding:14px}
+#online.lobby .box>h2,#online.lobby .box>.btns{display:none}
+.lobtop{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-bottom:4px}.lobtop .code{margin:0;font-size:15px;white-space:nowrap}.lobtop .code b{font-size:26px;margin-left:4px}
+.lobtop .note:empty{display:none}.lobtop .note{font-size:11px}
+#onMembers .mem{display:flex;align-items:center;gap:6px;line-height:1.3}#onMembers .mem .rseal{width:28px;height:28px;font-size:17px}
+#onMembers .mem small{display:block;font-size:11px;opacity:.85}
+#onLobby .big{min-height:46px;font-size:20px;min-width:0;flex:1 1 auto;padding:4px 14px 0}
+#onLobby .btns{flex-wrap:nowrap;gap:6px}#onLobby .btns .ghost{padding:3px 10px 0;font-size:15px;white-space:nowrap}
+.lobtop .ghost{min-height:38px;font-size:15px;padding:3px 12px 0}
+#onInfo .lvbar{display:none}
+.mate .rseal{width:32px;height:32px;font-size:19px}
+#onHostOnly{flex:none}#onHostOnly.hide{display:none!important}
+.onrow{display:flex;align-items:center;gap:8px;margin-top:6px}#onStatus{font-size:12px;flex:1}
+#onMembers{display:grid;grid-template-columns:1fr 1fr;gap:6px}#onMembers .mem{margin:0;font-size:12.5px;padding:4px 8px}
+.oninfo{width:100%;padding:8px 10px;margin:6px 0;border:2px solid rgba(28,23,18,.3);border-radius:2px;background:rgba(255,255,255,.2)}
+.oninfo .stage{min-height:128px}.oninfo h3{color:var(--ink)}.oninfo p.desc{display:none}
+#onLobby .eqslot{margin:4px 0 3px;font-size:15px}
+#onLobby .btns{margin-top:8px}#onStatus{margin:0}
+@media (orientation:landscape){
+  #onLobby:not(.hide){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}
+  #onLobby>*{grid-column:2}#onLobby>#onInfo{grid-column:1;grid-row:1/span 8;margin:0;align-self:start}#onInfo .stage{min-height:min(42vh,210px)}
+  #onLobby>.lobtop{grid-column:2}
+}
 .mate{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.45}.mate:empty{display:none}
-.mate .rseal{width:38px;height:38px;font-size:22px}.mate b{font:400 19px var(--brush)}
+.mate b{font:400 18px var(--brush)}
 #onHeroes .card{min-height:52px}#onHeroes .card i{display:none}
 @media (orientation:portrait){
-  #online.lobby{background:linear-gradient(180deg,transparent 30%,rgba(8,8,18,.55));align-items:end;justify-items:stretch}
-  #online.lobby .box{width:100%;max-height:66vh}
-  .oninfo p.desc{display:none}
-  #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:stretch}
-  .preview{align-items:flex-end}.info{width:100%;padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
-  .roster{max-height:52vh}
-  .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-height:54px}.card b{font-size:16px}.card i{display:none}
+  #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(auto,1fr) auto;gap:8px;overflow-y:auto;justify-content:stretch;align-content:stretch}
+  .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.slot{min-width:0;padding:2px 4px 0;font-size:14px;min-height:36px;white-space:nowrap;overflow:hidden}
+  .selrow{gap:6px;flex-wrap:nowrap}.selrow .ghost{padding:3px 12px 0;font-size:16px;min-height:42px}.seg button{padding:2px 10px 0;font-size:15px;min-height:42px}
+  .roster .big{min-width:0;flex:1;max-width:240px}
+  .info{padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
+  .info .stage{min-height:140px}
+  .roster{max-height:none;padding:10px;gap:6px}.roster h2{font-size:21px}.roster h2 small{font-size:11px}
+  .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-height:50px}.card b{font-size:16px}.card i{display:none}
+  .roster .big{min-height:48px;font-size:21px}
+  #online.lobby .box{padding:12px}
+  .oninfo .stage{min-height:118px}
   #btns{transform:scale(.88);transform-origin:right bottom}
   #bossbar{left:auto;right:calc(8px + var(--sar));transform:none;top:calc(58px + var(--sat));width:calc(62vw - 24px)}
   #wavebox{padding:2px 10px 3px}#wavebox .tm{font-size:15px}
 }
 @media (max-height:430px) and (orientation:landscape){
   .logo{margin-top:0}.info p.desc{display:none}.info{padding:8px 10px}.stats{margin:3px 0}
-  .card{min-height:50px}.card i{display:none}.roster{padding:8px;gap:6px}
+  .card{min-height:46px}.card i{display:none}.card b{font-size:16px}.roster{padding:8px;gap:6px}.roster h2 small{display:none}
+  .roster .big{min-height:44px;font-size:20px}.slot{min-height:34px}.seg button,.ghost{min-height:38px}
+  #select{padding-top:calc(8px + var(--sat));padding-bottom:calc(8px + var(--sab))}
+  #online.lobby .box{padding:10px}.oninfo .stage{min-height:110px}#onLobby .card{min-height:44px}
   #party{width:min(176px,26vw)}#btns{transform:scale(.85);transform-origin:right bottom}
 }
 @media (prefers-reduced-motion:reduce){#bSp.ready,#bRev{animation:none}#cutin,#banner{transition:none}}
@@ -234,16 +269,15 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
 <div id="select" class="screen hide">
   <div class="preview"><div class="info washi" id="heroInfo"></div></div>
   <div class="roster washi">
-    <h2>隊を組む<small>札をタップで見る・もう一度で入れる／外す。名前の札をタップすると先頭（最初に操作）</small></h2>
+    <h2>隊を組む<small>札をタップで姿を見る・もう一度で隊に入れる／外す・下の名前で先頭</small></h2>
     <div class="cards" id="cards"></div>
     <div class="slots" id="slots"></div>
     <div class="selrow">
       <div class="seg" id="diff"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div>
       <button class="ghost" id="equipBtn">装備</button>
       <button class="ghost" id="craftBtn2">工房</button>
-      <button class="ghost" id="backTitle">もどる</button>
     </div>
-    <div class="selrow"><button class="big" id="goPlay">出発する</button></div>
+    <div class="selrow"><button class="ghost" id="backTitle">もどる</button><button class="big" id="goPlay">出発する</button></div>
   </div>
 </div>
 
@@ -309,17 +343,15 @@ padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18
     <p class="note" id="onMsg"></p>
   </div>
   <div id="onLobby" class="hide">
-    <div class="code">ルームコード <b id="onCodeShow"></b></div>
-    <div class="btns" style="margin-top:0;justify-content:flex-start"><button class="ghost hide" id="onShare">招待リンクを送る</button><span class="note" id="onShareMsg"></span></div>
+    <div class="lobtop"><div class="code">ルームコード <b id="onCodeShow"></b></div><button class="ghost hide" id="onShare">招待リンクを送る</button><span class="note" id="onShareMsg"></span></div>
+    <div class="info oninfo" id="onInfo"></div>
     <div id="onMembers"></div>
     <div class="eqslot">あなたのキャラ（札をタップ）</div>
     <div class="cards" id="onHeroes"></div>
-    <div class="info oninfo" id="onInfo"></div>
     <div class="eqslot" id="onMateHead">なかまのキャラ</div>
     <div class="mate" id="onMate"></div>
-    <div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div></div>
-    <p class="note" id="onStatus" style="text-align:left"></p>
-    <div class="btns"><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button></div>
+    <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div></div><p class="note" id="onStatus" style="text-align:left"></p></div>
+    <div class="btns"><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button><button class="ghost" id="onClose2">とじる</button></div>
   </div>
   <div class="btns"><button class="ghost" id="onClose">とじる</button></div>
 </div></div>
@@ -2984,6 +3016,7 @@ class Online {
     tap('onGo', () => this.startHostGame());
     tap('onLeave', () => this.leave());
     tap('onClose', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
+    tap('onClose2', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
     $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
   }
@@ -3057,18 +3090,17 @@ class Online {
     $('onShare').classList.toggle('hide', !(STANDALONE && this.role === 'host'));
     const other = this.role === 'host' ? this.guestPeer() : this.hostPeer();
     const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
-    $('onMembers').innerHTML = `<div class="mem you">あなた（${this.role === 'host' ? 'ホスト' : 'なかま'}）: <b>${HEROES[this.hero].name}</b></div>` +
-      `<div class="mem">${other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: <b>${oh || 'えらび中'}</b>` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
     const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
+    const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
+      return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
+    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, 'あなた', levelOf(this.hero).lv)}</div>` +
+      `<div class="mem">${mate ? memo(mate, this.role === 'host' ? 'なかま' : 'ホスト', clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><b>${h.name}</b><span class="lv">Lv${levelOf(k).lv}</span><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
+      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
     this.app.ui.renderInfo(this.hero, 'onInfo');
-    if (mate) {
-      const h = HEROES[mate], [seal, rc] = ROLE_SEAL[h.role], lv = clamp(other.presence.lv | 0 || 1, 1, MAX_LV);
-      $('onMate').innerHTML = `<span class="rseal" style="--rc:${rc}">${seal}</span><div><b>${h.name}</b> ${h.role}Lv${lv}<br>技 ${h.skill}：${h.skillDesc}<br>奥義 ${h.special}：${h.specialDesc}</div>`;
-    } else $('onMate').innerHTML = '';
-    $('onMateHead').classList.toggle('hide', !mate);
+    $('onMate').innerHTML = '';
+    $('onMateHead').classList.add('hide');
     $('onHostOnly').classList.toggle('hide', this.role !== 'host');
     $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
     const go = $('onGo'); go.classList.toggle('hide', this.role !== 'host');
@@ -3185,7 +3217,7 @@ class UI {
   buildCards() {
     const best = store.get('best', {});
     $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k]; const [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="lv">Lv${levelOf(k).lv}</span><span class="ord"></span></button>`; }).join('');
+      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="ord"></span></button>`; }).join('');
     $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
     if (this.app.party) this.markCard();
   }
@@ -3206,11 +3238,14 @@ class UI {
     const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
     const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
     $(target).style.setProperty('--rc', rc);
-    $(target).innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
+    const el = $(target);
+    el.innerHTML = `<div class="stage"></div><div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
       <p class="desc">${h.desc}</p>
       <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
       <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
       <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
+    // the 3D figure lives in its own frame inside this panel
+    if (el.offsetParent !== null) this.app.pv && this.app.pv.mount(el.querySelector('.stage'), k);
   }
   // ---------- craft & equip ----------
   openCraft() { this.renderCraft(); $('craft').classList.remove('hide'); }
@@ -3519,6 +3554,52 @@ function sanitizeResult(r) {
 function levelOf(kind) { const xp = store.get('xp', {}); return levelFromXp(xp[kind] || 0); }
 function levelsMap() { const m = {}; for (const k of HERO_ORDER) m[k] = levelOf(k).lv; return m; }
 
+// ===== framed 3D preview of one character (own small renderer, so it never hides behind panels) =====
+class Preview {
+  constructor() {
+    this.cv = document.createElement('canvas'); this.cv.className = 'pvcv';
+    this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true });
+    this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); this.r.outputColorSpace = THREE.SRGBColorSpace;
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xc8ccff, 0x4a3a30, 1.6));
+    const key = new THREE.DirectionalLight(0xfff0dc, 1.7); key.position.set(-3, 5, 5); this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffb36b, 0.9); rim.position.set(4, 3, -4); this.scene.add(rim);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.005; this.scene.add(disc);
+    this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+    this.kind = null; this.model = null; this.anim = null; this.t = 0; this.w = 0; this.h = 0;
+  }
+  // put the canvas into a stage element and show hero k
+  mount(el, k) {
+    if (!el) return;
+    if (this.cv.parentNode !== el) el.appendChild(this.cv);
+    if (k !== this.kind) this.show(k);
+  }
+  show(k) {
+    if (this.model) { this.scene.remove(this.model.group); this.model.mesh.geometry.dispose(); }
+    const def = MODELS[k]; if (!def) return;
+    this.kind = k; this.model = buildModel(def); this.anim = new Animator(this.model, def.style);
+    this.anim.setLoop('wave'); this.anim.play('victory');
+    this.scene.add(this.model.group);
+    const H = this.model.height || 1.6;
+    this.look = new THREE.Vector3(0, H * 0.5, 0);
+  }
+  visible() { const p = this.cv.parentNode; return !!(p && p.offsetParent !== null && p.clientWidth > 0); }
+  frame(dt) {
+    if (!this.model || !this.visible()) return;
+    const p = this.cv.parentNode, w = p.clientWidth, h = p.clientHeight;
+    if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / Math.max(1, h); this.cam.updateProjectionMatrix(); }
+    this.t += dt;
+    this.anim.update(dt, 0);
+    this.model.group.rotation.y = this.t * 0.8;
+    // fit the whole figure: its height vertically, its width (arms, props) horizontally
+    const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
+    const d = Math.max((H * 1.3 / 2) / tn, (H * 1.0 / 2) / (tn * this.cam.aspect));
+    this.cam.position.set(0, this.look.y + H * 0.12, d); this.cam.lookAt(this.look);
+    this.r.render(this.scene, this.cam);
+  }
+}
+
 // ===== app: renderer, camera, loop =====
 class App {
   constructor() {
@@ -3528,6 +3609,7 @@ class App {
     this.pr = Math.min(dpr, 1.75); this.renderer.setPixelRatio(this.pr);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+    this.pv = new Preview();
     this.ui = new UI(this);
     this.game = this.local = new Game({ ui: this.ui });
     this.camPos = new THREE.Vector3(0, 12, 18); this.camLook = new THREE.Vector3();
@@ -3671,6 +3753,7 @@ class App {
       this.menuCam(dt);
     }
     this.renderer.render(g.world.scene, this.camera);
+    if (this.mode === 'select' || this.mode === 'title') this.pv.frame(dt);
   }
   followCam(dt) {
     const g = this.game, p = g.player || g.heroes[0]; if (!p) return;
@@ -3689,14 +3772,11 @@ class App {
     const t = this.menuT;
     let target, pos;
     if (this.mode === 'select' || (this.lobbyFocus && !$('online').classList.contains('hide'))) {
-      const h = this.game.heroes.find(h => h.kind === (this.mode === 'select' ? this.focus : this.lobbyFocus)) || this.game.heroes[0];
-      for (const o of this.game.actors) o.model.group.visible = o === h;
-      h.facing = t * 0.9; // slow turntable so the whole figure can be seen
-      // landscape: hero sits in the left half beside the roster; portrait: in the top area above it
-      const lobby = this.mode !== 'select';
-      // closer framing: the character fills most of the free area beside the panel
-      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 0.95), this.portrait ? (lobby ? -0.25 : 0.35) : 0.95, h.pos.z);
-      pos = new THREE.Vector3(target.x, this.portrait ? 1.55 : 1.3, h.pos.z + (this.portrait ? 4.9 : 3.5));
+      // the chosen character is shown in its own framed preview; the town stays behind as a backdrop
+      for (const o of this.game.actors) o.model.group.visible = o.team !== 0;
+      target = new THREE.Vector3(0, 1.6, -4);
+      const a = Math.sin(t * 0.12) * 0.3;
+      pos = new THREE.Vector3(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
       target = new THREE.Vector3(0, 1.2, 0);

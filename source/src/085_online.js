@@ -73,6 +73,7 @@ class Online {
     tap('onGo', () => this.startHostGame());
     tap('onLeave', () => this.leave());
     tap('onClose', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
+    tap('onClose2', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
     $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
   }
@@ -146,18 +147,17 @@ class Online {
     $('onShare').classList.toggle('hide', !(STANDALONE && this.role === 'host'));
     const other = this.role === 'host' ? this.guestPeer() : this.hostPeer();
     const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
-    $('onMembers').innerHTML = `<div class="mem you">あなた（${this.role === 'host' ? 'ホスト' : 'なかま'}）: <b>${HEROES[this.hero].name}</b></div>` +
-      `<div class="mem">${other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: <b>${oh || 'えらび中'}</b>` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
     const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
+    const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
+      return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
+    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, 'あなた', levelOf(this.hero).lv)}</div>` +
+      `<div class="mem">${mate ? memo(mate, this.role === 'host' ? 'なかま' : 'ホスト', clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${this.role === 'host' ? 'なかま' : 'ホスト'}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>`;
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><b>${h.name}</b><span class="lv">Lv${levelOf(k).lv}</span><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
+      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
     this.app.ui.renderInfo(this.hero, 'onInfo');
-    if (mate) {
-      const h = HEROES[mate], [seal, rc] = ROLE_SEAL[h.role], lv = clamp(other.presence.lv | 0 || 1, 1, MAX_LV);
-      $('onMate').innerHTML = `<span class="rseal" style="--rc:${rc}">${seal}</span><div><b>${h.name}</b> ${h.role}Lv${lv}<br>技 ${h.skill}：${h.skillDesc}<br>奥義 ${h.special}：${h.specialDesc}</div>`;
-    } else $('onMate').innerHTML = '';
-    $('onMateHead').classList.toggle('hide', !mate);
+    $('onMate').innerHTML = '';
+    $('onMateHead').classList.add('hide');
     $('onHostOnly').classList.toggle('hide', this.role !== 'host');
     $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
     const go = $('onGo'); go.classList.toggle('hide', this.role !== 'host');

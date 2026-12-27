@@ -1,3 +1,49 @@
+// ===== framed 3D preview of one character (own small renderer, so it never hides behind panels) =====
+class Preview {
+  constructor() {
+    this.cv = document.createElement('canvas'); this.cv.className = 'pvcv';
+    this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true });
+    this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); this.r.outputColorSpace = THREE.SRGBColorSpace;
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xc8ccff, 0x4a3a30, 1.6));
+    const key = new THREE.DirectionalLight(0xfff0dc, 1.7); key.position.set(-3, 5, 5); this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffb36b, 0.9); rim.position.set(4, 3, -4); this.scene.add(rim);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.005; this.scene.add(disc);
+    this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+    this.kind = null; this.model = null; this.anim = null; this.t = 0; this.w = 0; this.h = 0;
+  }
+  // put the canvas into a stage element and show hero k
+  mount(el, k) {
+    if (!el) return;
+    if (this.cv.parentNode !== el) el.appendChild(this.cv);
+    if (k !== this.kind) this.show(k);
+  }
+  show(k) {
+    if (this.model) { this.scene.remove(this.model.group); this.model.mesh.geometry.dispose(); }
+    const def = MODELS[k]; if (!def) return;
+    this.kind = k; this.model = buildModel(def); this.anim = new Animator(this.model, def.style);
+    this.anim.setLoop('wave'); this.anim.play('victory');
+    this.scene.add(this.model.group);
+    const H = this.model.height || 1.6;
+    this.look = new THREE.Vector3(0, H * 0.5, 0);
+  }
+  visible() { const p = this.cv.parentNode; return !!(p && p.offsetParent !== null && p.clientWidth > 0); }
+  frame(dt) {
+    if (!this.model || !this.visible()) return;
+    const p = this.cv.parentNode, w = p.clientWidth, h = p.clientHeight;
+    if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / Math.max(1, h); this.cam.updateProjectionMatrix(); }
+    this.t += dt;
+    this.anim.update(dt, 0);
+    this.model.group.rotation.y = this.t * 0.8;
+    // fit the whole figure: its height vertically, its width (arms, props) horizontally
+    const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
+    const d = Math.max((H * 1.3 / 2) / tn, (H * 1.0 / 2) / (tn * this.cam.aspect));
+    this.cam.position.set(0, this.look.y + H * 0.12, d); this.cam.lookAt(this.look);
+    this.r.render(this.scene, this.cam);
+  }
+}
+
 // ===== app: renderer, camera, loop =====
 class App {
   constructor() {
@@ -7,6 +53,7 @@ class App {
     this.pr = Math.min(dpr, 1.75); this.renderer.setPixelRatio(this.pr);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+    this.pv = new Preview();
     this.ui = new UI(this);
     this.game = this.local = new Game({ ui: this.ui });
     this.camPos = new THREE.Vector3(0, 12, 18); this.camLook = new THREE.Vector3();
@@ -150,6 +197,7 @@ class App {
       this.menuCam(dt);
     }
     this.renderer.render(g.world.scene, this.camera);
+    if (this.mode === 'select' || this.mode === 'title') this.pv.frame(dt);
   }
   followCam(dt) {
     const g = this.game, p = g.player || g.heroes[0]; if (!p) return;
@@ -168,14 +216,11 @@ class App {
     const t = this.menuT;
     let target, pos;
     if (this.mode === 'select' || (this.lobbyFocus && !$('online').classList.contains('hide'))) {
-      const h = this.game.heroes.find(h => h.kind === (this.mode === 'select' ? this.focus : this.lobbyFocus)) || this.game.heroes[0];
-      for (const o of this.game.actors) o.model.group.visible = o === h;
-      h.facing = t * 0.9; // slow turntable so the whole figure can be seen
-      // landscape: hero sits in the left half beside the roster; portrait: in the top area above it
-      const lobby = this.mode !== 'select';
-      // closer framing: the character fills most of the free area beside the panel
-      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 0.95), this.portrait ? (lobby ? -0.25 : 0.35) : 0.95, h.pos.z);
-      pos = new THREE.Vector3(target.x, this.portrait ? 1.55 : 1.3, h.pos.z + (this.portrait ? 4.9 : 3.5));
+      // the chosen character is shown in its own framed preview; the town stays behind as a backdrop
+      for (const o of this.game.actors) o.model.group.visible = o.team !== 0;
+      target = new THREE.Vector3(0, 1.6, -4);
+      const a = Math.sin(t * 0.12) * 0.3;
+      pos = new THREE.Vector3(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
       target = new THREE.Vector3(0, 1.2, 0);

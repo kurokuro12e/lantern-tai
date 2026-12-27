@@ -17,7 +17,7 @@ class UI {
   buildCards() {
     const best = store.get('best', {});
     $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k]; const [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="lv">Lv${levelOf(k).lv}</span><span class="ord"></span></button>`; }).join('');
+      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="ord"></span></button>`; }).join('');
     $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
     if (this.app.party) this.markCard();
   }
@@ -38,11 +38,14 @@ class UI {
     const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
     const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
     $(target).style.setProperty('--rc', rc);
-    $(target).innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
+    const el = $(target);
+    el.innerHTML = `<div class="stage"></div><div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
       <p class="desc">${h.desc}</p>
       <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
       <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
       <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
+    // the 3D figure lives in its own frame inside this panel
+    if (el.offsetParent !== null) this.app.pv && this.app.pv.mount(el.querySelector('.stage'), k);
   }
   // ---------- craft & equip ----------
   openCraft() { this.renderCraft(); $('craft').classList.remove('hide'); }
