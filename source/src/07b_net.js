@@ -67,13 +67,14 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
 // ---------- friend side: a puppet world that follows the host ----------
 class MirrorGame extends Game {
   constructor(opts) { super(opts); this.byId = new Map(); this.teleById = new Map(); this.projById = new Map(); this.zoneById = new Map(); this.lastSeq = 0; this.gid = null; this.swapCds = [0, 0]; this.lastSnapAt = 0; }
-  reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) this.world.scene.remove(p.mesh); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; }
+  reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) this.world.scene.remove(p.mesh); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
     this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
-    if (s.mu !== this.musicMode) { this.musicMode = s.mu; Sound.music(s.mu ? 'boss' : 'calm'); }
+    // the friend's phone follows the host: battle music from the start, the boss track when the boss is out
+    if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music('boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
     // what each hero has equipped, so weapons look the same on both phones
     if (Array.isArray(s.pt) && Array.isArray(s.gv)) { this.gear = {}; s.pt.forEach((ki, i) => { const k = KINDS[ki]; if (k && typeof s.gv[i] === 'string') this.gear[k] = s.gv[i].split(',').filter(id => GEAR[id]).slice(0, 2); }); }
     if (typeof s.sg === 'string' && STAGES[s.sg]) this.world.setStage(s.sg);

@@ -157,7 +157,7 @@ class App {
   }
   toTitle() {
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
-    this.mode = 'title'; this.paused = false; Sound.music('calm');
+    this.mode = 'title'; this.paused = false; Sound.pauseMusic(false); Sound.music('calm');
     this.menuScene(); this.ui.show('title');
     $('boot').classList.add('hide');
   }
@@ -201,7 +201,7 @@ class App {
     else { this.game.disableNet(); this.game.names = null; this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap(), boss: this.boss }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
-    Sound.music('calm');
+    Sound.pauseMusic(false); Sound.music('battle', true);
   }
   beginMirror() {
     this.lobbyFocus = null; $('online').classList.remove('lobby');
@@ -218,7 +218,7 @@ class App {
     }
     $('pauseTitle').textContent = '一時停止'; $('pauseNote').classList.add('hide'); $('retry').classList.remove('hide'); $('resume').textContent = 'つづける';
     if (this.mode !== 'play' || this.game.state !== 'play') { if (!p) { this.paused = false; $('pause').classList.add('hide'); } return; }
-    this.paused = p; $('pause').classList.toggle('hide', !p);
+    this.paused = p; $('pause').classList.toggle('hide', !p); Sound.pauseMusic(p);
     if (p) this.ui.held.attack = false;
   }
   // ---------- loop ----------
@@ -351,7 +351,7 @@ async function loadBodies(app) {
 
 // ---------- boot ----------
 try {
-  const app = window.__app = new App(); window.__accounts = Accounts;
+  const app = window.__app = new App(); window.__accounts = Accounts; window.__sound = Sound;
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});

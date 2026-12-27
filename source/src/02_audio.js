@@ -1,6 +1,9 @@
 // ===== audio: everything synthesized, original =====
 const Sound = (() => {
-  let ctx = null, master = null, sfxBus = null, musicBus = null, muted = false;
+  let ctx = null, master = null, sfxBus = null, musicBus = null, bgmBus = null, muted = false;
+  // the two battle tracks (original score, played live with Tone.js on the game's own audio context)
+  let bgm = null, bgmState = 'none', bgmSong = null, want = 'calm', bgmPaused = false;
+  const BGM_LEVEL = 0.8, TONE_URL = 'https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js';
   let noiseBuf = null, musicTimer = null, musicStep = 0, musicMode = 'calm', nextNoteTime = 0;
   const last = {};
 
@@ -12,11 +15,48 @@ const Sound = (() => {
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(master);
+    bgmBus = ctx.createGain(); bgmBus.gain.value = 0.42; bgmBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  function resume() { init(); if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+  function resume() { init(); if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); if (ctx) loadBgm(); }
+  // load Tone.js and build the instruments once, after the first tap, while the player is still in the menus
+  function loadBgm() {
+    if (bgmState !== 'none' || !HAS_DOM || !window.BattleBGM) return;
+    bgmState = 'loading';
+    const go = async () => {
+      try {
+        const T = window.Tone; T.setContext(new T.Context(ctx));
+        bgm = window.BattleBGM.create(T, { destination: bgmBus, volume: BGM_LEVEL });
+        await bgm.ready(); bgmState = 'ready'; window.__bgmReady = true; apply(true);
+      } catch (e) { bgmState = 'failed'; bgm = null; apply(true); }
+    };
+    if (window.Tone) { go(); return; }
+    const sc = document.createElement('script'); sc.src = TONE_URL; sc.async = true;
+    sc.onload = go; sc.onerror = () => { bgmState = 'failed'; };
+    document.head.appendChild(sc);
+  }
+  function apply(force) {
+    if (!ctx) return;
+    const live = bgmState === 'ready' && bgm;
+    if (want === 'battle' || want === 'boss') {
+      if (!live) { oldMusic(want === 'boss' ? 'boss' : 'calm'); return; }
+      oldMusic('off');
+      const song = want === 'boss' ? 'boss' : 'normal';
+      if (song === bgmSong && !force) return;
+      try {
+        if (song === 'boss' && bgmSong === 'normal' && !force) bgm.toBoss(); // finish the bar, the bridge, then the boss track
+        else if (song !== bgmSong || force === 'restart') bgm.start(song);
+        bgmSong = song; bgm.setVolume(bgmPaused ? 0 : BGM_LEVEL);
+      } catch (e) { /* keep quiet rather than break the game */ }
+    } else {
+      if (live && bgmSong) { try { bgm.stop(0.6); } catch (e) {} bgmSong = null; }
+      oldMusic(want);
+    }
+  }
+  // the battle music goes quiet while the game is paused and comes back on resume
+  function pauseMusic(p) { bgmPaused = p; if (bgm && bgmState === 'ready' && bgmSong) bgm.setVolume(p ? 0 : BGM_LEVEL); if (musicBus) musicBus.gain.setTargetAtTime(p ? 0 : 0.32, ctx.currentTime, 0.05); }
   function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05); }
 
   function tone(type, f0, f1, dur, vol, when = 0, bus = sfxBus) {
@@ -99,12 +139,18 @@ const Sound = (() => {
       nextNoteTime += len; musicStep++;
     }
   }
-  function music(mode) {
+  // mode: 'calm' (menus), 'battle' (waves), 'boss', 'off'; restart: start the battle track from its beginning
+  function music(mode, restart) {
+    want = mode; if (!ctx) return;
+    if (restart && bgmSong && (mode === 'battle' || mode === 'boss')) { apply('restart'); return; }
+    apply(false);
+  }
+  function oldMusic(mode) {
     if (!ctx) return;
     if (mode === 'off') { clearInterval(musicTimer); musicTimer = null; return; }
     if (mode !== musicMode) musicStep = 0;
     musicMode = mode;
     if (!musicTimer) { nextNoteTime = ctx.currentTime + 0.1; musicTimer = setInterval(musicTick, 50); }
   }
-  return { init, resume, play, music, setMuted, get muted() { return muted; } };
+  return { init, resume, play, music, pauseMusic, setMuted, get muted() { return muted; }, get bgmState() { return bgmState; }, get bgmSong() { return bgmSong; }, _bus: () => ({ ctx, sfxBus, bgmBus, master }) };
 })();
