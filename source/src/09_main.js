@@ -71,11 +71,13 @@ class App {
   focusHero(k, quiet) {
     this.focus = k;
     for (const h of this.game.heroes) { h.anim.setLoop(h.kind === k ? 'wave' : (this.party.includes(h.kind) ? 'guard' : null)); if (h.kind === k && !quiet) h.anim.play('victory'); }
+    this.ui.markCard();
   }
   toggleHero(k) {
     const i = this.party.indexOf(k);
-    if (i >= 0 && this.focus === k) this.party.splice(i, 1);
-    else if (i < 0) { if (this.party.length >= 4) this.party.pop(); this.party.push(k); }
+    if (this.focus !== k) { this.focusHero(k); return; } // first tap shows the character
+    if (i >= 0) this.party.splice(i, 1);
+    else { if (this.party.length >= 4) this.party.pop(); this.party.push(k); }
     store.set('party', this.party);
     this.ui.markCard(); this.focusHero(k);
   }
@@ -96,8 +98,8 @@ class App {
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
     if (this.party.length < 4) for (const k of HERO_ORDER) if (this.party.length < 4 && !this.party.includes(k)) this.party.push(k);
-    if (net) this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero });
-    else { this.game.disableNet(); this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor() }); }
+    if (net) this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels });
+    else { this.game.disableNet(); this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap() }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
     Sound.music('calm');
@@ -166,10 +168,13 @@ class App {
     let target, pos;
     if (this.mode === 'select') {
       const h = this.game.heroes.find(h => h.kind === this.focus) || this.game.heroes[0];
-      target = new THREE.Vector3(h.pos.x, 1.0, h.pos.z);
-      pos = new THREE.Vector3(h.pos.x + Math.sin(t * 0.3) * 1.2, this.portrait ? 2.6 : 1.7, h.pos.z + (this.portrait ? 8.5 : 6.2));
-      target.y = this.portrait ? -0.6 : -0.2;
+      for (const o of this.game.actors) o.model.group.visible = o === h;
+      h.facing = Math.sin(t * 0.6) * 0.5;
+      // landscape: hero sits in the left half beside the roster; portrait: in the top area above it
+      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 1.15), this.portrait ? 0.15 : 0.85, h.pos.z);
+      pos = new THREE.Vector3(target.x, this.portrait ? 1.6 : 1.35, h.pos.z + (this.portrait ? 6.8 : 4.6));
     } else {
+      for (const o of this.game.actors) o.model.group.visible = true;
       target = new THREE.Vector3(0, 1.2, 0);
       const a = Math.sin(t * 0.15) * 0.35;
       pos = new THREE.Vector3(Math.sin(a) * 11, this.portrait ? 6 : 3.8, 2 + Math.cos(a) * (this.portrait ? 19 : 11.5));

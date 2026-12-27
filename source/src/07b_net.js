@@ -23,13 +23,14 @@ Game.prototype.disableNet = function () { this.netLog = null; };
 // input sent by the friend: absolute stick + counters for button presses (so a dropped update loses nothing)
 Game.prototype.applyRemoteInput = function (inp) {
   const a = this.players[1]; if (!a || !inp) return;
-  const last = this._remoteLast || (this._remoteLast = { s: inp.s || 0, p: inp.p || 0, r: inp.r || 0, w: inp.w || 0 });
+  const last = this._remoteLast || (this._remoteLast = { s: inp.s || 0, p: inp.p || 0, r: inp.r || 0, w: inp.w || 0, v: inp.v || 0 });
   a.input.mx = clamp(+inp.mx || 0, -1, 1); a.input.mz = clamp(+inp.mz || 0, -1, 1); a.input.attack = !!inp.a;
   if ((inp.s | 0) > last.s) a.input.skill = true;
   if ((inp.p | 0) > last.p) a.input.special = true;
   if ((inp.r | 0) > last.r) a.input.roll = true;
   if ((inp.w | 0) > last.w) this.swapNext(1);
-  last.s = inp.s | 0; last.p = inp.p | 0; last.r = inp.r | 0; last.w = inp.w | 0;
+  if ((inp.v | 0) > last.v) a.input.taps += Math.min(6, (inp.v | 0) - last.v);
+  last.s = inp.s | 0; last.p = inp.p | 0; last.r = inp.r | 0; last.w = inp.w | 0; last.v = inp.v | 0;
 };
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];

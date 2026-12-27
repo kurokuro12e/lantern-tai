@@ -1,8 +1,8 @@
 // ===== game core (simulation; runs without a DOM too) =====
 const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' } };
 const WAVES = [
-  { title: 'WAVE 1', sub: 'モヤッチの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
-  { title: 'WAVE 2', sub: 'ヒトツメの火の玉に注意', spawns: [['kemurin', 5], ['hitotsume', 3, 1.5], ['kemurin', 4, 8]] },
+  { title: 'WAVE 1', sub: 'ボンボリの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
+  { title: 'WAVE 2', sub: 'ヒトツガサの鬼火に注意', spawns: [['kemurin', 5], ['hitotsume', 3, 1.5], ['kemurin', 4, 8]] },
   { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 5, 1.5], ['hitotsume', 3, 6], ['dossun', 1, 12]] },
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
@@ -63,7 +63,7 @@ class Game {
     this.clear();
     if (typeof cfg === 'string') cfg = { leader: cfg, party: DEFAULT_PARTY.includes(cfg) ? DEFAULT_PARTY : [cfg, ...DEFAULT_PARTY.slice(1)] };
     const party = cfg.party.slice(0, 4), heroKind = cfg.leader || party[0];
-    this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
+    this.levels = opts.levels || {}; this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
@@ -124,7 +124,8 @@ class Game {
       loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) ? 1 : 0);
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
-    this.result = { loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1));
+    this.result = { xp, loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     this.sfx(win ? 'win' : 'lose');
     Sound.music('calm');
@@ -228,7 +229,7 @@ class Game {
     if (t.isHero) {
       t.hp = 0; t.downed = true; t.revive = 0; t.stats.downs++; t.cancelAction(); t.stun = 0; t.taunt = 0; t.shield = 0; t.regenT = 0;
       t.anim.setLoop(null); t.anim.play('down'); this.sfx('down');
-      this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ 近くで助けよう', 'warn');
+      this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ そばで蘇生ボタンを連打', 'warn');
       if (this.heroes.every(h => !h.active)) this.later(1.2, [[0, () => this.finish(false)]]);
       return;
     }
@@ -243,6 +244,21 @@ class Game {
       for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
       this.banner('クラヤミ大王をたおした！', 'big');
     }
+  }
+  nearDowned(a, range = 2.2) {
+    if (!a || !a.active) return null;
+    let best = null, bd = range;
+    for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
+    return best;
+  }
+  reviveTap(a) {
+    const h = this.nearDowned(a); if (!h || this.state !== 'play') return false;
+    const zone = this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 1.5 : 1;
+    h.revive += 0.075 * a.mods.revive * zone; h.reviveT = 0.6;
+    if (a === this.players[0]) this.sfx('tap');
+    if (rnd() < 0.5) this.world.fx.rise(h.pos, 0xffe8a0, 2, 0.4, 0.6);
+    if (h.revive >= 1) this.reviveHero(h, 0.4, a);
+    return true;
   }
   reviveHero(h, frac, src) {
     h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.anim.action = null; h.anim.play('victory');
@@ -276,12 +292,9 @@ class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     for (const a of this.actors) a.update(dt);
     this.separate();
-    // revive by proximity
+    // revive gauge: filled by tapping the revive button next to a fallen ally, it drains when nobody taps
     if (this.state === 'play') for (const h of this.heroes) if (h.downed) {
-      let helpers = 0;
-      for (const o of this.heroes) if (o.active && dist(o.pos, h.pos) < 1.9) helpers += (this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 2 : 1) * o.mods.revive;
-      if (helpers) { h.revive += dt * helpers / 2.4; if (h.revive >= 1) { const helper = this.heroes.find(o => o.active && dist(o.pos, h.pos) < 1.9); this.reviveHero(h, 0.4, helper); } }
-      else h.revive = Math.max(0, h.revive - dt * 0.2);
+      if (h.reviveT > 0) h.reviveT -= dt; else h.revive = Math.max(0, h.revive - dt * 0.15);
     }
     // projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {

@@ -121,7 +121,7 @@ class Online {
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
     this.named.presence(p).catch(() => {});
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
@@ -170,9 +170,10 @@ class Online {
     const party = [this.hero, gh];
     for (const k of [...this.app.party, ...HERO_ORDER]) if (party.length < 4 && !party.includes(k)) party.push(k);
     const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
+    const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
     $('online').classList.add('hide');
-    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh });
+    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();
   }
@@ -230,8 +231,9 @@ class Online {
       this.lastIn = now;
       const p = this.app.game.player, c = this.cnt;
       if (p) {
+        if (p.input.taps) { c.v = (c.v || 0) + Math.min(6, p.input.taps); p.input.taps = 0; }
         if (p.input.skill) { c.s++; p.input.skill = false; } if (p.input.special) { c.p++; p.input.special = false; } if (p.input.roll) { c.r++; p.input.roll = false; }
-        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt } }).catch(() => {});
+        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
       }
     }
   }

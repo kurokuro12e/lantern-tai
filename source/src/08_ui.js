@@ -16,20 +16,33 @@ class UI {
   // ---------- menus ----------
   buildCards() {
     const best = store.get('best', {});
-    $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k];
-      return `<button class="card" data-k="${k}" style="--c:${h.color}"><b>${h.name}</b><i>${h.role}</i>${b ? `<span class="best">${b}</span>` : ''}<p>${h.desc}</p><div class="mv">スキル: ${h.skill}<br>必殺: ${h.special}</div><span class="ord"></span></button>`; }).join('');
+    $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k]; const [seal, rc] = ROLE_SEAL[h.role];
+      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="lv">Lv${levelOf(k).lv}</span><span class="ord"></span></button>`; }).join('');
     $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
     if (this.app.party) this.markCard();
   }
   markCard() {
     const A = this.app;
-    $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? 'リーダー' : 'メンバー'); });
+    $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.classList.toggle('focus', c.dataset.k === A.focus); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? '先頭' : '隊員'); });
+    this.renderInfo(A.focus);
     const slots = [0, 1, 2, 3].map(i => { const k = A.party[i]; if (!k) return `<button class="slot" disabled>あき</button>`; const h = HEROES[k];
       return `<button class="slot f ${i === 0 ? 'lead' : ''}" data-k="${k}" style="--c:${h.color}">${h.name}</button>`; }).join('');
     $('slots').innerHTML = slots;
     $('slots').querySelectorAll('.slot.f').forEach(s => s.addEventListener('click', () => { Sound.play('ui'); A.setLeader(s.dataset.k); }));
     const n = A.party.length, go = $('goPlay');
     go.disabled = n < 4; go.textContent = n < 4 ? `あと${4 - n}人` : '出発する';
+  }
+  renderInfo(k) {
+    const h = HEROES[k]; if (!h) return;
+    const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
+    const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
+    const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
+    $('heroInfo').style.setProperty('--rc', rc);
+    $('heroInfo').innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
+      <p class="desc">${h.desc}</p>
+      <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
+      <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
+      <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
   }
   // ---------- craft & equip ----------
   openCraft() { this.renderCraft(); $('craft').classList.remove('hide'); }
@@ -167,6 +180,7 @@ class UI {
     btn('bSp', () => { if (P()) P().input.special = true; });
     btn('bRoll', () => { if (P()) P().input.roll = true; });
     btn('bSwap', () => this.app.game.swapNext());
+    btn('bRev', () => { if (P()) P().input.taps++; });
     $('party').addEventListener('pointerdown', e => { const el = e.target.closest('.pm'); if (!el || this.app.mode !== 'play') return; e.preventDefault();
       const h = this.app.game.heroes.find(x => x.kind === el.id.slice(3)); if (h) this.app.game.swapTo(h); });
     // keyboard
@@ -180,6 +194,7 @@ class UI {
       if (e.code === 'KeyL' || e.code === 'KeyC') p.input.special = true;
       if (e.code === 'Space' || e.code === 'ShiftLeft') { p.input.roll = true; e.preventDefault(); }
       if (e.code === 'KeyQ' || e.code === 'Tab') { this.app.game.swapNext(); e.preventDefault(); }
+      if (e.code === 'KeyE') p.input.taps++;
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
     addEventListener('blur', () => { this.keys = {}; this.held.attack = false; });
@@ -199,9 +214,10 @@ class UI {
 
   // ---------- HUD ----------
   setupHUD(game) {
-    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}</span></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp i'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
+    this.revShown = null;
     $('bossbar').classList.add('hide');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -230,6 +246,8 @@ class UI {
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.def.skillCd).toFixed(3));
       $('bRoll').style.setProperty('--p', Math.max(0, p.cd.roll / 1.0).toFixed(3));
       $('bSwap').style.setProperty('--p', Math.max(0, game.swapCd / 1.2).toFixed(3));
+      const near = game.state === 'play' && !!game.nearDowned(p);
+      if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
     }
     const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
@@ -304,6 +322,14 @@ class UI {
       $('result').classList.remove('hide');
       $('hud').classList.add('hide'); $('ctl').classList.add('hide');
     }, r.win ? 2200 : 1400);
+    const lvLines = [];
+    if (r.xp > 0 && Array.isArray(r.party)) {
+      const xp = store.get('xp', {});
+      for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + Math.min(400, r.xp | 0); const after = levelFromXp(xp[p.kind]).lv;
+        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${after > before ? ` <b>Lv${before}→Lv${after}</b>` : ''}</span>`); }
+      store.set('xp', xp); this.buildCards();
+    }
+    setTimeout(() => { $('resLv').innerHTML = lvLines.join(''); }, 0);
     if (r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
     if (r.win) {
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
@@ -319,5 +345,8 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
+  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
 }
+
+function levelOf(kind) { const xp = store.get('xp', {}); return levelFromXp(xp[kind] || 0); }
+function levelsMap() { const m = {}; for (const k of HERO_ORDER) m[k] = levelOf(k).lv; return m; }

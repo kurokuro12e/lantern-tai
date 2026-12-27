@@ -21,9 +21,9 @@ function glowTex() {
 class World {
   constructor() {
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x150f2e);
-    s.fog = new THREE.Fog(0x1a1338, 26, 62);
-    s.add(new THREE.HemisphereLight(0x9a8cff, 0x2a1a3a, 1.35));
+    s.background = new THREE.Color(0x141a33);
+    s.fog = new THREE.Fog(0x161c36, 26, 62);
+    s.add(new THREE.HemisphereLight(0xa8b0ff, 0x3a2a2a, 1.35));
     const moon = this.sun = new THREE.DirectionalLight(0xdfe4ff, 1.5); moon.position.set(-12, 22, 10); s.add(moon);
     const warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
     this.buildArena();
@@ -31,65 +31,83 @@ class World {
   }
   buildArena() {
     const s = this.scene;
-    const tileTex = canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = '#3a3157'; g.fillRect(0, 0, w, h);
+    const tileTex = canvasTex(512, 512, (g, w, h) => { // worn stone paving
+      g.fillStyle = '#2c2a33'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const l = 32 + ((x * 7 + y * 13) % 5) * 4;
-        g.fillStyle = `hsl(${250 + ((x + y) % 3) * 6},22%,${l}%)`;
-        g.fillRect(x * 64 + 3 + (y % 2) * 0, y * 64 + 3, 58, 58);
+        const off = (y % 2) * 32, l = 30 + ((x * 7 + y * 13) % 6) * 3;
+        g.fillStyle = `hsl(${30 + ((x + y) % 3) * 8},8%,${l}%)`;
+        g.fillRect(x * 64 + 3 + off - (off && x === 7 ? 64 : 0), y * 64 + 3, 58, 58);
       }
     });
     if (tileTex) { tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set(9, 9); }
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 48), new THREE.MeshLambertMaterial({ color: tileTex ? 0xffffff : 0x3a3157, map: tileTex }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 48), new THREE.MeshLambertMaterial({ color: tileTex ? 0xffffff : 0x4a4650, map: tileTex }));
     ground.rotation.x = -Math.PI / 2; s.add(ground);
-    const outer = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 1.5, 70, 48), new THREE.MeshLambertMaterial({ color: 0x1f2a2a }));
+    const outer = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 1.5, 70, 48), new THREE.MeshLambertMaterial({ color: 0x1e2620 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01; s.add(outer);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.5, 0.25, 6, 64), new THREE.MeshLambertMaterial({ color: 0x5a4f78 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.5, 0.3, 6, 64), new THREE.MeshLambertMaterial({ color: 0x5a5560 }));
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.05; s.add(rim);
-    // centre emblem: a lantern circle
-    const emb = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 40), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.35 }));
+    // vermilion crest painted on the stones at the centre
+    const emb = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.1, 40), new THREE.MeshBasicMaterial({ color: 0xc8361e, transparent: true, opacity: 0.55 }));
     emb.rotation.x = -Math.PI / 2; emb.position.y = 0.02; s.add(emb);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ color: 0xc8361e, transparent: true, opacity: 0.45 }));
+      const a = i / 3 * TAU; c.rotation.x = -Math.PI / 2; c.position.set(Math.sin(a) * 1.1, 0.021, Math.cos(a) * 1.1); s.add(c); }
 
-    // houses around the plaza
-    const roofCols = [0x8c3b3b, 0x3b5a8c, 0x5a3b8c, 0x3b7a5a, 0x8c6a3b];
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a3f5c });
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
-    const darkWin = new THREE.MeshBasicMaterial({ color: 0x2a2440 });
+    // wooden town houses: plaster walls, dark beams, tiled roofs, glowing paper windows
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xcfc2a2 }), beamMat = new THREE.MeshLambertMaterial({ color: 0x3a2618 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x3a4050 }), shoji = new THREE.MeshBasicMaterial({ color: 0xffd99a }), darkWin = new THREE.MeshBasicMaterial({ color: 0x2a2030 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + 0.1, r = ARENA_R + 7 + (i % 3) * 2.5;
-      const w = 5 + (i % 3), h = 4 + (i * 7 % 4), d = 5;
+      const w = 5 + (i % 3), h = 3.6 + (i * 7 % 3) * 0.8, d = 5;
       const hg = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat); body.position.y = h / 2; hg.add(body);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.8, 2.6, 4), new THREE.MeshLambertMaterial({ color: roofCols[i % 5] }));
-      roof.position.y = h + 1.3; roof.rotation.y = Math.PI / 4; hg.add(roof);
-      for (let k = 0; k < 2; k++) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1), (i + k) % 3 ? winMat : darkWin);
-        win.position.set((k - 0.5) * w * 0.45, h * 0.6, d / 2 + 0.01); hg.add(win);
-      }
+      for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.25, h, 0.25), beamMat); b.position.set(x, h / 2, d / 2); hg.add(b); }
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.25, 0.2), beamMat); band.position.set(0, h * 0.55, d / 2 + 0.02); hg.add(band);
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.18, d + 1.2), roofMat); eave.position.y = h + 0.05; hg.add(eave);
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.2, Math.max(w, d) * 0.78, 2.0, 4), roofMat); roof.position.y = h + 1.1; roof.rotation.y = Math.PI / 4; hg.add(roof);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, 1.2), i % 3 ? shoji : darkWin); win.position.set(0, h * 0.28, d / 2 + 0.01); hg.add(win);
+      for (let k = 1; k < 4; k++) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.2), beamMat); bar.position.set((k / 4 - 0.5) * w * 0.6, h * 0.28, d / 2 + 0.02); hg.add(bar); }
       hg.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); hg.rotation.y = a + Math.PI; s.add(hg);
     }
-    // trees
-    const treeMat = new THREE.MeshLambertMaterial({ color: 0x24493f }), trunkMat = new THREE.MeshLambertMaterial({ color: 0x3a2a22 });
+    // a vermilion shrine gate on the far side of the plaza
+    { const gate = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color: 0xc8361e }), blk = new THREE.MeshLambertMaterial({ color: 0x1b1612 });
+      for (const x of [-3, 3]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 6, 10), red); p.position.set(x, 3, 0); gate.add(p); }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 0.7), blk); top.position.y = 6.2; gate.add(top);
+      const top2 = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.4, 0.55), red); top2.position.y = 5.75; gate.add(top2);
+      const mid = new THREE.Mesh(new THREE.BoxGeometry(7, 0.35, 0.45), red); mid.position.y = 4.7; gate.add(mid);
+      gate.position.set(0, 0, -(ARENA_R + 4)); s.add(gate); }
+    // pines and blossoming trees
+    const pine = new THREE.MeshLambertMaterial({ color: 0x24493f }), bloom = new THREE.MeshLambertMaterial({ color: 0xe9a6b8 }), trunkMat = new THREE.MeshLambertMaterial({ color: 0x3a2a22 });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU + 0.35, r = ARENA_R + 4 + (i % 2) * 1.5;
-      const t = new THREE.Group();
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 6), trunkMat); tr.position.y = 0.7; t.add(tr);
-      for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.5 - k * 0.35, 1.8, 7), treeMat); c.position.y = 1.8 + k * 0.9; t.add(c); }
+      if (Math.abs(angWrap(a - Math.PI)) < 0.35) continue; // keep the gate clear
+      const t = new THREE.Group(), mat = i % 3 === 0 ? bloom : pine;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 2.2, 6), trunkMat); tr.position.y = 1.1; tr.rotation.z = (i % 2 ? 0.12 : -0.12); t.add(tr);
+      for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(1.1 - k * 0.15, 8, 6), mat); c.scale.set(1.4, 0.55, 1.2); c.position.set((k - 1) * 0.6, 2.2 + k * 0.6, (k % 2) * 0.3); t.add(c); }
       t.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); t.scale.setScalar(1 + (i % 3) * 0.2); s.add(t);
     }
-    // lantern posts with glow
+    // stone lanterns around the edge and strings of red paper lanterns overhead
     this.lanterns = [];
-    const postMat = new THREE.MeshLambertMaterial({ color: 0x2b2433 });
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffcf6a });
+    const stone = new THREE.MeshLambertMaterial({ color: 0x77737a }), lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+    const redLamp = new THREE.MeshBasicMaterial({ color: 0xe0442a }), capMat = new THREE.MeshLambertMaterial({ color: 0x1b1612 });
+    const glow = (parent, y, color, size) => { if (!glowTex()) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.scale.set(size, size, 1); sp.position.y = y; parent.add(sp); this.lanterns.push(sp); };
     for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU, r = ARENA_R + 2.3;
+      const a = (i / 10) * TAU + 0.31, r = ARENA_R + 2.3;
       const g = new THREE.Group();
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3, 6), postMat); p.position.y = 1.5; g.add(p);
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.55, 8), lampMat); l.position.y = 3.15; g.add(l);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.3, 8), postMat); cap.position.y = 3.55; g.add(cap);
-      if (glowTex()) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffb14a, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-        sp.scale.set(3.2, 3.2, 1); sp.position.y = 3.15; g.add(sp); this.lanterns.push(sp); }
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 6), stone); base.position.y = 0.2; g.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.4, 6), stone); pole.position.y = 1.1; g.add(pole);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 0.75), lampMat); box.position.y = 2.1; g.add(box);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.55, 6), stone); roof.position.y = 2.65; g.add(roof);
+      glow(g, 2.1, 0xffb14a, 2.6);
       g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); s.add(g);
+    }
+    for (let i = 0; i < 18; i++) { // paper lanterns hung on lines between the houses
+      const a = (i / 18) * TAU, r = ARENA_R + 3.6;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), redLamp); body.scale.set(1, 1.25, 1); g.add(body);
+      for (const y of [-0.5, 0.5]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 8), capMat); c.position.y = y; g.add(c); }
+      glow(g, 0, 0xff6a3a, 2.2);
+      g.position.set(Math.sin(a) * r, 5.2 + Math.sin(i * 1.3) * 0.3, Math.cos(a) * r); s.add(g);
     }
     // moon + stars
     const moon = new THREE.Mesh(new THREE.SphereGeometry(3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));

@@ -11,9 +11,10 @@ class Actor {
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
     const diff = game.diff;
     this.mods = gearMods(isHero && game.gear ? game.gear[kind] : null);
-    this.maxHp = isHero ? Math.round(this.def.hp * this.mods.hp) : Math.round(this.def.hp * diff.hp);
+    this.lv = isHero ? clamp((game.levels && game.levels[kind]) | 0 || 1, 1, MAX_LV) : 1;
+    this.maxHp = isHero ? Math.round(this.def.hp * this.mods.hp * levelHp(this.lv)) : Math.round(this.def.hp * diff.hp);
     this.hp = this.maxHp;
-    this.atk = isHero ? this.def.atk * this.mods.atk : this.def.atk * diff.atk;
+    this.atk = isHero ? this.def.atk * this.mods.atk * levelAtk(this.lv) : this.def.atk * diff.atk;
     this.skillCd = isHero ? this.def.skillCd * this.mods.cd : 0;
     this.slowT = 0;
     this.radius = this.def.radius * (mdef.scale && !isHero ? Math.min(mdef.scale, 1.2) : 1);
@@ -22,7 +23,7 @@ class Actor {
     this.lock = 0; this.events = []; this.moveMul = 0; this.invuln = 0; this.stun = 0; this.dr = 0; this.drT = 0;
     this.shield = 0; this.shieldT = 0; this.taunt = 0; this.regen = 0; this.regenT = 0; this.flash = 0;
     this.cd = { atk: 0, skill: 0, roll: 0, special: 0 }; this.gauge = 0; this.combo = 0; this.comboT = 0;
-    this.input = { mx: 0, mz: 0, attack: false, skill: false, special: false, roll: false };
+    this.input = { mx: 0, mz: 0, attack: false, skill: false, special: false, roll: false, taps: 0 };
     this.stats = { dmg: 0, heal: 0, taken: 0, downs: 0, revives: 0 };
     this.revive = 0; this.isPlayer = false; this.ai = null; this.target = null; this.state = 'idle';
     this.heightY = this.model.height;
@@ -76,6 +77,7 @@ class Actor {
       if (this.lock <= 0) { this.events = []; this.state = 'idle'; }
     }
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
+    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) g.reviveTap(this); }
     for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
@@ -528,6 +530,7 @@ class HeroAI {
       if (dist(d.pos, a.pos) < 15 || role === 'healer') {
         this.reviving = true;
         this.moveTo(d.pos, 0.9);
+        if (dist(d.pos, a.pos) < 2.0) { this.tapT = (this.tapT || 0) - dt; if (this.tapT <= 0) { this.tapT = 0.19 + rnd() * 0.06; inp.taps++; } }
         if (a.kind === 'mint' && a.cd.skill <= 0 && dist(d.pos, a.pos) < 3) inp.skill = true;
         return;
       }
@@ -797,7 +800,7 @@ class BossAI extends EnemyAI {
         const c = g.spawnEnemy('kage', clamp(h.pos.x + Math.sin(ang) * 4, -16, 16), clamp(h.pos.z + Math.cos(ang) * 4, -16, 16));
         c.ai = new CloneAI(c); c.target = h;
       }
-      g.banner('カゲ大王が現れた！', 'warn');
+      g.banner('カゲ武者が現れた！', 'warn');
       a.act(null, 1.4, []);
     }
     if (p === 'warp') { // vanish and drop on a hero

@@ -4,194 +4,207 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ランタン隊</title>
-<meta name="theme-color" content="#150f2e">
+<meta name="theme-color" content="#141a33">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#150f2e;--ink:#fdf6e6;--amber:#ffc94a;--coral:#e8553c;--panel:rgba(20,14,44,.78);--line:rgba(255,232,180,.22);
+:root{color-scheme:dark;--night:#141a33;--washi:#efe4c9;--washi2:#e4d5b2;--ink:#1c1712;--shu:#c8361e;--shu2:#8e2412;--gold:#d9b44a;--wood:#5e3a20;--wood2:#4a2c17;--cream:#f6ead0;
+--brush:"Yuji Syuku","Zen Antique",serif;--body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+--paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .15 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+--grain:repeating-linear-gradient(92deg,rgba(0,0,0,.08) 0 2px,transparent 2px 7px,rgba(255,255,255,.04) 7px 8px,transparent 8px 13px);
 --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--cream);font:16px/1.5 var(--body);
 touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .hide{display:none!important}
-#boot{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:var(--bg);font-weight:800;font-size:20px;letter-spacing:.05em}
-#boot small{display:block;font-weight:500;font-size:14px;opacity:.7;text-align:center;margin-top:6px}
-
-/* ---------- screens ---------- */
+#boot{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:var(--night);font:400 30px var(--brush);text-align:center}
+#boot small{display:block;font:500 14px var(--body);opacity:.7;margin-top:6px}
+/* wooden plaques and lacquer buttons */
+.big,.ghost{position:relative;border-radius:3px;font-family:var(--brush);letter-spacing:.06em}
+.big{min-width:200px;min-height:56px;padding:4px 30px 0;background:var(--shu) var(--paper);color:#fff4dc;font-size:24px;border:2px solid var(--shu2);
+box-shadow:0 4px 0 var(--shu2),0 10px 22px rgba(0,0,0,.45);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shu2)}
+.big.alt{background:#24345e var(--paper);border-color:#121a33;box-shadow:0 4px 0 #121a33,0 10px 22px rgba(0,0,0,.45);font-size:20px;min-height:50px}
+.big:disabled{opacity:.55;box-shadow:none;transform:none}
+.ghost{min-height:44px;padding:3px 16px 0;background:var(--grain),linear-gradient(var(--wood),var(--wood2));color:var(--cream);border:2px solid #2a1a0e;font-size:17px;box-shadow:0 3px 0 #2a1a0e}
+.ghost::before{content:"";position:absolute;left:50%;top:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#1a0f08;opacity:.7}
+.note{font-size:13px;opacity:.8;text-align:center}
+/* screens */
 .screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
-padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
-#title{justify-content:space-between;background:linear-gradient(180deg,rgba(21,15,46,.15),rgba(21,15,46,0) 40%,rgba(21,15,46,.75))}
-.logo{text-align:center;margin-top:4vh}
-.logo h1{margin:0;font-weight:800;font-size:clamp(46px,11vw,92px);line-height:1.02;color:var(--amber);
-text-shadow:0 4px 0 #8a3b16,0 0 32px rgba(255,190,80,.55);letter-spacing:.04em}
-.logo p{margin:.4em 0 0;font-size:clamp(15px,3.6vw,22px);font-weight:800;color:#fff0d0}
-.titlebtns{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:3vh}
-.big{min-width:220px;min-height:58px;padding:0 34px;border-radius:999px;background:var(--amber);color:#3a1d06;font-weight:800;font-size:22px;
-box-shadow:0 5px 0 #a8641a,0 10px 24px rgba(0,0,0,.4)}
-.big:active{transform:translateY(3px);box-shadow:0 2px 0 #a8641a}
-.ghost{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--line);background:var(--panel);font-weight:800;font-size:15px}
-.note{font-size:13px;opacity:.75;text-align:center}
-
-#select{justify-content:flex-end;gap:10px;background:linear-gradient(180deg,rgba(21,15,46,0) 30%,rgba(21,15,46,.85) 70%)}
-#select h2{margin:0;font-size:20px;font-weight:800;align-self:flex-start}
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(980px,100%)}
-.card{position:relative;text-align:left;padding:10px 10px 10px 14px;border-radius:14px;background:var(--panel);border:2px solid var(--line);min-height:44px;overflow:hidden}
-.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
-.card.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c),0 0 24px color-mix(in srgb,var(--c) 60%,transparent)}
-.card b{display:block;font-size:18px;font-weight:800}
-.card i{font-style:normal;font-size:12px;font-weight:800;color:var(--c);filter:brightness(1.5)}
-.card p{margin:4px 0 0;font-size:12.5px;line-height:1.4;opacity:.85}
-.card .mv{margin-top:6px;font-size:12px;opacity:.9}
-.card .best{position:absolute;right:8px;top:8px;font-weight:800;font-size:13px;color:var(--amber)}
-.selrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;width:min(980px,100%)}
-.seg{display:flex;background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:3px}
-.seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:800;font-size:14px;opacity:.7}
-.seg button.on{background:var(--amber);color:#3a1d06;opacity:1}
-
-.modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(10,6,24,.72);
-padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
-.box{width:min(560px,100%);max-height:100%;overflow:auto;background:#221a44;border:2px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.box h2{margin:0 0 10px;font-size:24px;font-weight:800;color:var(--amber)}
-.box .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
-.box .btns .big{min-width:160px;font-size:18px;min-height:50px}
-.how{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;font-size:15px}
-.how .k{display:inline-grid;place-items:center;min-width:52px;height:36px;padding:0 10px;border-radius:12px;background:var(--panel);border:2px solid var(--line);font-weight:800;font-size:13px}
-.how p{margin:0}
-
-#select h2 small{display:block;font-size:12px;font-weight:500;opacity:.75}
-.card{min-height:58px;padding-top:7px;padding-bottom:7px}
-.card .ord{position:absolute;right:8px;bottom:6px;font-size:12px;font-weight:800;color:var(--c);filter:brightness(1.6)}
-.slots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.slot{min-height:40px;min-width:84px;padding:0 12px;border-radius:12px;background:var(--panel);border:2px dashed var(--line);font-weight:800;font-size:14px}
-.slot.f{border-style:solid;border-color:var(--c)}
-.slot.lead{background:var(--c);color:#fff}
-.slot.lead::before{content:"リーダー ";font-size:11px}
-.big:disabled{opacity:.5;box-shadow:none}
+padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal))}
+#title{justify-content:space-between;background:linear-gradient(180deg,rgba(10,12,28,.35),rgba(10,12,28,0) 40%,rgba(10,12,28,.8))}
+.logo{display:flex;align-items:flex-start;gap:12px;margin-top:3vh}
+.logo h1{margin:0;font:400 clamp(54px,12vw,104px)/1 var(--brush);color:var(--cream);text-shadow:3px 4px 0 var(--ink),0 0 30px rgba(255,170,80,.35);letter-spacing:.02em}
+.seal{display:inline-grid;place-items:center;writing-mode:vertical-rl;background:var(--shu);color:#fff3dc;font:400 18px/1.05 var(--brush);padding:8px 5px;border-radius:3px;box-shadow:inset 0 0 0 2px #fff3dc,inset 0 0 0 4px var(--shu);transform:rotate(4deg);margin-top:10px}
+.logo p{margin:.5em 0 0;font:400 clamp(16px,3.6vw,22px) var(--brush);color:var(--cream);opacity:.92}
+.titlebtns{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:2vh}
+/* washi panels */
+.modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(8,8,18,.72);
+padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal))}
+.box,.washi{background:var(--washi) var(--paper);color:var(--ink);border:3px solid #2a1c12;border-radius:2px;box-shadow:inset 0 0 0 4px var(--washi),inset 0 0 0 5px #2a1c12,0 18px 50px rgba(0,0,0,.55)}
+.box{width:min(560px,100%);max-height:100%;overflow:auto;padding:22px}
 .box.wide{width:min(760px,100%)}
-.mats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.mat{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:3px 10px;font-size:13px;font-weight:800}
-.mat b{color:var(--amber);margin-left:4px}
-.recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
-.rc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 10px}
-.rc b{font-size:15px}.rc .s{font-size:11px;font-weight:800;color:var(--amber);margin-left:6px}
-.rc p{margin:0;font-size:12.5px;opacity:.9;grid-column:1}
-.rc .cost{font-size:12px;grid-column:1}.rc .cost .no{color:#ff8a7a}
-.rc button{grid-row:1/4;grid-column:2;min-height:44px;padding:0 14px;border-radius:999px;background:var(--amber);color:#3a1d06;font-weight:800}
-.rc button:disabled{background:rgba(255,255,255,.12);color:var(--ink);opacity:.7}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tabs button{min-height:40px;padding:0 12px;border-radius:999px;background:var(--panel);border:2px solid var(--line);font-weight:800;font-size:13px}
-.tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
-.eqslot{margin:6px 0 4px;font-weight:800;font-size:14px}
-.eqlist{display:grid;gap:6px}
-.eqi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 10px;text-align:left;width:100%}
-.eqi.on{border-color:var(--amber)}
-.eqi small{grid-column:1;font-size:12px;opacity:.85}.eqi i{font-style:normal;grid-row:1/3;grid-column:2;font-size:12px;font-weight:800;color:var(--amber)}
-.loot{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
-.loot:empty{display:none}
-#bSwap{right:182px;bottom:168px;width:54px;height:54px;background:radial-gradient(circle at 40% 35%,#e0b0ff,#8a4ac4)}
-#bSwap span{font-size:13px}
-#party{pointer-events:auto}.pm{cursor:pointer}
-.big.alt{background:#8a6ae0;color:#fff;box-shadow:0 5px 0 #4a3290,0 10px 24px rgba(0,0,0,.4);min-height:50px;font-size:19px}
-.joinrow{display:flex;gap:8px;justify-content:center;margin-top:14px}
-.joinrow input{width:9em;min-height:46px;border-radius:12px;border:2px solid var(--line);background:#161033;color:var(--ink);font:800 20px/1 inherit;text-align:center;letter-spacing:.2em}
-.code{font-weight:800;font-size:15px;margin-bottom:8px}.code b{font-size:34px;color:var(--amber);letter-spacing:.15em;margin-left:8px}
-.mem{background:var(--panel);border-radius:10px;padding:6px 10px;margin-bottom:5px;font-size:14px}.mem.you{border:2px solid var(--amber)}
-.pm.p2 .dot{border-color:#fff;box-shadow:0 0 0 2px #8a6ae0}.pm.p2 .nm span::after{content:" (なかま)";font-size:10px;color:#c8b8ff}
+.box h2{margin:0 0 10px;font:400 28px var(--brush);color:var(--ink);display:flex;align-items:center;gap:10px}
+.box h2::before{content:"";width:14px;height:14px;background:var(--shu);transform:rotate(45deg)}
+.box .note{color:var(--ink)}
+.box .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+.box .btns .big{min-width:150px;font-size:20px;min-height:50px}
+.how{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;font-size:15px}
+.how .k{display:inline-grid;place-items:center;min-width:54px;height:36px;padding:2px 10px 0;border-radius:2px;background:var(--ink);color:var(--cream);font:400 17px var(--brush)}
+.how p{margin:0}
+/* character select */
+#select{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:12px;align-items:end;justify-items:stretch}
+.preview{align-self:stretch;display:flex;align-items:flex-end;pointer-events:none}
+.info{pointer-events:auto;width:min(440px,100%);padding:12px 14px 12px}
+.info .top{display:flex;align-items:center;gap:10px}
+.rseal{flex:none;display:grid;place-items:center;width:46px;height:46px;background:var(--rc,var(--shu));color:#fff3dc;font:400 28px/1 var(--brush);border-radius:3px;box-shadow:inset 0 0 0 2px #fff3dc,inset 0 0 0 4px var(--rc,var(--shu))}
+.info h3{margin:0;font:400 28px/1.1 var(--brush)}.info .role{font-weight:700;font-size:13px;color:var(--rc)}
+.info p{margin:6px 0;font-size:13.5px;line-height:1.45}
+.stats{display:grid;grid-template-columns:3em minmax(0,1fr);gap:3px 8px;align-items:center;font-size:12px;font-weight:700;margin:6px 0}
+.stats i{display:block;height:7px;background:rgba(28,23,18,.15)}.stats i b{display:block;height:100%;background:var(--ink)}
+.moves{display:grid;gap:3px;font-size:12.5px}.moves b{font:400 15px var(--brush);margin-right:6px;color:var(--shu2)}
+.lvbar{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin-top:6px}.lvbar i{flex:1;height:6px;background:rgba(28,23,18,.15)}.lvbar i b{display:block;height:100%;background:var(--shu)}
+.roster{padding:12px;display:flex;flex-direction:column;gap:8px;max-height:100%;overflow:auto}
+.roster h2{margin:0;font:400 24px var(--brush);color:var(--ink)}.roster h2 small{display:block;font:500 12px var(--body);opacity:.75}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.card{position:relative;text-align:left;padding:6px 6px 6px 8px;min-height:62px;border-radius:2px;background:var(--grain),linear-gradient(#7a5230,#5e3a20);color:var(--cream);border:2px solid #2a1a0e;box-shadow:0 2px 0 #2a1a0e;overflow:hidden}
+.card .rs{position:absolute;right:4px;top:4px;width:22px;height:22px;display:grid;place-items:center;background:var(--rc);color:#fff;font:400 14px/1 var(--brush);border-radius:2px}
+.card b{display:block;font:400 19px/1.1 var(--brush);margin-top:2px}
+.card i{font-style:normal;font-size:11px;font-weight:700;opacity:.85}
+.card .lv{display:block;font-size:11px;opacity:.8}
+.card .ord{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:10.5px;font-weight:700;background:rgba(0,0,0,.35)}
+.card .ord:empty{display:none}
+.card.on{background:var(--grain),linear-gradient(#b8321c,#8e2412);border-color:#4a0f06}
+.card.focus{outline:3px solid var(--gold);outline-offset:1px}
+.card .best{position:absolute;right:30px;top:5px;font-weight:700;font-size:11px;color:var(--gold)}
+.selrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.slots{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.slot{min-height:38px;min-width:76px;padding:2px 10px 0;border-radius:2px;background:transparent;border:2px dashed rgba(28,23,18,.45);color:var(--ink);font:400 15px var(--brush)}
+.slot.f{border:2px solid var(--ink);background:rgba(28,23,18,.06)}
+.slot.lead{background:var(--ink);color:var(--cream)}.slot.lead::before{content:"頭 ";color:var(--gold)}
+.seg{display:flex;border:2px solid var(--ink);border-radius:2px;overflow:hidden}
+.seg button{min-height:40px;padding:2px 14px 0;font:400 16px var(--brush);color:var(--ink)}
+.seg button.on{background:var(--ink);color:var(--cream)}
 /* result */
-#result .rank{font-size:84px;font-weight:800;line-height:1;color:var(--amber);text-align:center;text-shadow:0 4px 0 #8a3b16}
-#result .sum{display:flex;justify-content:center;gap:18px;margin:8px 0 12px;font-weight:800}
+#result .rank{font:400 92px/1 var(--brush);color:var(--shu);text-align:center;text-shadow:2px 3px 0 rgba(0,0,0,.15)}
+#result .sum{display:flex;justify-content:center;gap:18px;margin:8px 0 12px;font-weight:700}
 #result .sum span{display:block;font-size:12px;font-weight:500;opacity:.7;text-align:center}
 .bars{display:grid;gap:6px}
-.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 5.5em;align-items:center;gap:8px;font-size:14px}
-.bar .t{height:14px;border-radius:7px;background:rgba(255,255,255,.08);overflow:hidden}
-.bar .t i{display:block;height:100%;border-radius:7px;background:var(--c)}
-.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
-.mvp{font-size:11px;font-weight:800;background:var(--amber);color:#3a1d06;border-radius:6px;padding:0 5px;margin-left:4px}
-
-/* ---------- HUD ---------- */
+.bar{display:grid;grid-template-columns:6em minmax(0,1fr) 5.5em;align-items:center;gap:8px;font-size:14px}
+.bar .t{height:10px;background:rgba(28,23,18,.12)}.bar .t i{display:block;height:100%;background:var(--c)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}
+.mvp{font:400 12px var(--brush);background:var(--shu);color:#fff;border-radius:2px;padding:1px 5px 0;margin-left:4px}
+.lvups{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}.lvups:empty{display:none}
+.lvups span{background:var(--ink);color:var(--cream);font-size:13px;font-weight:700;padding:3px 9px;border-radius:2px}.lvups span b{color:var(--gold)}
+/* HUD */
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none}
-#party{position:absolute;left:calc(10px + var(--sal));top:calc(10px + var(--sat));display:grid;gap:5px;width:min(200px,34vw)}
-.pm{display:grid;grid-template-columns:24px minmax(0,1fr);gap:6px;align-items:center;background:var(--panel);border-radius:10px;padding:4px 7px 5px 5px}
-.pm .dot{width:24px;height:24px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;border:2px solid rgba(255,255,255,.6)}
-.pm.me .dot{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber)}
-.pm .nm{font-size:12px;font-weight:800;display:flex;justify-content:space-between;line-height:1.2}
-.pm .hp{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:2px}
-.pm .hp i{display:block;height:100%;background:linear-gradient(90deg,#5ee08a,#b5f56b);transition:width .15s}
-.pm .hp i.low{background:linear-gradient(90deg,#ff5a4a,#ff9a4a)}
-.pm .sh{height:3px;margin-top:1px;border-radius:2px;background:transparent;overflow:hidden}
-.pm .sh i{display:block;height:100%;background:#ffd34a}
-.pm.down{opacity:.6}.pm.down .nm::after{content:"ダウン";color:#ff7a6a}
-#wavebox{position:absolute;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%);text-align:center;background:var(--panel);border-radius:12px;padding:4px 14px;font-weight:800}
-#wavebox .w{font-size:14px;color:var(--amber)}#wavebox .tm{font-size:18px;font-variant-numeric:tabular-nums;line-height:1.1}
-#bossbar{position:absolute;left:50%;top:calc(64px + var(--sat));transform:translateX(-50%);width:min(520px,60vw);text-align:center}
-#bossbar .bn{font-weight:800;font-size:14px;text-shadow:0 2px 4px #000}
-#bossbar .bt{height:14px;border-radius:7px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.3);overflow:hidden}
-#bossbar .bt i{display:block;height:100%;background:linear-gradient(90deg,#c43aff,#ff4a7a);transition:width .2s}
-#bossbar .bk{height:5px;margin:3px auto 0;width:70%;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}
-#bossbar .bk i{display:block;height:100%;background:#ffd34a}
-#topr{position:absolute;right:calc(10px + var(--sar));top:calc(10px + var(--sat));display:flex;gap:8px;pointer-events:auto}
-.ic{width:44px;height:44px;border-radius:12px;background:var(--panel);border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:13px}
-.ic .pz{display:flex;gap:5px}.ic .pz i{width:5px;height:16px;border-radius:2px;background:var(--ink)}
-
-/* controls */
+#party{position:absolute;left:calc(8px + var(--sal));top:calc(8px + var(--sat));display:grid;gap:4px;width:min(196px,34vw);pointer-events:auto}
+.pm{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;align-items:center;padding:3px 7px 4px 4px;border-radius:2px;background:var(--grain),linear-gradient(rgba(94,58,32,.92),rgba(74,44,23,.92));border:1px solid #2a1a0e;cursor:pointer}
+.pm .dot{width:22px;height:22px;display:grid;place-items:center;background:var(--c);color:#fff;font:400 14px/1 var(--brush);border-radius:2px}
+.pm.me{box-shadow:0 0 0 2px var(--gold)}.pm.p2{box-shadow:0 0 0 2px #9db0ff}
+.pm .nm{font:400 14px/1.1 var(--brush);display:flex;justify-content:space-between}
+.pm .nm small{font:700 10px var(--body);opacity:.8}
+.pm .hp{height:5px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:2px}
+.pm .hp i{display:block;height:100%;background:#9fd46a;transition:width .15s}.pm .hp i.low{background:#e8553c}
+.pm .sh{height:2px;margin-top:1px;overflow:hidden}.pm .sh i{display:block;height:100%;background:var(--gold)}
+.pm.down{opacity:.65}.pm.down .nm::after{content:"ダウン";font:700 10px var(--body);color:#ff9a8a}
+.pm.p2 .nm span::after{content:" 友";font-size:11px;color:#c8d0ff}
+#wavebox{position:absolute;left:50%;top:calc(6px + var(--sat));transform:translateX(-50%);text-align:center;padding:3px 14px 4px;border-radius:2px;background:var(--grain),linear-gradient(var(--wood),var(--wood2));border:2px solid #2a1a0e}
+#wavebox .w{font:400 14px var(--brush);color:var(--gold)}#wavebox .tm{font:700 17px var(--body);font-variant-numeric:tabular-nums;line-height:1.1}
+#bossbar{position:absolute;left:50%;top:calc(62px + var(--sat));transform:translateX(-50%);width:min(520px,60vw);text-align:center}
+#bossbar .bn{font:400 18px var(--brush);text-shadow:0 2px 0 #000,0 0 8px #000}
+#bossbar .bt{height:12px;background:rgba(0,0,0,.6);border:2px solid var(--ink);box-shadow:0 0 0 1px rgba(246,234,208,.5);overflow:hidden}
+#bossbar .bt i{display:block;height:100%;background:var(--shu);transition:width .2s}
+#bossbar .bk{height:4px;margin:3px auto 0;width:70%;background:rgba(0,0,0,.55);overflow:hidden}#bossbar .bk i{display:block;height:100%;background:var(--gold)}
+#topr{position:absolute;right:calc(8px + var(--sar));top:calc(8px + var(--sat));display:flex;gap:6px;pointer-events:auto}
+.ic{width:44px;height:44px;border-radius:2px;background:var(--grain),linear-gradient(var(--wood),var(--wood2));border:2px solid #2a1a0e;display:grid;place-items:center;font:400 16px var(--brush)}
+.ic .pz{display:flex;gap:5px}.ic .pz i{width:5px;height:16px;background:var(--cream)}
+/* controls: round crests with brushed kanji */
 #ctl{position:fixed;inset:0;z-index:9;touch-action:none}
-#stick{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.28);pointer-events:none;opacity:.55;transition:opacity .15s}
+#stick{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:3px solid rgba(246,234,208,.35);background:radial-gradient(circle,rgba(28,23,18,.25),rgba(28,23,18,.05));pointer-events:none;opacity:.6;transition:opacity .15s}
 #stick.on{opacity:1}
-#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,232,180,.85);box-shadow:0 4px 12px rgba(0,0,0,.4)}
-#btns{position:absolute;right:calc(14px + var(--sar));bottom:calc(16px + var(--sab));width:230px;height:220px}
-.ab{position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.5);
-border:3px solid rgba(255,255,255,.55);box-shadow:0 5px 14px rgba(0,0,0,.45);overflow:hidden;touch-action:none}
-.ab span{position:relative;z-index:2;font-size:14px;line-height:1.1;text-align:center}
-.ab.press{transform:scale(.92);filter:brightness(1.25)}
-#bAtk{right:0;bottom:0;width:104px;height:104px;background:radial-gradient(circle at 40% 35%,#ff8a5a,#d8432a)}
-#bAtk span{font-size:20px}
-#bSk{right:112px;bottom:4px;width:76px;height:76px;background:radial-gradient(circle at 40% 35%,#7fb0ff,#3a62c4)}
-#bSp{right:30px;bottom:118px;width:84px;height:84px;background:radial-gradient(circle at 40% 35%,#7a6a9a,#3e3260)}
-#bSp.ready{background:radial-gradient(circle at 40% 35%,#ffe27a,#f09a1a);animation:pulse 1s infinite}
-#bRoll{right:132px;bottom:94px;width:66px;height:66px;background:radial-gradient(circle at 40% 35%,#9ae0c8,#3a9a82)}
-.ab .cd{position:absolute;inset:0;background:conic-gradient(rgba(10,6,24,.72) calc(var(--p,0)*360deg),transparent 0);z-index:1}
-.ab .gauge{position:absolute;inset:0;background:conic-gradient(rgba(255,226,122,.85) calc(var(--g,0)*360deg),transparent 0);z-index:0;
--webkit-mask:radial-gradient(circle,transparent 58%,#000 60%);mask:radial-gradient(circle,transparent 58%,#000 60%)}
-@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,210,90,.45),0 5px 14px rgba(0,0,0,.45)}}
-
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--washi) var(--paper);border:3px solid var(--ink);box-shadow:0 4px 10px rgba(0,0,0,.45)}
+#btns{position:absolute;right:calc(12px + var(--sar));bottom:calc(14px + var(--sab));width:230px;height:220px}
+.ab{position:absolute;border-radius:50%;display:grid;place-items:center;color:var(--cream);background:var(--ink);border:3px solid var(--cream);
+box-shadow:0 0 0 3px var(--ab,var(--ink)),0 6px 14px rgba(0,0,0,.5);overflow:hidden;touch-action:none}
+.ab span{position:relative;z-index:2;font:400 26px/1 var(--brush);text-align:center}
+.ab span small{display:block;font:700 9px/1.2 var(--body);opacity:.85;margin-top:2px}
+.ab.press{transform:scale(.92);filter:brightness(1.3)}
+#bAtk{right:0;bottom:0;width:104px;height:104px;--ab:var(--shu);background:radial-gradient(circle,#3a1a12,var(--ink))}#bAtk span{font-size:40px}
+#bSk{right:112px;bottom:4px;width:74px;height:74px;--ab:#2f4f8f}
+#bSp{right:30px;bottom:118px;width:82px;height:82px;--ab:#6a5a3a}
+#bSp.ready{--ab:var(--gold);background:radial-gradient(circle,#5a3a10,var(--ink));animation:pulse 1s infinite}
+#bRoll{right:130px;bottom:94px;width:64px;height:64px;--ab:#3a6a5a}#bRoll span{font-size:22px}
+#bSwap{right:182px;bottom:166px;width:54px;height:54px;--ab:#6a4a9a}#bSwap span{font-size:20px}
+#bRev{right:4px;bottom:214px;width:92px;height:92px;--ab:var(--gold);background:radial-gradient(circle,#6a4a10,var(--ink));animation:pulse .6s infinite}
+#bRev span{font-size:32px}
+.ab .cd{position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.7) calc(var(--p,0)*360deg),transparent 0);z-index:1}
+.ab .gauge{position:absolute;inset:0;background:conic-gradient(rgba(217,180,74,.9) calc(var(--g,0)*360deg),transparent 0);z-index:0;
+-webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%)}
+@keyframes pulse{50%{box-shadow:0 0 0 3px var(--ab),0 0 0 9px rgba(217,180,74,.35),0 6px 14px rgba(0,0,0,.5)}}
 /* overlays */
 #nums{position:fixed;inset:0;z-index:8;pointer-events:none;overflow:hidden}
-.num{position:absolute;left:0;top:0;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);white-space:nowrap;will-change:transform,opacity}
-.num.crit{color:#ffe14a;font-size:26px}.num.hurt{color:#ff6a5a}.num.heal{color:#7dff9e}.num.ally{font-size:14px;opacity:.85}
-.num.miss{color:#c8c0e8;font-size:14px}.num.buff{color:#9fd0ff;font-size:16px}
-.tag{position:absolute;left:0;top:0;font-weight:800;font-size:13px;color:#fff;background:rgba(200,40,40,.85);border-radius:8px;padding:2px 8px;white-space:nowrap;transform:translate(-50%,-100%)}
-.tag i{display:block;height:4px;margin-top:2px;border-radius:2px;background:rgba(255,255,255,.3)}.tag i b{display:block;height:100%;background:#7dff9e;border-radius:2px}
-#banner{position:fixed;left:0;right:0;top:34%;z-index:12;text-align:center;pointer-events:none;font-weight:800;font-size:clamp(26px,6vw,46px);line-height:1.15;
-color:#fff;text-shadow:0 3px 0 #2a1a50,0 0 20px rgba(0,0,0,.7);white-space:pre-line;opacity:0;transition:opacity .25s,transform .25s;transform:scale(.9)}
+.num{position:absolute;left:0;top:0;font:400 22px var(--brush);color:#fff;text-shadow:2px 2px 0 var(--ink),-1px -1px 0 var(--ink),0 0 6px rgba(0,0,0,.6);white-space:nowrap;will-change:transform,opacity}
+.num.crit{color:#ffd84a;font-size:30px}.num.hurt{color:#ff7a5a}.num.heal{color:#a8f08a}.num.ally{font-size:16px;opacity:.85}
+.num.miss{color:#d8d0e8;font-size:16px}.num.buff{color:#b8d4ff;font-size:18px}
+.tag{position:absolute;left:0;top:0;font:400 15px var(--brush);color:var(--ink);background:var(--washi) var(--paper);border:2px solid var(--ink);border-radius:2px;padding:2px 8px 1px;white-space:nowrap;transform:translate(-50%,-100%)}
+.tag i{display:block;height:4px;margin:2px 0 1px;background:rgba(28,23,18,.2)}.tag i b{display:block;height:100%;background:var(--shu)}
+#banner{position:fixed;left:0;right:0;top:32%;z-index:12;text-align:center;pointer-events:none;font:400 clamp(30px,6.5vw,52px)/1.2 var(--brush);
+color:var(--cream);text-shadow:3px 3px 0 var(--ink);white-space:pre-line;opacity:0;transition:opacity .25s,transform .25s;transform:scale(.94);
+padding:10px 0;background:linear-gradient(90deg,transparent,rgba(12,10,8,.72) 18%,rgba(12,10,8,.72) 82%,transparent)}
 #banner.on{opacity:1;transform:scale(1)}
-#banner.small{font-size:clamp(16px,3.6vw,22px);top:24%}
-#banner.warn{color:#ffb0a0}#banner.boss{color:#e0b0ff}#banner.break{color:#ffe14a}
-#cutin{position:fixed;left:0;right:0;top:42%;z-index:12;pointer-events:none;height:84px;display:flex;align-items:center;transform:translateX(-110%);transition:transform .25s ease-out}
+#banner.small{font-size:clamp(18px,3.8vw,24px);top:22%;padding:6px 0}
+#banner.warn{color:#ffc0a8}#banner.boss{color:#ffb8b0}#banner.break{color:var(--gold)}
+#cutin{position:fixed;left:0;right:0;top:42%;z-index:12;pointer-events:none;height:88px;display:flex;align-items:center;transform:translateX(-110%);transition:transform .25s ease-out}
 #cutin.on{transform:translateX(0)}
-#cutin .strip{position:absolute;inset:0;background:var(--c);clip-path:polygon(0 12%,100% 0,100% 88%,0 100%);opacity:.92}
-#cutin .tx{position:relative;margin-left:8vw;font-weight:800;line-height:1.1}
-#cutin .tx small{display:block;font-size:14px;opacity:.9}#cutin .tx b{font-size:clamp(26px,6vw,40px);text-shadow:0 3px 0 rgba(0,0,0,.35)}
-#hurt{position:fixed;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,40,40,.0);transition:box-shadow .3s}
-#hurt.on{box-shadow:inset 0 0 120px rgba(255,40,40,.55);transition:none}
-
+#cutin .strip{position:absolute;inset:0;background:var(--c);clip-path:polygon(0 18%,6% 8%,30% 12%,58% 4%,100% 10%,97% 52%,100% 92%,62% 96%,34% 88%,8% 98%,0 80%);opacity:.94}
+#cutin .tx{position:relative;margin-left:8vw;line-height:1.1;color:#fff8e8}
+#cutin .tx small{display:block;font:700 13px var(--body)}#cutin .tx b{font:400 clamp(30px,6.5vw,46px) var(--brush);text-shadow:3px 3px 0 rgba(0,0,0,.35)}
+#hurt{position:fixed;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 120px rgba(200,40,20,0);transition:box-shadow .3s}
+#hurt.on{box-shadow:inset 0 0 120px rgba(200,40,20,.55);transition:none}
+/* craft, equip, online */
+.mats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.mat{background:var(--ink);color:var(--cream);border-radius:2px;padding:3px 10px;font-size:13px;font-weight:700}.mat b{color:var(--gold);margin-left:4px}
+.loot .mat{background:var(--ink)}
+.recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+.rc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;border:2px solid rgba(28,23,18,.6);border-radius:2px;padding:8px 10px;background:rgba(255,255,255,.25)}
+.rc b{font:400 18px var(--brush)}.rc .s{font:700 11px var(--body);color:var(--shu2);margin-left:6px}
+.rc p{margin:0;font-size:12.5px;grid-column:1}
+.rc .cost{font-size:12px;grid-column:1}.rc .cost .no{color:var(--shu)}
+.rc button{grid-row:1/4;grid-column:2;min-height:44px;padding:2px 14px 0;border-radius:2px;background:var(--shu);color:#fff4dc;font:400 17px var(--brush)}
+.rc button:disabled{background:rgba(28,23,18,.2);color:var(--ink);opacity:.7}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{min-height:38px;padding:2px 11px 0;border-radius:2px;border:2px solid var(--ink);color:var(--ink);font:400 16px var(--brush)}
+.tabs button.on{background:var(--c,var(--ink));border-color:var(--ink);color:#fff}
+.eqslot{margin:8px 0 4px;font:400 17px var(--brush)}
+.eqlist{display:grid;gap:6px}
+.eqi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border:2px solid rgba(28,23,18,.5);border-radius:2px;padding:6px 10px;text-align:left;width:100%;color:var(--ink)}
+.eqi b{font:400 17px var(--brush)}.eqi.on{border-color:var(--shu);background:rgba(200,54,30,.08)}
+.eqi small{grid-column:1;font-size:12px}.eqi i{font-style:normal;grid-row:1/3;grid-column:2;font-size:12px;font-weight:700;color:var(--shu2)}
+.loot{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}.loot:empty{display:none}
+.joinrow{display:flex;gap:8px;justify-content:center;margin-top:14px}
+.joinrow input{width:8em;min-height:46px;border-radius:2px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 22px/1 var(--body);text-align:center;letter-spacing:.2em}
+.code{font:400 18px var(--brush);margin-bottom:8px}.code b{font:700 34px var(--body);color:var(--shu);letter-spacing:.15em;margin-left:8px}
+.mem{border:2px solid rgba(28,23,18,.4);border-radius:2px;padding:6px 10px;margin-bottom:5px;font-size:14px}.mem.you{border-color:var(--shu)}
 @media (orientation:portrait){
-  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .card .mv{display:none}.card{min-height:48px}
-  .card p{display:none}
+  #select{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:stretch}
+  .preview{align-items:flex-end}.info{width:100%;padding:8px 10px}.info p.desc{display:none}.info .moves{font-size:11.5px}
+  .roster{max-height:52vh}
+  .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.card{min-height:54px}.card b{font-size:16px}.card i{display:none}
   #btns{transform:scale(.88);transform-origin:right bottom}
-  #bossbar{left:auto;right:calc(10px + var(--sar));transform:none;top:calc(62px + var(--sat));width:calc(62vw - 24px)}
-  #wavebox{padding:3px 10px}#wavebox .tm{font-size:15px}
+  #bossbar{left:auto;right:calc(8px + var(--sar));transform:none;top:calc(58px + var(--sat));width:calc(62vw - 24px)}
+  #wavebox{padding:2px 10px 3px}#wavebox .tm{font-size:15px}
 }
 @media (max-height:430px) and (orientation:landscape){
-  .card p,.card .mv{display:none}.logo{margin-top:0}.card{min-height:44px}#select{gap:6px}
-  #party{width:min(180px,26vw)}
-  #btns{transform:scale(.85);transform-origin:right bottom}
+  .logo{margin-top:0}.info p.desc{display:none}.info{padding:8px 10px}.stats{margin:3px 0}
+  .card{min-height:50px}.card i{display:none}.roster{padding:8px;gap:6px}
+  #party{width:min(176px,26vw)}#btns{transform:scale(.85);transform-origin:right bottom}
 }
-@media (prefers-reduced-motion:reduce){#bSp.ready{animation:none}#cutin,#banner{transition:none}}
+@media (prefers-reduced-motion:reduce){#bSp.ready,#bRev{animation:none}#cutin,#banner{transition:none}}
 </style>
 </head>
 <body>
@@ -199,25 +212,28 @@ color:#fff;text-shadow:0 3px 0 #2a1a50,0 0 20px rgba(0,0,0,.7);white-space:pre-l
 <canvas id="gl"></canvas>
 
 <div id="title" class="screen hide">
-  <div class="logo"><h1>ランタン隊</h1><p>よるのまち おばけ退治</p></div>
+  <div class="logo"><div><h1>ランタン隊</h1><p>夜の町、あやかし退治</p></div><span class="seal">夜廻り</span></div>
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="ghost" id="craftBtn">工房</button><button class="ghost" id="howBtn">あそびかた</button><button class="ghost" id="fsBtn">全画面</button></div>
-    <div class="note">4人チームのオリジナル協力アクション。横向きがおすすめ</div>
+    <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
   </div>
 </div>
 
 <div id="select" class="screen hide">
-  <h2>チームを組もう<small>4人えらんで、名札をタップでリーダー（最初に操作する人）</small></h2>
-  <div class="cards" id="cards"></div>
-  <div class="selrow"><div class="slots" id="slots"></div></div>
-  <div class="selrow">
-    <div class="seg" id="diff"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div>
-    <button class="ghost" id="equipBtn">装備</button>
-    <button class="ghost" id="craftBtn2">工房</button>
-    <button class="ghost" id="backTitle">もどる</button>
-    <button class="big" id="goPlay">出発する</button>
+  <div class="preview"><div class="info washi" id="heroInfo"></div></div>
+  <div class="roster washi">
+    <h2>隊を組む<small>札をタップで見る・もう一度で入れる／外す。名前の札をタップすると先頭（最初に操作）</small></h2>
+    <div class="cards" id="cards"></div>
+    <div class="slots" id="slots"></div>
+    <div class="selrow">
+      <div class="seg" id="diff"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div>
+      <button class="ghost" id="equipBtn">装備</button>
+      <button class="ghost" id="craftBtn2">工房</button>
+      <button class="ghost" id="backTitle">もどる</button>
+    </div>
+    <div class="selrow"><button class="big" id="goPlay">出発する</button></div>
   </div>
 </div>
 
@@ -230,11 +246,12 @@ color:#fff;text-shadow:0 3px 0 #2a1a50,0 0 20px rgba(0,0,0,.7);white-space:pre-l
 <div id="ctl" class="hide">
   <div id="stick"><div id="knob"></div></div>
   <div id="btns">
-    <div class="ab" id="bSp"><div class="gauge"></div><span>必殺</span></div>
-    <div class="ab" id="bRoll"><div class="cd"></div><span>回避</span></div>
-    <div class="ab" id="bSwap"><div class="cd"></div><span>交代</span></div>
-    <div class="ab" id="bSk"><div class="cd"></div><span id="skName">スキル</span></div>
-    <div class="ab" id="bAtk"><span>攻撃</span></div>
+    <div class="ab" id="bSp"><div class="gauge"></div><span>奥義<small>ひっさつ</small></span></div>
+    <div class="ab" id="bRoll"><div class="cd"></div><span>避<small>かいひ</small></span></div>
+    <div class="ab" id="bSwap"><div class="cd"></div><span>替<small>こうたい</small></span></div>
+    <div class="ab hide" id="bRev"><span>蘇<small>連打で起こす</small></span></div>
+    <div class="ab" id="bSk"><div class="cd"></div><span>技<small id="skName">わざ</small></span></div>
+    <div class="ab" id="bAtk"><span>攻<small>こうげき</small></span></div>
   </div>
 </div>
 <div id="nums"></div>
@@ -246,16 +263,16 @@ color:#fff;text-shadow:0 3px 0 #2a1a50,0 0 20px rgba(0,0,0,.7);white-space:pre-l
   <h2>あそびかた</h2>
   <div class="how">
     <span class="k">左手</span><p>画面の左側をなぞると移動。どこを触ってもスティックが出ます。</p>
-    <span class="k">攻撃</span><p>押しっぱなしで連続攻撃。近くの敵へ自動で向きます。</p>
-    <span class="k">スキル</span><p>キャラごとの技。使うとしばらく待ち時間があります。</p>
-    <span class="k">必殺</span><p>まわりの輪がたまると光ります。強力な大技。</p>
-    <span class="k">回避</span><p>短い間むてきになってころがります。赤い円や扇形は敵の攻撃予告です。</p>
-    <span class="k">交代</span><p>交代ボタンか、左上の仲間の名札をタップすると操作するキャラを切りかえ。倒れたときも仲間に切りかえられます。</p>
-    <span class="k">救助</span><p>倒れた仲間のそばに立つと助け起こせます。</p>
+    <span class="k">攻</span><p>押しっぱなしで連続攻撃。近くの敵へ自動で向きます。</p>
+    <span class="k">技</span><p>キャラごとの技。使うとしばらく待ち時間があります。</p>
+    <span class="k">奥義</span><p>まわりの輪がたまると光ります。強力な大技。</p>
+    <span class="k">避</span><p>短い間むてきになってころがります。赤い円や扇形は敵の攻撃予告です。</p>
+    <span class="k">替</span><p>交代ボタンか、左上の仲間の名札をタップすると操作するキャラを切りかえ。倒れたときも仲間に切りかえられます。</p>
+    <span class="k">蘇</span><p>倒れた仲間のそばに行くと「蘇」ボタンが出ます。連打してゲージをためると起き上がります。</p>
     <span class="k">工房</span><p>おばけやボスが落とす素材で装備を作り、チーム画面の「装備」でつけられます。</p>
-    <span class="k">PC</span><p>WASD・矢印で移動、J 攻撃、K スキル、L 必殺、スペース 回避、Q 交代、Esc 一時停止。</p>
+    <span class="k">PC</span><p>WASD・矢印で移動、J 攻撃、K スキル、L 必殺、スペース 回避、Q 交代、E 蘇生（連打）、Esc 一時停止。</p>
   </div>
-  <p class="note" style="margin-top:10px">ボスは攻撃を当て続けると「ブレイク」して大きなすきができます。全滅か時間切れで失敗です。</p>
+  <p class="note" style="margin-top:10px">ボスは攻撃を当て続けると「ブレイク」して大きなすきができます。遊ぶたびに経験値が入り、レベルが上がると体力と攻撃が伸びます。全滅か時間切れで失敗です。</p>
   <div class="btns"><button class="big" id="howOk">わかった</button></div>
 </div></div>
 
@@ -310,6 +327,7 @@ color:#fff;text-shadow:0 3px 0 #2a1a50,0 0 20px rgba(0,0,0,.7);white-space:pre-l
   <div class="rank" id="resRank">S</div>
   <div class="sum" id="resSum"></div>
   <div class="bars" id="resBars"></div>
+  <div class="lvups" id="resLv"></div>
   <div class="loot" id="resLoot"></div>
   <p class="note hide" id="resWait">ホストが次をえらぶのを待っています。</p>
   <div class="btns"><button class="big" id="again">もう一度</button><button class="ghost" id="change">チームを変える</button><button class="ghost hide" id="leaveRoom">ルームを出る</button><button class="ghost" id="craftBtn3">工房</button></div>
@@ -400,6 +418,7 @@ const Sound = (() => {
     down: () => { tone('triangle', 440, 110, 0.6, 0.2); },
     revive: () => { [0, 0.1, 0.2].forEach((w, i) => tone('sine', [523, 659, 784][i], [523, 659, 784][i], 0.25, 0.15, w)); },
     ui: () => { tone('sine', 880, 1100, 0.06, 0.12); },
+    tap: () => { tone('triangle', 740, 980, 0.05, 0.1); },
     wave: () => { [0, 0.12, 0.24].forEach((w, i) => tone('square', [392, 523, 659][i], [392, 523, 659][i], 0.18, 0.08, w)); },
     win: () => { [0, .15, .3, .45, .7].forEach((w, i) => tone('triangle', [523, 659, 784, 1047, 1047][i], [523, 659, 784, 1047, 1047][i], i === 4 ? 0.8 : 0.2, 0.15, w)); },
     lose: () => { [0, .25, .5].forEach((w, i) => tone('triangle', [392, 349, 262][i], [392, 349, 262][i] * 0.98, 0.45, 0.15, w)); },
@@ -637,6 +656,23 @@ function buildModel(def) {
       trs([hc.x + s * r * 0.12, hc.y - r * 0.42, hc.z + r * 0.86], [Math.PI, 0, 0])));
     if (a.t === 'scarf') add(new THREE.TorusGeometry(P.bodyW * 0.85, 0.05, 6, 14), a.c, rigid(BI.chest),
       trs([0, wp[BI.neck].y - 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.1, 1]));
+    if (a.t === 'hachimaki') { add(new THREE.TorusGeometry(r * 1.0, r * 0.09, 6, 22), a.c, H, trs([hc.x, hc.y + r * 0.32, hc.z], [Math.PI / 2 - 0.12, 0, 0], [1, 1.02, 1]));
+      [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.12, r * 0.6, r * 0.04), a.c, H, trs([hc.x + s * r * 0.12, hc.y + r * 0.05, hc.z - r * 1.02], [0.4, 0, s * 0.35]))); }
+    if (a.t === 'foxmask') { const x = hc.x + r * 0.72, y = hc.y + r * 0.45, z = hc.z + r * 0.35;
+      add(new THREE.SphereGeometry(r * 0.38, 12, 8), 0xfaf6ee, H, trs([x, y, z], [0, 0.9, -0.3], [1, 0.9, 0.55]));
+      [-1, 1].forEach(s => add(new THREE.ConeGeometry(r * 0.1, r * 0.25, 4), 0xfaf6ee, H, trs([x + s * r * 0.12, y + r * 0.35, z - r * 0.05], [0, 0, -s * 0.3])));
+      [-1, 1].forEach(s => add(new THREE.BoxGeometry(r * 0.16, r * 0.03, r * 0.03), 0xc8361e, H, trs([x + r * 0.2, y + r * 0.05, z + s * r * 0.12], [0, 0.9, s * 0.3]))); }
+    if (a.t === 'kasa') add(new THREE.ConeGeometry(r * (a.w || 1.7), r * (a.h || 0.7), 18, 1), a.c, H, trs([hc.x, hc.y + r * (a.y || 0.95), hc.z]));
+    if (a.t === 'crest') add(new THREE.TorusGeometry(r * 0.5, r * 0.07, 5, 16, Math.PI), a.c, H, trs([hc.x, hc.y + r * 0.95, hc.z + r * 0.85], [0, 0, 0]));
+    if (a.t === 'longhair') add(new THREE.CylinderGeometry(r * 0.9, r * 1.15, r * (a.h || 2.2), 14, 2, true, Math.PI * 0.75, Math.PI * 1.5), a.c, v => [BI.head, 0.7, BI.chest, 0.3],
+      trs([hc.x, hc.y - r * (a.h || 2.2) * 0.32, hc.z - r * 0.15]));
+    if (a.t === 'tongue') add(new THREE.CapsuleGeometry(r * 0.12, r * (a.l || 0.6), 4, 8), 0xd8455a, H, trs([hc.x, hc.y - r * (a.y || 0.55), hc.z + r * 0.95], [1.1, 0, 0]));
+    if (a.t === 'rings') for (let i = -2; i <= 2; i++) { const yy = i * r * 0.36; const rr0 = r * Math.sqrt(Math.max(0.05, 1 - (yy / r) ** 2)) * 1.02;
+      add(new THREE.TorusGeometry(rr0, r * 0.045, 5, 22), a.c, H, trs([hc.x, hc.y + yy * (def.headScale ? def.headScale[1] : 1), hc.z], [Math.PI / 2, 0, 0], [def.headScale ? def.headScale[0] : 1, def.headScale ? def.headScale[2] : 1, 1])); }
+    if (a.t === 'lidcaps') [-1, 1].forEach(s => add(new THREE.CylinderGeometry(r * 0.55, r * 0.55, r * 0.14, 16), a.c, H, trs([hc.x, hc.y + s * r * (def.headScale ? def.headScale[1] : 1) * 0.98, hc.z])));
+    if (a.t === 'canopy') { add(new THREE.ConeGeometry(r * 1.9, r * 1.3, 10, 1, true), a.c, H, trs([hc.x, hc.y + r * 0.9, hc.z]));
+      for (let i = 0; i < 10; i++) { const ang = i / 10 * TAU; add(new THREE.CylinderGeometry(r * 0.03, r * 0.03, r * 2.0, 4), a.c2 || 0x3a2a1c, H, trs([hc.x + Math.sin(ang) * r * 0.95, hc.y + r * 0.88, hc.z + Math.cos(ang) * r * 0.95], [Math.cos(ang) * 1.0, 0, -Math.sin(ang) * 1.0])); }
+      add(new THREE.CylinderGeometry(r * 0.06, r * 0.06, r * 0.7, 5), a.c2 || 0x3a2a1c, H, trs([hc.x, hc.y + r * 1.75, hc.z])); }
     if (a.t === 'blush') [-1, 1].forEach(s => add(new THREE.SphereGeometry(r * 0.12, 8, 6), a.c, H,
       trs([hc.x + s * r * 0.55, hc.y - r * 0.25, hc.z + r * 0.75], null, [1, 0.55, 0.3])));
   });
@@ -690,6 +726,19 @@ function buildModel(def) {
       rigid(i < 2 ? BI.chest : BI.spine), trs([0, ch.y + 0.1 - i * P.torso * 0.22, -P.bodyD * 0.95], [-1.2, 0, 0]));
     if (a.t === 'ghostTail') add(new THREE.ConeGeometry(P.bodyW * 0.9, P.thigh * 2.2, 12, 1), a.c, rigid(BI.hips),
       trs([0, hp.y - P.thigh * 0.9, -0.05], [Math.PI + 0.25, 0, 0]));
+    if (a.t === 'happi') { const top = wp[BI.neck].y, bot = hp.y - 0.12, h = top - bot;
+      add(new THREE.CylinderGeometry(P.bodyW * P.belly * 1.12, P.bodyW * P.belly * 1.3, h, 14, 3, true, Math.PI * 0.12, Math.PI * 1.76), a.c,
+        v => { const t = clamp((top - v.y) / h, 0, 1); return t < 0.5 ? [BI.chest, 1 - t, BI.spine, t] : [BI.spine, 1.5 - t, BI.hips, t - 0.5]; },
+        trs([0, bot + h / 2, 0], null, [1, 1, P.bodyD / P.bodyW + 0.12]));
+      if (a.trim) add(new THREE.TorusGeometry(P.bodyW * P.belly * 1.28, 0.025, 4, 18), a.trim, rigid(BI.hips), trs([0, bot + 0.01, 0], [Math.PI / 2, 0, 0], [1, P.bodyD / P.bodyW + 0.12, 1])); }
+    if (a.t === 'hakama') add(new THREE.CylinderGeometry(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
+      v => { const t = clamp((hp.y - v.y) / (a.h || (P.thigh + P.shin * 0.6)), 0, 1); return [BI.hips, 1 - t * 0.5, v.x > 0 ? BI.thighL : BI.thighR, t * 0.5]; },
+      trs([0, hp.y - (a.h || (P.thigh + P.shin * 0.6)) * 0.45, 0], null, [1, 1, P.bodyD / P.bodyW * 1.15]));
+    if (a.t === 'obiBow') { [-1, 1].forEach(s => add(new THREE.SphereGeometry(P.bodyW * 0.38, 8, 6), a.c, rigid(BI.spine), trs([s * P.bodyW * 0.35, sp.y - 0.03, -P.bodyD * 1.05], null, [1.2, 0.8, 0.45])));
+      add(new THREE.SphereGeometry(P.bodyW * 0.18, 6, 5), a.c, rigid(BI.spine), trs([0, sp.y - 0.03, -P.bodyD * 1.15])); }
+    if (a.t === 'tiger') { add(new THREE.CylinderGeometry(P.bodyW * 1.02, P.bodyW * 1.18, 0.22, 14, 1, true), 0xe8b030, rigid(BI.hips), trs([0, hp.y - 0.06, 0], null, [1, 1, P.bodyD / P.bodyW * 1.1]));
+      for (let i = 0; i < 6; i++) { const ang = i / 6 * TAU; add(new THREE.BoxGeometry(0.03, 0.18, 0.02), 0x1a1410, rigid(BI.hips), trs([Math.sin(ang) * P.bodyW * 1.12, hp.y - 0.06, Math.cos(ang) * P.bodyD * 1.18], [0, ang, 0.3])); } }
+    if (a.t === 'tasuki') [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, (wp[BI.neck].y - sp.y) * 2.3, P.bodyD * 2.2), a.c, v => [BI.chest, 0.6, BI.spine, 0.4], trs([0, sp.y + 0.08, 0], [0, 0, s * 0.55])));
     if (a.t === 'belly') add(new THREE.SphereGeometry(P.bodyW * 0.7, 12, 8), a.c, v => [BI.spine, 0.6, BI.hips, 0.4],
       trs([0, sp.y - 0.03, P.bodyD * 0.55], null, [1, 1.1, 0.5]));
   });
@@ -764,6 +813,53 @@ function makeProp(pr, P) {
     arc.rotation.z = Math.PI / 2 - Math.PI * 0.55; str.position.x = -0.02;
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), propMat(0xb9a4ff, true)); gem.position.x = 0.38;
     g.add(arc, str, gem); g.rotation.y = Math.PI / 2; g.position.set(0, y, 0.04);
+  }
+  if (pr.t === 'katana') {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.26, 6), propMat(0x2a1a14));
+    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10), propMat(0xd9b44a)); tsuba.position.y = 0.14;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.8, 0.018), propMat(0xf2f6ff, true)); bl.position.y = 0.55; bl.rotation.z = 0.04;
+    g.add(h, tsuba, bl); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
+  }
+  if (pr.t === 'taiko') {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 14), propMat(0x8a3a1e));
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.17, 14), propMat(0xf0e2c0)); 
+    const tomoe = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 5, 12, Math.PI * 1.4), propMat(0x1b1612)); tomoe.rotation.x = Math.PI / 2; tomoe.position.y = 0.09;
+    g.add(s, f, tomoe); g.rotation.z = Math.PI / 2; g.position.set(0.1, y, 0.06);
+  }
+  if (pr.t === 'kine') {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6), propMat(0x7a5230));
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 10), propMat(0xa8743e)); hd.rotation.z = Math.PI / 2; hd.position.y = 0.45;
+    g.add(h, hd); g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
+  }
+  if (pr.t === 'gohei') {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.7, 6), propMat(0xd9c49a)); h.position.y = 0.05;
+    g.add(h);
+    for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.01), propMat(0xffffff, true)); p.position.set(i % 2 ? 0.05 : -0.05, 0.38 - i * 0.07, 0); p.rotation.z = i % 2 ? -0.5 : 0.5; g.add(p); }
+    g.rotation.x = Math.PI / 2.4; g.position.set(0, y, 0.05);
+  }
+  if (pr.t === 'yumi') {
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.022, 5, 18, Math.PI * 0.8), propMat(0x5a3218));
+    arc.rotation.z = Math.PI / 2 - Math.PI * 0.4; arc.position.y = 0.12;
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1.0, 3), propMat(0xfff6c8, true)); str.position.set(-0.17, 0.12, 0);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), propMat(0xc8361e)); grip.position.set(0.38, 0, 0);
+    g.add(arc, str, grip); g.rotation.y = Math.PI / 2; g.position.set(0, y, 0.04);
+  }
+  if (pr.t === 'fan') {
+    const f = new THREE.Mesh(new THREE.CircleGeometry(0.32, 12, Math.PI * 0.2, Math.PI * 0.6), new THREE.MeshToonMaterial({ color: pr.c || 0xdff4ff, side: THREE.DoubleSide, gradientMap: toonGradient() }));
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.1, 8, Math.PI * 0.2, Math.PI * 0.6), new THREE.MeshBasicMaterial({ color: 0x6aaee8, side: THREE.DoubleSide })); d.position.z = 0.002; d.position.y = 0.16;
+    g.add(f, d); g.rotation.x = -0.3; g.position.set(0, y - 0.05, 0.08);
+  }
+  if (pr.t === 'kanabo') {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 1.0, 8), propMat(0x2b2433)); h.position.y = 0.45;
+    g.add(h);
+    for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), propMat(0xd9c49a)); const ang = i * 2.4; s.position.set(Math.sin(ang) * 0.1, 0.35 + (i % 5) * 0.13, Math.cos(ang) * 0.1); s.rotation.set(Math.cos(ang) * 1.5, 0, -Math.sin(ang) * 1.5); g.add(s); }
+    g.rotation.x = Math.PI / 2; g.position.set(0, y, 0.05);
+  }
+  if (pr.t === 'ofuda') {
+    for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.3), new THREE.MeshBasicMaterial({ color: 0xf6efd8, side: THREE.DoubleSide }));
+      const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.2), new THREE.MeshBasicMaterial({ color: 0xc8361e, side: THREE.DoubleSide })); mark.position.z = 0.002; o.add(mark);
+      const ang = i / 3 * TAU; o.position.set(Math.sin(ang) * 0.55, 0.3 + i * 0.12, Math.cos(ang) * 0.55); o.rotation.y = ang; g.add(o); }
+    g.userData.spin = true; g.position.y = 0.3;
   }
   if (pr.t === 'dagger') {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6), propMat(0x2b1d14));
@@ -900,141 +996,143 @@ class Animator {
 // ===== character designs (all original) — every one reuses the same skeleton =====
 const PACK = { t: 'pack', c: 0x6b4a2f, glow: 0xffd77a };
 const MODELS = {
-  akari: { // attacker
-    colors: { body: 0xe8553c, skin: 0xffdcc0, arm: 0xe8553c, fore: 0xffdcc0, leg: 0x2c2440, shin: 0x2c2440, foot: 0x3a2a1c, belt: 0xffc94a, hand: 0xffdcc0 },
-    head: [{ t: 'cap', c: 0x2b1b18, cover: 0.55, s: 1.08 }, { t: 'spikes', c: 0x2b1b18, n: 5 }, { t: 'bangs', c: 0x2b1b18 }, { t: 'blush', c: 0xff9a8a }, { t: 'scarf', c: 0xffc94a }],
-    body: [PACK],
-    eyes: { n: 2, y: -0.05, x: 0.36, size: 0.18, color: 0x8a2a14 },
-    props: [{ bone: 'handR', t: 'blade' }],
+  // ----- heroes: a night-watch troupe in festival and travel clothes -----
+  akari: { // attacker: vermilion happi coat, headband, lantern-lit blade
+    colors: { body: 0xc8361e, skin: 0xffdcc0, arm: 0xc8361e, fore: 0xffdcc0, leg: 0x23253a, shin: 0xf0e8d8, foot: 0xb88a4a, belt: 0x1b1612, hand: 0xffdcc0 },
+    head: [{ t: 'cap', c: 0x1b1612, cover: 0.55, s: 1.08 }, { t: 'spikes', c: 0x1b1612, n: 5 }, { t: 'bangs', c: 0x1b1612 }, { t: 'hachimaki', c: 0xf6f1e6 }, { t: 'blush', c: 0xff9a8a }],
+    body: [PACK, { t: 'happi', c: 0xc8361e, trim: 0xf6f1e6 }],
+    eyes: { n: 2, y: -0.05, x: 0.36, size: 0.18, color: 0x5a1a0e },
+    props: [{ bone: 'handR', t: 'katana' }],
   },
-  iwao: { // tank
+  iwao: { // tank: indigo armour, horned crest, drum shield and mallet
     P: { bodyW: 0.3, bodyD: 0.22, shoulderW: 0.3, armR: 0.09, legR: 0.1, handR: 0.11, thigh: 0.28, shin: 0.26, torso: 0.5, headR: 0.34, belly: 1.05, foot: [0.14, 0.09, 0.23] },
-    colors: { body: 0x4f6fa8, skin: 0xf1c7a3, arm: 0x4f6fa8, fore: 0x8b8f9c, leg: 0x3c3a48, shin: 0x8b8f9c, foot: 0x2b2a33, belt: 0xe8c15a, hand: 0x8b8f9c },
-    head: [{ t: 'helmet', c: 0x8b8f9c, c2: 0xe8c15a }, { t: 'mouth', c: 0x7a3b2e, w: 0.16, h: 0.3 }],
-    body: [PACK, { t: 'pads', c: 0x8b8f9c }],
+    colors: { body: 0x2f3f62, skin: 0xf1c7a3, arm: 0x2f3f62, fore: 0x7a5230, leg: 0x2a2433, shin: 0x7a5230, foot: 0x2b2a33, belt: 0xd9b44a, hand: 0x7a5230 },
+    head: [{ t: 'helmet', c: 0x2f3f62, c2: 0xd9b44a }, { t: 'crest', c: 0xd9b44a }, { t: 'mouth', c: 0x7a3b2e, w: 0.16, h: 0.3 }],
+    body: [PACK, { t: 'pads', c: 0x2f3f62 }, { t: 'hakama', c: 0x4a3a2a, flare: 1.5, h: 0.32 }],
     eyes: { n: 2, y: -0.1, x: 0.34, size: 0.15, color: 0x1d2a44 },
-    props: [{ bone: 'handL', t: 'shield' }, { bone: 'handR', t: 'hammer' }],
+    props: [{ bone: 'handL', t: 'taiko' }, { bone: 'handR', t: 'kine' }],
   },
-  mint: { // healer
+  mint: { // healer: white top, green hakama, paper-streamer wand
     P: { bodyW: 0.2, bodyD: 0.16, headR: 0.37, thigh: 0.28, shin: 0.27 },
-    colors: { body: 0x3fae6a, skin: 0xffe3cc, arm: 0xe9f7ec, fore: 0xffe3cc, leg: 0xe9f7ec, shin: 0xffe3cc, foot: 0x6b4a2f, hand: 0xffe3cc },
-    head: [{ t: 'cap', c: 0xf4d35e, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0xf4d35e }, { t: 'hood', c: 0x3fae6a }, { t: 'blush', c: 0xffa3b1 }],
-    body: [PACK, { t: 'skirt', c: 0x2f8a52, h: 0.28 }],
-    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.19, color: 0x1f6b3d, tall: 1.35 },
-    props: [{ bone: 'handR', t: 'wand' }],
+    colors: { body: 0xf6f1e6, skin: 0xffe3cc, arm: 0xf6f1e6, fore: 0xffe3cc, leg: 0x2f7a4f, shin: 0xf6f1e6, foot: 0x8a5a2e, hand: 0xffe3cc },
+    head: [{ t: 'cap', c: 0x1b1612, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0x1b1612 }, { t: 'longhair', c: 0x1b1612, h: 1.9 }, { t: 'hachimaki', c: 0x3fae6a }, { t: 'blush', c: 0xffa3b1 }],
+    body: [PACK, { t: 'hakama', c: 0x2f7a4f }],
+    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.19, color: 0x1f4b2d, tall: 1.35 },
+    props: [{ bone: 'handR', t: 'gohei' }],
   },
-  sora: { // ranger
+  sora: { // ranger: wide straw hat, dusk-purple haori, longbow
     P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.33, shin: 0.31, torso: 0.44, headR: 0.34, shoulderW: 0.21 },
-    colors: { body: 0x6a4fc4, skin: 0xf6d1b5, arm: 0x6a4fc4, fore: 0xf6d1b5, leg: 0x232036, shin: 0x232036, foot: 0xe9e2c7, belt: 0xb9a4ff, hand: 0xf6d1b5 },
-    head: [{ t: 'cap', c: 0xdfe6f5, cover: 0.55, s: 1.07 }, { t: 'spikes', c: 0xdfe6f5, n: 3 }, { t: 'tophat', c: 0x2a2440 }, { t: 'blush', c: 0xf7a3a3 }],
-    body: [PACK, { t: 'cape', c: 0x2a2440 }],
-    eyes: { n: 2, y: -0.06, x: 0.34, size: 0.16, color: 0x4b2fa0 },
-    props: [{ bone: 'handL', t: 'bow' }],
+    colors: { body: 0x4a3270, skin: 0xf6d1b5, arm: 0x4a3270, fore: 0xf6d1b5, leg: 0x232036, shin: 0xf0e8d8, foot: 0xb88a4a, belt: 0xd9b44a, hand: 0xf6d1b5 },
+    head: [{ t: 'cap', c: 0xdfe6f5, cover: 0.55, s: 1.07 }, { t: 'spikes', c: 0xdfe6f5, n: 3 }, { t: 'kasa', c: 0xc9a86a }, { t: 'blush', c: 0xf7a3a3 }],
+    body: [PACK, { t: 'happi', c: 0x2a2440, trim: 0xd9b44a }],
+    eyes: { n: 2, y: -0.06, x: 0.34, size: 0.16, color: 0x3a2270 },
+    props: [{ bone: 'handL', t: 'yumi' }],
   },
-  hayate: { // swift attacker with twin daggers
+  hayate: { // swift attacker: dark teal garb, red scarf, fox mask worn to the side
     P: { bodyW: 0.19, bodyD: 0.15, thigh: 0.32, shin: 0.3, headR: 0.34, armR: 0.058, legR: 0.07 },
-    colors: { body: 0x2f6b6b, skin: 0xf3cfb0, arm: 0x24404a, fore: 0x24404a, leg: 0x1c2b33, shin: 0x1c2b33, foot: 0x111820, belt: 0xd9b44a, hand: 0x24404a },
-    head: [{ t: 'cap', c: 0xe9f1f2, cover: 0.55, s: 1.08 }, { t: 'spikes', c: 0xe9f1f2, n: 4 }, { t: 'scarf', c: 0xd63c4a }, { t: 'blush', c: 0xf5a0a0 }],
+    colors: { body: 0x1f4a4a, skin: 0xf3cfb0, arm: 0x1a2f36, fore: 0x1a2f36, leg: 0x1a2f36, shin: 0x1a2f36, foot: 0x111820, belt: 0xd9b44a, hand: 0x1a2f36 },
+    head: [{ t: 'cap', c: 0xe9f1f2, cover: 0.55, s: 1.08 }, { t: 'spikes', c: 0xe9f1f2, n: 4 }, { t: 'scarf', c: 0xc8361e }, { t: 'foxmask' }],
     body: [PACK],
     eyes: { n: 2, y: -0.05, x: 0.35, size: 0.15, color: 0x1f5f5a, tall: 1.0 },
     props: [{ bone: 'handR', t: 'dagger' }, { bone: 'handL', t: 'dagger' }],
   },
-  gou: { // grappler tank with big gauntlets
+  gou: { // grappler tank: festival bearer coat, cross sash, big gauntlets
     P: { bodyW: 0.31, bodyD: 0.23, shoulderW: 0.31, armR: 0.1, legR: 0.1, handR: 0.15, thigh: 0.27, shin: 0.25, torso: 0.5, headR: 0.33, belly: 1.08, foot: [0.14, 0.09, 0.22] },
-    colors: { body: 0xc2702e, skin: 0xe0a77c, arm: 0xe0a77c, fore: 0xe0a77c, leg: 0x4a3326, shin: 0x4a3326, foot: 0x2b1d14, belt: 0x2b1d14, hand: 0x6b4a2f },
-    head: [{ t: 'cap', c: 0x2b1d14, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0x2b1d14, n: 3 }, { t: 'mouth', c: 0x7a3b2e, w: 0.2, h: 0.35 }],
-    body: [PACK, { t: 'pads', c: 0x6b4a2f }],
+    colors: { body: 0xe0a77c, skin: 0xe0a77c, arm: 0xe0a77c, fore: 0xe0a77c, leg: 0x23253a, shin: 0x23253a, foot: 0xb88a4a, belt: 0xf6f1e6, hand: 0x6b4a2f },
+    head: [{ t: 'cap', c: 0x2b1d14, cover: 0.4, s: 1.05 }, { t: 'spikes', c: 0x2b1d14, n: 3 }, { t: 'hachimaki', c: 0xd98a2a }, { t: 'mouth', c: 0x7a3b2e, w: 0.2, h: 0.35 }],
+    body: [PACK, { t: 'happi', c: 0xd98a2a, trim: 0x23253a }, { t: 'tasuki', c: 0xf6f1e6 }],
     eyes: { n: 2, y: -0.08, x: 0.34, size: 0.14, color: 0x3b2410 },
     props: [{ bone: 'handR', t: 'fist' }, { bone: 'handL', t: 'fist' }],
   },
-  lulu: { // bell healer
+  lulu: { // healer: fox-eared girl in a pink kimono with a big obi bow and a bell
     P: { bodyW: 0.19, bodyD: 0.16, headR: 0.38, thigh: 0.27, shin: 0.26 },
-    colors: { body: 0xe86aa8, skin: 0xffe6d6, arm: 0xffffff, fore: 0xffe6d6, leg: 0xffffff, shin: 0xffe6d6, foot: 0xa8467a, hand: 0xffe6d6 },
-    head: [{ t: 'cap', c: 0xb9a4ff, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0xb9a4ff }, { t: 'ears', c: 0xb9a4ff }, { t: 'blush', c: 0xff8fb8 }],
-    body: [PACK, { t: 'skirt', c: 0xc44a8a, h: 0.3, flare: 1.6 }],
-    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.19, color: 0x7a2f6b, tall: 1.35 },
+    colors: { body: 0xe07aa8, skin: 0xffe6d6, arm: 0xe07aa8, fore: 0xffe6d6, leg: 0xe07aa8, shin: 0xffe6d6, foot: 0x8a2a4a, hand: 0xffe6d6, belt: 0xf2c84a },
+    head: [{ t: 'cap', c: 0xf0e2c0, cover: 0.62, s: 1.1 }, { t: 'bangs', c: 0xf0e2c0 }, { t: 'ears', c: 0xf0e2c0 }, { t: 'blush', c: 0xff8fb8 }],
+    body: [PACK, { t: 'hakama', c: 0xe07aa8, flare: 1.5, h: 0.42 }, { t: 'obiBow', c: 0xf2c84a }],
+    eyes: { n: 2, y: -0.06, x: 0.35, size: 0.19, color: 0x7a2f4b, tall: 1.35 },
     props: [{ bone: 'handR', t: 'bell' }],
   },
-  yuki: { // snow mage ranger
+  yuki: { // snow ranger: white kimono, pale blue sash, snow-pattern fan
     P: { bodyW: 0.2, bodyD: 0.16, thigh: 0.31, shin: 0.3, headR: 0.35 },
-    colors: { body: 0x7ac8ff, skin: 0xfbe3d4, arm: 0xe8f6ff, fore: 0xfbe3d4, leg: 0x2c4a6b, shin: 0x2c4a6b, foot: 0xe8f6ff, belt: 0xffffff, hand: 0xfbe3d4 },
-    head: [{ t: 'cap', c: 0xf4fbff, cover: 0.6, s: 1.09 }, { t: 'bangs', c: 0xf4fbff }, { t: 'hood', c: 0x4f8fd0 }, { t: 'blush', c: 0xffb0c0 }],
-    body: [PACK, { t: 'cape', c: 0x4f8fd0 }],
+    colors: { body: 0xf4f8ff, skin: 0xfbe3d4, arm: 0xf4f8ff, fore: 0xfbe3d4, leg: 0xdfeeff, shin: 0xfbe3d4, foot: 0x6aaee8, belt: 0x6aaee8, hand: 0xfbe3d4 },
+    head: [{ t: 'cap', c: 0xe8f4ff, cover: 0.6, s: 1.09 }, { t: 'bangs', c: 0xe8f4ff }, { t: 'longhair', c: 0xe8f4ff, h: 2.0 }, { t: 'blush', c: 0xffb0c0 }],
+    body: [PACK, { t: 'hakama', c: 0xdfeeff, flare: 1.6, h: 0.45 }, { t: 'obiBow', c: 0x6aaee8 }],
     eyes: { n: 2, y: -0.06, x: 0.35, size: 0.17, color: 0x2a6fb0 },
-    props: [{ bone: 'handR', t: 'wand', c: 0xbfe8ff }],
+    props: [{ bone: 'handR', t: 'fan', c: 0xdff4ff }],
   },
-  // --- ghosts ---
-  kemurin: { // small smoke imp (grunt)
-    P: { thigh: 0.16, shin: 0.14, torso: 0.3, headR: 0.42, bodyW: 0.22, bodyD: 0.2, upper: 0.17, fore: 0.15, armR: 0.055, legR: 0.07, handR: 0.08, shoulderW: 0.19, tail: 0.45, foot: [0.09, 0.06, 0.12] },
-    colors: { body: 0x6c5a8e, skin: 0x8b78b0, arm: 0x6c5a8e, leg: 0x4a3d63, foot: 0x2e2540, tail: 0x8b78b0, hand: 0x8b78b0 },
-    head: [{ t: 'horns', c: 0xf0e6ff, w: 0.13, h: 0.45, x: 0.42, y: 0.85, ang: 0.3 }, { t: 'mouth', c: 0x2b1838, w: 0.3, h: 0.5, y: 0.38 }, { t: 'fangs' }],
-    eyes: { n: 1, y: 0.1, x: 0, size: 0.3, color: 0xffd34a, white: 0xfff5c8 },
-    props: [{ bone: 'handR', t: 'claw', s: 0.8 }, { bone: 'handL', t: 'claw', s: 0.8 }],
+  // ----- yokai of the night town (all original designs) -----
+  kemurin: { // paper-lantern ghost (shown as "ボンボリ")
+    P: { thigh: 0.14, shin: 0.12, torso: 0.22, headR: 0.5, bodyW: 0.2, bodyD: 0.18, upper: 0.15, fore: 0.13, armR: 0.045, legR: 0.06, handR: 0.07, shoulderW: 0.17, foot: [0.08, 0.05, 0.12] },
+    colors: { body: 0x3a2a1c, skin: 0xf2c06a, arm: 0x3a2a1c, leg: 0x3a2a1c, foot: 0x2b1d14, hand: 0xf2c06a },
+    headScale: [0.95, 1.15, 0.95],
+    head: [{ t: 'rings', c: 0x2a1a10 }, { t: 'lidcaps', c: 0x2a1a10 }, { t: 'mouth', c: 0x5a1a10, w: 0.42, h: 0.4, y: 0.4 }, { t: 'tongue', l: 0.7, y: 0.5 }],
+    eyes: { n: 1, y: 0.18, x: 0, size: 0.3, color: 0x1b1612, white: 0xfff8e0 },
+    props: [{ bone: 'handR', t: 'claw', s: 0.7, c: 0x2a1a10 }, { bone: 'handL', t: 'claw', s: 0.7, c: 0x2a1a10 }],
   },
-  hitotsume: { // floating one-eyed spitter (ranged)
-    P: { thigh: 0.18, shin: 0.14, torso: 0.42, headR: 0.36, bodyW: 0.26, bodyD: 0.24, upper: 0.2, fore: 0.18, armR: 0.05, legR: 0.05, handR: 0.07, shoulderW: 0.22, foot: [0.05, 0.05, 0.05] },
-    colors: { body: 0x3e9e97, skin: 0x5cc4bb, arm: 0x3e9e97, leg: 0x3e9e97, foot: 0x3e9e97, hand: 0x9ff0e6 },
-    head: [{ t: 'cap', c: 0x2b6e69, cover: 0.3, s: 1.04 }, { t: 'mouth', c: 0x173a37, w: 0.35, h: 0.25, y: 0.45 }],
-    body: [{ t: 'ghostTail', c: 0x3e9e97 }],
-    eyes: { n: 1, y: 0.05, x: 0, size: 0.42, color: 0xd14b8f, white: 0xf7fff9, tall: 1.0 },
-    props: [{ bone: 'handR', t: 'flame', c: 0xff6fb5 }],
+  hitotsume: { // one-eyed old-umbrella ghost (shown as "ヒトツガサ")
+    P: { thigh: 0.22, shin: 0.2, torso: 0.3, headR: 0.32, bodyW: 0.16, bodyD: 0.15, upper: 0.18, fore: 0.16, armR: 0.04, legR: 0.045, handR: 0.06, shoulderW: 0.17, hipW: 0.03, foot: [0.07, 0.06, 0.13] },
+    colors: { body: 0x7a2a3e, skin: 0x8c3048, arm: 0x5a3a2a, leg: 0x5a3a2a, foot: 0x3a2a1c, hand: 0x5a3a2a },
+    head: [{ t: 'canopy', c: 0x8c3048, c2: 0x3a2a1c }, { t: 'mouth', c: 0x2a0a14, w: 0.4, h: 0.3, y: 0.42 }, { t: 'tongue', l: 0.9, y: 0.48 }],
+    eyes: { n: 1, y: 0.08, x: 0, size: 0.45, color: 0xd6a020, white: 0xfffbe8, tall: 1.0 },
+    props: [{ bone: 'handR', t: 'flame', c: 0x7affd0 }],
     style: 'ghost',
   },
-  dossun: { // brute (elite)
+  dossun: { // red oni with an iron club (shown as "ドンガラ")
     P: { thigh: 0.24, shin: 0.22, torso: 0.62, headR: 0.3, bodyW: 0.42, bodyD: 0.34, upper: 0.34, fore: 0.32, armR: 0.13, legR: 0.13, handR: 0.17, shoulderW: 0.42, hipW: 0.16, belly: 1.05, foot: [0.16, 0.1, 0.24] },
-    colors: { body: 0x7a3e52, skin: 0x9c5468, arm: 0x7a3e52, fore: 0x9c5468, leg: 0x4b2533, foot: 0x2a1520, hand: 0x9c5468, belt: 0x2a1520 },
-    head: [{ t: 'horns', c: 0xe9dcc4, w: 0.2, h: 0.8, x: 0.6, y: 0.55, ang: 0.9 }, { t: 'mouth', c: 0x2a1520, w: 0.36, h: 0.35, y: 0.38 }, { t: 'fangs' }],
-    body: [{ t: 'spikesBack', c: 0xe9dcc4 }, { t: 'belly', c: 0xc98a8f }],
-    eyes: { n: 2, y: 0.05, x: 0.35, size: 0.14, color: 0xff3d2e, white: 0xffe082 },
+    colors: { body: 0xb8382a, skin: 0xc8452e, arm: 0xb8382a, fore: 0xc8452e, leg: 0xb8382a, foot: 0x3a1a10, hand: 0xc8452e, belt: 0x1a1410 },
+    head: [{ t: 'cap', c: 0x1a1410, cover: 0.4, s: 1.06 }, { t: 'horns', c: 0xf0e6c8, w: 0.18, h: 0.85, x: 0.35, y: 0.85, ang: 0.25 }, { t: 'mouth', c: 0x2a0a08, w: 0.36, h: 0.35, y: 0.38 }, { t: 'fangs' }],
+    body: [{ t: 'tiger' }, { t: 'belly', c: 0xd8664a }],
+    eyes: { n: 2, y: 0.05, x: 0.35, size: 0.14, color: 0x1a1410, white: 0xffe082 },
+    props: [{ bone: 'handR', t: 'kanabo' }],
     scale: 1.55,
     style: 'heavy',
   },
-  kage: { // shadow double the boss conjures in its later phases
-    P: { thigh: 0.28, shin: 0.26, torso: 0.62, headR: 0.36, bodyW: 0.36, bodyD: 0.28, upper: 0.38, fore: 0.36, armR: 0.11, legR: 0.12, handR: 0.15, shoulderW: 0.38, hipW: 0.15, tail: 0.7, foot: [0.14, 0.09, 0.24] },
-    colors: { body: 0x0e0a18, skin: 0x1a1230, arm: 0x0e0a18, fore: 0x1a1230, leg: 0x0e0a18, foot: 0x08060e, hand: 0x2a1f45, tail: 0x1a1230 },
-    head: [{ t: 'horns', c: 0x6a5aa0, w: 0.14, h: 0.9, x: 0.6, y: 0.6, ang: 0.7 }, { t: 'mouth', c: 0xff4a8a, w: 0.4, h: 0.3, y: 0.42 }],
-    body: [{ t: 'cape', c: 0x1a1230 }],
-    eyes: { n: 2, y: 0.0, x: 0.38, size: 0.17, color: 0xff4a8a, white: 0x2a0a1a },
-    props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xff4a8a }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xff4a8a }],
+  kage: { // ink-shadow double the boss conjures
+    P: { thigh: 0.28, shin: 0.26, torso: 0.62, headR: 0.36, bodyW: 0.36, bodyD: 0.28, upper: 0.38, fore: 0.36, armR: 0.11, legR: 0.12, handR: 0.15, shoulderW: 0.38, hipW: 0.15, foot: [0.14, 0.09, 0.24] },
+    colors: { body: 0x0e0a12, skin: 0x1a1420, arm: 0x0e0a12, fore: 0x1a1420, leg: 0x0e0a12, foot: 0x08060e, hand: 0x1a1420 },
+    head: [{ t: 'horns', c: 0x3a3048, w: 0.14, h: 0.9, x: 0.5, y: 0.7, ang: 0.5 }, { t: 'longhair', c: 0x08060e, h: 2.2 }, { t: 'mouth', c: 0xc8361e, w: 0.4, h: 0.3, y: 0.42 }],
+    body: [{ t: 'cape', c: 0x1a1420 }],
+    eyes: { n: 2, y: 0.0, x: 0.38, size: 0.17, color: 0xc8361e, white: 0x2a0a10 },
+    props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xc8361e }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xc8361e }],
     scale: 2.0, outline: 0.014, style: 'heavy',
   },
-  kurayami: { // boss: the Shadow King of the night town
-    P: { thigh: 0.28, shin: 0.26, torso: 0.62, headR: 0.36, bodyW: 0.36, bodyD: 0.28, upper: 0.38, fore: 0.36, armR: 0.11, legR: 0.12, handR: 0.15, shoulderW: 0.38, hipW: 0.15, tail: 0.7, foot: [0.14, 0.09, 0.24] },
-    colors: { body: 0x2a1f45, skin: 0x3b2c63, arm: 0x2a1f45, fore: 0x4a3a7a, leg: 0x1c1530, foot: 0x120d20, hand: 0x5a47a0, tail: 0x3b2c63, belt: 0xd9b44a },
-    head: [{ t: 'crown', c: 0xd9b44a }, { t: 'horns', c: 0xcfc6ff, w: 0.14, h: 0.9, x: 0.6, y: 0.6, ang: 0.7 }, { t: 'mouth', c: 0x0b0714, w: 0.4, h: 0.35, y: 0.42 }, { t: 'fangs' }],
-    body: [{ t: 'cape', c: 0x5a1e3c }, { t: 'pads', c: 0xd9b44a }],
-    eyes: { n: 4, y: 0.0, x: 0.38, size: 0.15, color: 0xffe14a, white: 0xff4a6b },
-    props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xffe14a }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xffe14a }, { bone: 'head', t: 'flame', s: 0.8 }],
+  kurayami: { // boss: the Shadow Lord of the night town, pale masked face and floating talismans
+    P: { thigh: 0.28, shin: 0.26, torso: 0.62, headR: 0.36, bodyW: 0.36, bodyD: 0.28, upper: 0.38, fore: 0.36, armR: 0.11, legR: 0.12, handR: 0.15, shoulderW: 0.38, hipW: 0.15, foot: [0.14, 0.09, 0.24] },
+    colors: { body: 0x231a3a, skin: 0xeee6d2, arm: 0x231a3a, fore: 0x3a2a5a, leg: 0x1a1428, foot: 0x120d20, hand: 0x3a2a5a, belt: 0xd9b44a },
+    head: [{ t: 'longhair', c: 0x0c0a14, h: 2.6 }, { t: 'horns', c: 0xd9b44a, w: 0.14, h: 1.0, x: 0.45, y: 0.8, ang: 0.35 }, { t: 'mouth', c: 0x8a1020, w: 0.4, h: 0.28, y: 0.42 }, { t: 'fangs' }],
+    body: [{ t: 'cape', c: 0x4a1a3a }, { t: 'pads', c: 0xd9b44a }, { t: 'hakama', c: 0x231a3a, flare: 1.6 }],
+    eyes: { n: 4, y: 0.0, x: 0.38, size: 0.15, color: 0xc8361e, white: 0xfff0c0 },
+    props: [{ bone: 'handR', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'handL', t: 'claw', s: 1.4, c: 0xd9b44a }, { bone: 'head', t: 'ofuda' }],
     scale: 3.0, outline: 0.012, style: 'heavy',
   },
 };
 
 // gameplay definitions
 const HEROES = {
-  akari: { name: 'アカリ', role: 'アタッカー', color: '#e8553c', hp: 950, atk: 62, spd: 6.4, radius: 0.45,
+  akari: { name: 'アカリ', skillDesc: '前へ一気に突っこんで斬る', specialDesc: '回転斬りで周りの敵をまとめて斬る', role: 'アタッカー', color: '#e8553c', hp: 950, atk: 62, spd: 6.4, radius: 0.45,
     desc: '近距離の連続斬り。とっしんで一気に間合いを詰める。', skill: 'ほむら突き', special: 'ぐれんつむじ', skillCd: 5, rangeAI: 2.0, ai: 'melee' },
-  iwao: { name: 'イワオ', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
+  iwao: { name: 'イワオ', skillDesc: '敵を引きつけ、受けるダメージを大きく減らす', specialDesc: '地面をゆらして敵を気絶させ、仲間に守りの壁を張る', role: 'タンク', color: '#4f6fa8', hp: 1900, atk: 44, spd: 5.4, radius: 0.55,
     desc: '敵を引きつけて仲間を守る。かまえ中は受けるダメージが大きく減る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
-  mint: { name: 'ミント', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.45,
+  mint: { name: 'ミント', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.45,
     desc: '光の玉で攻撃し、回復の輪で仲間を立て直す。倒れた仲間の救助が得意。', skill: 'みどりのわ', special: 'ひだまりのいのり', skillCd: 13, rangeAI: 7.5, ai: 'healer' },
-  sora: { name: 'ソラ', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
+  sora: { name: 'ソラ', skillDesc: '一直線の敵をまとめて射ぬく', specialDesc: '敵の群れに光の矢を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
     desc: '遠くから素早く射つ。つらぬき矢は一直線の敵をまとめて射ぬく。', skill: 'つらぬき矢', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
-  hayate: { name: 'ハヤテ', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
+  hayate: { name: 'ハヤテ', skillDesc: '敵の背後に回りこんで大きく斬る', specialDesc: '敵から敵へ飛びまわって斬りまくる', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
     desc: '目にも止まらぬ二刀流。影ぬいで敵の背後へ回りこむ。', skill: '影ぬい', special: 'せんぷうらんぶ', skillCd: 6, rangeAI: 1.9, ai: 'melee' },
-  gou: { name: 'ゴウ', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.58,
+  gou: { name: 'ゴウ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.58,
     desc: '大きなこぶしで殴りこむ。ぶちかましで敵をはね飛ばして引きつける。', skill: 'ぶちかまし', special: 'いわくだき', skillCd: 10, rangeAI: 2.2, ai: 'tank' },
-  lulu: { name: 'ルル', role: 'ヒーラー', color: '#e86aa8', hp: 1000, atk: 36, spd: 6.0, radius: 0.45,
+  lulu: { name: 'ルル', skillDesc: '仲間全員にバリアを張る', specialDesc: '敵を眠らせ、仲間全員を回復する', role: 'ヒーラー', color: '#e86aa8', hp: 1000, atk: 36, spd: 6.0, radius: 0.45,
     desc: '鈴の音で攻撃と回復。まもりの鈴で仲間全員にバリアを張る。', skill: 'まもりの鈴', special: 'ねむりの音色', skillCd: 12, rangeAI: 5.0, ai: 'healer' },
-  yuki: { name: 'ユキ', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.45,
+  yuki: { name: 'ユキ', skillDesc: '敵の足元を凍らせて動きをにぶくする', specialDesc: '大きな吹雪で敵をまとめて凍えさせる', role: 'レンジャー', color: '#4f9fe0', hp: 900, atk: 44, spd: 6.0, radius: 0.45,
     desc: '雪玉で敵をまとめて凍えさせる。こおりの床で足止めが得意。', skill: 'こおりの床', special: 'ふぶき', skillCd: 9, rangeAI: 8.5, ai: 'ranged' },
 };
 const HERO_ORDER = ['akari', 'iwao', 'mint', 'sora', 'hayate', 'gou', 'lulu', 'yuki'];
 const DEFAULT_PARTY = ['akari', 'iwao', 'mint', 'sora'];
 const ENEMIES = {
-  kemurin: { name: 'モヤッチ', hp: 680, atk: 70, spd: 3.8, radius: 0.5, range: 1.6, windup: 0.6, cd: 1.8, gauge: 5 },
-  hitotsume: { name: 'ヒトツメ', hp: 760, atk: 80, spd: 3.0, radius: 0.5, range: 9, windup: 0.8, cd: 2.6, gauge: 6, ranged: true },
+  kemurin: { name: 'ボンボリ', hp: 680, atk: 70, spd: 3.8, radius: 0.5, range: 1.6, windup: 0.6, cd: 1.8, gauge: 5 },
+  hitotsume: { name: 'ヒトツガサ', hp: 760, atk: 80, spd: 3.0, radius: 0.5, range: 9, windup: 0.8, cd: 2.6, gauge: 6, ranged: true },
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
-  kage: { name: 'カゲ大王', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
+  kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
   kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
 };
 
@@ -1069,6 +1167,14 @@ function gearMods(ids) {
   return m;
 }
 
+// ===== levels (saved per character on the device) =====
+const MAX_LV = 30;
+const xpNeed = lv => 80 + 40 * (lv - 1);
+function levelFromXp(xp) { let lv = 1; xp = Math.max(0, xp | 0); while (lv < MAX_LV && xp >= xpNeed(lv)) { xp -= xpNeed(lv); lv++; } return { lv, into: xp, need: lv < MAX_LV ? xpNeed(lv) : 0 }; }
+const levelHp = lv => 1 + 0.04 * (lv - 1), levelAtk = lv => 1 + 0.03 * (lv - 1);
+
+const ROLE_SEAL = { 'アタッカー': ['攻', '#b8321c'], 'タンク': ['守', '#2f4f8f'], 'ヒーラー': ['癒', '#2f7a4f'], 'レンジャー': ['射', '#5a3a8a'] };
+
 // ===== world: arena, lights, effects =====
 const ARENA_R = 20;
 
@@ -1092,9 +1198,9 @@ function glowTex() {
 class World {
   constructor() {
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color(0x150f2e);
-    s.fog = new THREE.Fog(0x1a1338, 26, 62);
-    s.add(new THREE.HemisphereLight(0x9a8cff, 0x2a1a3a, 1.35));
+    s.background = new THREE.Color(0x141a33);
+    s.fog = new THREE.Fog(0x161c36, 26, 62);
+    s.add(new THREE.HemisphereLight(0xa8b0ff, 0x3a2a2a, 1.35));
     const moon = this.sun = new THREE.DirectionalLight(0xdfe4ff, 1.5); moon.position.set(-12, 22, 10); s.add(moon);
     const warm = new THREE.DirectionalLight(0xffb36b, 0.55); warm.position.set(10, 6, -12); s.add(warm);
     this.buildArena();
@@ -1102,65 +1208,83 @@ class World {
   }
   buildArena() {
     const s = this.scene;
-    const tileTex = canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = '#3a3157'; g.fillRect(0, 0, w, h);
+    const tileTex = canvasTex(512, 512, (g, w, h) => { // worn stone paving
+      g.fillStyle = '#2c2a33'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const l = 32 + ((x * 7 + y * 13) % 5) * 4;
-        g.fillStyle = `hsl(${250 + ((x + y) % 3) * 6},22%,${l}%)`;
-        g.fillRect(x * 64 + 3 + (y % 2) * 0, y * 64 + 3, 58, 58);
+        const off = (y % 2) * 32, l = 30 + ((x * 7 + y * 13) % 6) * 3;
+        g.fillStyle = `hsl(${30 + ((x + y) % 3) * 8},8%,${l}%)`;
+        g.fillRect(x * 64 + 3 + off - (off && x === 7 ? 64 : 0), y * 64 + 3, 58, 58);
       }
     });
     if (tileTex) { tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set(9, 9); }
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 48), new THREE.MeshLambertMaterial({ color: tileTex ? 0xffffff : 0x3a3157, map: tileTex }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 1.5, 48), new THREE.MeshLambertMaterial({ color: tileTex ? 0xffffff : 0x4a4650, map: tileTex }));
     ground.rotation.x = -Math.PI / 2; s.add(ground);
-    const outer = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 1.5, 70, 48), new THREE.MeshLambertMaterial({ color: 0x1f2a2a }));
+    const outer = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 1.5, 70, 48), new THREE.MeshLambertMaterial({ color: 0x1e2620 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01; s.add(outer);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.5, 0.25, 6, 64), new THREE.MeshLambertMaterial({ color: 0x5a4f78 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 1.5, 0.3, 6, 64), new THREE.MeshLambertMaterial({ color: 0x5a5560 }));
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.05; s.add(rim);
-    // centre emblem: a lantern circle
-    const emb = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 40), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.35 }));
+    // vermilion crest painted on the stones at the centre
+    const emb = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.1, 40), new THREE.MeshBasicMaterial({ color: 0xc8361e, transparent: true, opacity: 0.55 }));
     emb.rotation.x = -Math.PI / 2; emb.position.y = 0.02; s.add(emb);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ color: 0xc8361e, transparent: true, opacity: 0.45 }));
+      const a = i / 3 * TAU; c.rotation.x = -Math.PI / 2; c.position.set(Math.sin(a) * 1.1, 0.021, Math.cos(a) * 1.1); s.add(c); }
 
-    // houses around the plaza
-    const roofCols = [0x8c3b3b, 0x3b5a8c, 0x5a3b8c, 0x3b7a5a, 0x8c6a3b];
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a3f5c });
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
-    const darkWin = new THREE.MeshBasicMaterial({ color: 0x2a2440 });
+    // wooden town houses: plaster walls, dark beams, tiled roofs, glowing paper windows
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xcfc2a2 }), beamMat = new THREE.MeshLambertMaterial({ color: 0x3a2618 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x3a4050 }), shoji = new THREE.MeshBasicMaterial({ color: 0xffd99a }), darkWin = new THREE.MeshBasicMaterial({ color: 0x2a2030 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + 0.1, r = ARENA_R + 7 + (i % 3) * 2.5;
-      const w = 5 + (i % 3), h = 4 + (i * 7 % 4), d = 5;
+      const w = 5 + (i % 3), h = 3.6 + (i * 7 % 3) * 0.8, d = 5;
       const hg = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat); body.position.y = h / 2; hg.add(body);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.8, 2.6, 4), new THREE.MeshLambertMaterial({ color: roofCols[i % 5] }));
-      roof.position.y = h + 1.3; roof.rotation.y = Math.PI / 4; hg.add(roof);
-      for (let k = 0; k < 2; k++) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1), (i + k) % 3 ? winMat : darkWin);
-        win.position.set((k - 0.5) * w * 0.45, h * 0.6, d / 2 + 0.01); hg.add(win);
-      }
+      for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.25, h, 0.25), beamMat); b.position.set(x, h / 2, d / 2); hg.add(b); }
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.25, 0.2), beamMat); band.position.set(0, h * 0.55, d / 2 + 0.02); hg.add(band);
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.18, d + 1.2), roofMat); eave.position.y = h + 0.05; hg.add(eave);
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.2, Math.max(w, d) * 0.78, 2.0, 4), roofMat); roof.position.y = h + 1.1; roof.rotation.y = Math.PI / 4; hg.add(roof);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, 1.2), i % 3 ? shoji : darkWin); win.position.set(0, h * 0.28, d / 2 + 0.01); hg.add(win);
+      for (let k = 1; k < 4; k++) { const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.2), beamMat); bar.position.set((k / 4 - 0.5) * w * 0.6, h * 0.28, d / 2 + 0.02); hg.add(bar); }
       hg.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); hg.rotation.y = a + Math.PI; s.add(hg);
     }
-    // trees
-    const treeMat = new THREE.MeshLambertMaterial({ color: 0x24493f }), trunkMat = new THREE.MeshLambertMaterial({ color: 0x3a2a22 });
+    // a vermilion shrine gate on the far side of the plaza
+    { const gate = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color: 0xc8361e }), blk = new THREE.MeshLambertMaterial({ color: 0x1b1612 });
+      for (const x of [-3, 3]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 6, 10), red); p.position.set(x, 3, 0); gate.add(p); }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 0.7), blk); top.position.y = 6.2; gate.add(top);
+      const top2 = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.4, 0.55), red); top2.position.y = 5.75; gate.add(top2);
+      const mid = new THREE.Mesh(new THREE.BoxGeometry(7, 0.35, 0.45), red); mid.position.y = 4.7; gate.add(mid);
+      gate.position.set(0, 0, -(ARENA_R + 4)); s.add(gate); }
+    // pines and blossoming trees
+    const pine = new THREE.MeshLambertMaterial({ color: 0x24493f }), bloom = new THREE.MeshLambertMaterial({ color: 0xe9a6b8 }), trunkMat = new THREE.MeshLambertMaterial({ color: 0x3a2a22 });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU + 0.35, r = ARENA_R + 4 + (i % 2) * 1.5;
-      const t = new THREE.Group();
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 6), trunkMat); tr.position.y = 0.7; t.add(tr);
-      for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.5 - k * 0.35, 1.8, 7), treeMat); c.position.y = 1.8 + k * 0.9; t.add(c); }
+      if (Math.abs(angWrap(a - Math.PI)) < 0.35) continue; // keep the gate clear
+      const t = new THREE.Group(), mat = i % 3 === 0 ? bloom : pine;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 2.2, 6), trunkMat); tr.position.y = 1.1; tr.rotation.z = (i % 2 ? 0.12 : -0.12); t.add(tr);
+      for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(1.1 - k * 0.15, 8, 6), mat); c.scale.set(1.4, 0.55, 1.2); c.position.set((k - 1) * 0.6, 2.2 + k * 0.6, (k % 2) * 0.3); t.add(c); }
       t.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); t.scale.setScalar(1 + (i % 3) * 0.2); s.add(t);
     }
-    // lantern posts with glow
+    // stone lanterns around the edge and strings of red paper lanterns overhead
     this.lanterns = [];
-    const postMat = new THREE.MeshLambertMaterial({ color: 0x2b2433 });
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffcf6a });
+    const stone = new THREE.MeshLambertMaterial({ color: 0x77737a }), lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+    const redLamp = new THREE.MeshBasicMaterial({ color: 0xe0442a }), capMat = new THREE.MeshLambertMaterial({ color: 0x1b1612 });
+    const glow = (parent, y, color, size) => { if (!glowTex()) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.scale.set(size, size, 1); sp.position.y = y; parent.add(sp); this.lanterns.push(sp); };
     for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU, r = ARENA_R + 2.3;
+      const a = (i / 10) * TAU + 0.31, r = ARENA_R + 2.3;
       const g = new THREE.Group();
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3, 6), postMat); p.position.y = 1.5; g.add(p);
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.55, 8), lampMat); l.position.y = 3.15; g.add(l);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.3, 8), postMat); cap.position.y = 3.55; g.add(cap);
-      if (glowTex()) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffb14a, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-        sp.scale.set(3.2, 3.2, 1); sp.position.y = 3.15; g.add(sp); this.lanterns.push(sp); }
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 6), stone); base.position.y = 0.2; g.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.4, 6), stone); pole.position.y = 1.1; g.add(pole);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 0.75), lampMat); box.position.y = 2.1; g.add(box);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.55, 6), stone); roof.position.y = 2.65; g.add(roof);
+      glow(g, 2.1, 0xffb14a, 2.6);
       g.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); s.add(g);
+    }
+    for (let i = 0; i < 18; i++) { // paper lanterns hung on lines between the houses
+      const a = (i / 18) * TAU, r = ARENA_R + 3.6;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), redLamp); body.scale.set(1, 1.25, 1); g.add(body);
+      for (const y of [-0.5, 0.5]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 8), capMat); c.position.y = y; g.add(c); }
+      glow(g, 0, 0xff6a3a, 2.2);
+      g.position.set(Math.sin(a) * r, 5.2 + Math.sin(i * 1.3) * 0.3, Math.cos(a) * r); s.add(g);
     }
     // moon + stars
     const moon = new THREE.Mesh(new THREE.SphereGeometry(3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
@@ -1338,9 +1462,10 @@ class Actor {
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
     const diff = game.diff;
     this.mods = gearMods(isHero && game.gear ? game.gear[kind] : null);
-    this.maxHp = isHero ? Math.round(this.def.hp * this.mods.hp) : Math.round(this.def.hp * diff.hp);
+    this.lv = isHero ? clamp((game.levels && game.levels[kind]) | 0 || 1, 1, MAX_LV) : 1;
+    this.maxHp = isHero ? Math.round(this.def.hp * this.mods.hp * levelHp(this.lv)) : Math.round(this.def.hp * diff.hp);
     this.hp = this.maxHp;
-    this.atk = isHero ? this.def.atk * this.mods.atk : this.def.atk * diff.atk;
+    this.atk = isHero ? this.def.atk * this.mods.atk * levelAtk(this.lv) : this.def.atk * diff.atk;
     this.skillCd = isHero ? this.def.skillCd * this.mods.cd : 0;
     this.slowT = 0;
     this.radius = this.def.radius * (mdef.scale && !isHero ? Math.min(mdef.scale, 1.2) : 1);
@@ -1349,7 +1474,7 @@ class Actor {
     this.lock = 0; this.events = []; this.moveMul = 0; this.invuln = 0; this.stun = 0; this.dr = 0; this.drT = 0;
     this.shield = 0; this.shieldT = 0; this.taunt = 0; this.regen = 0; this.regenT = 0; this.flash = 0;
     this.cd = { atk: 0, skill: 0, roll: 0, special: 0 }; this.gauge = 0; this.combo = 0; this.comboT = 0;
-    this.input = { mx: 0, mz: 0, attack: false, skill: false, special: false, roll: false };
+    this.input = { mx: 0, mz: 0, attack: false, skill: false, special: false, roll: false, taps: 0 };
     this.stats = { dmg: 0, heal: 0, taken: 0, downs: 0, revives: 0 };
     this.revive = 0; this.isPlayer = false; this.ai = null; this.target = null; this.state = 'idle';
     this.heightY = this.model.height;
@@ -1403,6 +1528,7 @@ class Actor {
       if (this.lock <= 0) { this.events = []; this.state = 'idle'; }
     }
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
+    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) g.reviveTap(this); }
     for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
@@ -1855,6 +1981,7 @@ class HeroAI {
       if (dist(d.pos, a.pos) < 15 || role === 'healer') {
         this.reviving = true;
         this.moveTo(d.pos, 0.9);
+        if (dist(d.pos, a.pos) < 2.0) { this.tapT = (this.tapT || 0) - dt; if (this.tapT <= 0) { this.tapT = 0.19 + rnd() * 0.06; inp.taps++; } }
         if (a.kind === 'mint' && a.cd.skill <= 0 && dist(d.pos, a.pos) < 3) inp.skill = true;
         return;
       }
@@ -2124,7 +2251,7 @@ class BossAI extends EnemyAI {
         const c = g.spawnEnemy('kage', clamp(h.pos.x + Math.sin(ang) * 4, -16, 16), clamp(h.pos.z + Math.cos(ang) * 4, -16, 16));
         c.ai = new CloneAI(c); c.target = h;
       }
-      g.banner('カゲ大王が現れた！', 'warn');
+      g.banner('カゲ武者が現れた！', 'warn');
       a.act(null, 1.4, []);
     }
     if (p === 'warp') { // vanish and drop on a hero
@@ -2189,8 +2316,8 @@ class CloneAI extends EnemyAI {
 // ===== game core (simulation; runs without a DOM too) =====
 const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' } };
 const WAVES = [
-  { title: 'WAVE 1', sub: 'モヤッチの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
-  { title: 'WAVE 2', sub: 'ヒトツメの火の玉に注意', spawns: [['kemurin', 5], ['hitotsume', 3, 1.5], ['kemurin', 4, 8]] },
+  { title: 'WAVE 1', sub: 'ボンボリの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
+  { title: 'WAVE 2', sub: 'ヒトツガサの鬼火に注意', spawns: [['kemurin', 5], ['hitotsume', 3, 1.5], ['kemurin', 4, 8]] },
   { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 5, 1.5], ['hitotsume', 3, 6], ['dossun', 1, 12]] },
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
@@ -2251,7 +2378,7 @@ class Game {
     this.clear();
     if (typeof cfg === 'string') cfg = { leader: cfg, party: DEFAULT_PARTY.includes(cfg) ? DEFAULT_PARTY : [cfg, ...DEFAULT_PARTY.slice(1)] };
     const party = cfg.party.slice(0, 4), heroKind = cfg.leader || party[0];
-    this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
+    this.levels = opts.levels || {}; this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.time = 0; this.clock = 0; this.result = null; this.boss = null; this.hitstopT = 0; this.shakeV = 0; this.waveIdx = -1; this.pending = []; this.waveT = 2.2;
     party.forEach((k, i) => {
@@ -2312,7 +2439,8 @@ class Game {
       loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) ? 1 : 0);
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
-    this.result = { loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1));
+    this.result = { xp, loot, win, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     this.sfx(win ? 'win' : 'lose');
     Sound.music('calm');
@@ -2416,7 +2544,7 @@ class Game {
     if (t.isHero) {
       t.hp = 0; t.downed = true; t.revive = 0; t.stats.downs++; t.cancelAction(); t.stun = 0; t.taunt = 0; t.shield = 0; t.regenT = 0;
       t.anim.setLoop(null); t.anim.play('down'); this.sfx('down');
-      this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ 近くで助けよう', 'warn');
+      this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ そばで蘇生ボタンを連打', 'warn');
       if (this.heroes.every(h => !h.active)) this.later(1.2, [[0, () => this.finish(false)]]);
       return;
     }
@@ -2431,6 +2559,21 @@ class Game {
       for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
       this.banner('クラヤミ大王をたおした！', 'big');
     }
+  }
+  nearDowned(a, range = 2.2) {
+    if (!a || !a.active) return null;
+    let best = null, bd = range;
+    for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
+    return best;
+  }
+  reviveTap(a) {
+    const h = this.nearDowned(a); if (!h || this.state !== 'play') return false;
+    const zone = this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 1.5 : 1;
+    h.revive += 0.075 * a.mods.revive * zone; h.reviveT = 0.6;
+    if (a === this.players[0]) this.sfx('tap');
+    if (rnd() < 0.5) this.world.fx.rise(h.pos, 0xffe8a0, 2, 0.4, 0.6);
+    if (h.revive >= 1) this.reviveHero(h, 0.4, a);
+    return true;
   }
   reviveHero(h, frac, src) {
     h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.anim.action = null; h.anim.play('victory');
@@ -2464,12 +2607,9 @@ class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     for (const a of this.actors) a.update(dt);
     this.separate();
-    // revive by proximity
+    // revive gauge: filled by tapping the revive button next to a fallen ally, it drains when nobody taps
     if (this.state === 'play') for (const h of this.heroes) if (h.downed) {
-      let helpers = 0;
-      for (const o of this.heroes) if (o.active && dist(o.pos, h.pos) < 1.9) helpers += (this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 2 : 1) * o.mods.revive;
-      if (helpers) { h.revive += dt * helpers / 2.4; if (h.revive >= 1) { const helper = this.heroes.find(o => o.active && dist(o.pos, h.pos) < 1.9); this.reviveHero(h, 0.4, helper); } }
-      else h.revive = Math.max(0, h.revive - dt * 0.2);
+      if (h.reviveT > 0) h.reviveT -= dt; else h.revive = Math.max(0, h.revive - dt * 0.15);
     }
     // projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -2569,13 +2709,14 @@ Game.prototype.disableNet = function () { this.netLog = null; };
 // input sent by the friend: absolute stick + counters for button presses (so a dropped update loses nothing)
 Game.prototype.applyRemoteInput = function (inp) {
   const a = this.players[1]; if (!a || !inp) return;
-  const last = this._remoteLast || (this._remoteLast = { s: inp.s || 0, p: inp.p || 0, r: inp.r || 0, w: inp.w || 0 });
+  const last = this._remoteLast || (this._remoteLast = { s: inp.s || 0, p: inp.p || 0, r: inp.r || 0, w: inp.w || 0, v: inp.v || 0 });
   a.input.mx = clamp(+inp.mx || 0, -1, 1); a.input.mz = clamp(+inp.mz || 0, -1, 1); a.input.attack = !!inp.a;
   if ((inp.s | 0) > last.s) a.input.skill = true;
   if ((inp.p | 0) > last.p) a.input.special = true;
   if ((inp.r | 0) > last.r) a.input.roll = true;
   if ((inp.w | 0) > last.w) this.swapNext(1);
-  last.s = inp.s | 0; last.p = inp.p | 0; last.r = inp.r | 0; last.w = inp.w | 0;
+  if ((inp.v | 0) > last.v) a.input.taps += Math.min(6, (inp.v | 0) - last.v);
+  last.s = inp.s | 0; last.p = inp.p | 0; last.r = inp.r | 0; last.w = inp.w | 0; last.v = inp.v | 0;
 };
 Game.prototype.snapshot = function (gid, budget = 3700) {
   const me = this.players[1];
@@ -2852,7 +2993,7 @@ class Online {
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, in: null };
+    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, diff: this.diff, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, in: null };
     this.named.presence(p).catch(() => {});
   }
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
@@ -2901,9 +3042,10 @@ class Online {
     const party = [this.hero, gh];
     for (const k of [...this.app.party, ...HERO_ORDER]) if (party.length < 4 && !party.includes(k)) party.push(k);
     const gear = this.app.ui.gearFor(); gear[gh] = gearIn;
+    const levels = levelsMap(); levels[gh] = clamp(g.presence.lv | 0 || 1, 1, MAX_LV);
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
     $('online').classList.add('hide');
-    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh });
+    this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels });
     this.app.game.enableNet();
     this.guestSeenAt = performance.now();
   }
@@ -2961,8 +3103,9 @@ class Online {
       this.lastIn = now;
       const p = this.app.game.player, c = this.cnt;
       if (p) {
+        if (p.input.taps) { c.v = (c.v || 0) + Math.min(6, p.input.taps); p.input.taps = 0; }
         if (p.input.skill) { c.s++; p.input.skill = false; } if (p.input.special) { c.p++; p.input.special = false; } if (p.input.roll) { c.r++; p.input.roll = false; }
-        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt } }).catch(() => {});
+        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
       }
     }
   }
@@ -2990,20 +3133,33 @@ class UI {
   // ---------- menus ----------
   buildCards() {
     const best = store.get('best', {});
-    $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k];
-      return `<button class="card" data-k="${k}" style="--c:${h.color}"><b>${h.name}</b><i>${h.role}</i>${b ? `<span class="best">${b}</span>` : ''}<p>${h.desc}</p><div class="mv">スキル: ${h.skill}<br>必殺: ${h.special}</div><span class="ord"></span></button>`; }).join('');
+    $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k]; const [seal, rc] = ROLE_SEAL[h.role];
+      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="lv">Lv${levelOf(k).lv}</span><span class="ord"></span></button>`; }).join('');
     $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
     if (this.app.party) this.markCard();
   }
   markCard() {
     const A = this.app;
-    $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? 'リーダー' : 'メンバー'); });
+    $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.classList.toggle('focus', c.dataset.k === A.focus); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? '先頭' : '隊員'); });
+    this.renderInfo(A.focus);
     const slots = [0, 1, 2, 3].map(i => { const k = A.party[i]; if (!k) return `<button class="slot" disabled>あき</button>`; const h = HEROES[k];
       return `<button class="slot f ${i === 0 ? 'lead' : ''}" data-k="${k}" style="--c:${h.color}">${h.name}</button>`; }).join('');
     $('slots').innerHTML = slots;
     $('slots').querySelectorAll('.slot.f').forEach(s => s.addEventListener('click', () => { Sound.play('ui'); A.setLeader(s.dataset.k); }));
     const n = A.party.length, go = $('goPlay');
     go.disabled = n < 4; go.textContent = n < 4 ? `あと${4 - n}人` : '出発する';
+  }
+  renderInfo(k) {
+    const h = HEROES[k]; if (!h) return;
+    const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
+    const bar = (label, v) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i>`;
+    const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
+    $('heroInfo').style.setProperty('--rc', rc);
+    $('heroInfo').innerHTML = `<div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
+      <p class="desc">${h.desc}</p>
+      <div class="stats">${bar('体力', h.hp / 2000)}${bar('攻撃', h.atk / 62)}${bar('速さ', (h.spd - 4) / 3)}${bar('射程', h.rangeAI / 9.5)}</div>
+      <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
+      <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
   }
   // ---------- craft & equip ----------
   openCraft() { this.renderCraft(); $('craft').classList.remove('hide'); }
@@ -3141,6 +3297,7 @@ class UI {
     btn('bSp', () => { if (P()) P().input.special = true; });
     btn('bRoll', () => { if (P()) P().input.roll = true; });
     btn('bSwap', () => this.app.game.swapNext());
+    btn('bRev', () => { if (P()) P().input.taps++; });
     $('party').addEventListener('pointerdown', e => { const el = e.target.closest('.pm'); if (!el || this.app.mode !== 'play') return; e.preventDefault();
       const h = this.app.game.heroes.find(x => x.kind === el.id.slice(3)); if (h) this.app.game.swapTo(h); });
     // keyboard
@@ -3154,6 +3311,7 @@ class UI {
       if (e.code === 'KeyL' || e.code === 'KeyC') p.input.special = true;
       if (e.code === 'Space' || e.code === 'ShiftLeft') { p.input.roll = true; e.preventDefault(); }
       if (e.code === 'KeyQ' || e.code === 'Tab') { this.app.game.swapNext(); e.preventDefault(); }
+      if (e.code === 'KeyE') p.input.taps++;
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
     addEventListener('blur', () => { this.keys = {}; this.held.attack = false; });
@@ -3173,9 +3331,10 @@ class UI {
 
   // ---------- HUD ----------
   setupHUD(game) {
-    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}</span></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="dot">${h.def.name[0]}</div><div><div class="nm"><span>${h.def.name}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp i'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
+    this.revShown = null;
     $('bossbar').classList.add('hide');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -3204,6 +3363,8 @@ class UI {
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.def.skillCd).toFixed(3));
       $('bRoll').style.setProperty('--p', Math.max(0, p.cd.roll / 1.0).toFixed(3));
       $('bSwap').style.setProperty('--p', Math.max(0, game.swapCd / 1.2).toFixed(3));
+      const near = game.state === 'play' && !!game.nearDowned(p);
+      if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
     }
     const left = Math.max(0, TIME_LIMIT - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
@@ -3278,6 +3439,14 @@ class UI {
       $('result').classList.remove('hide');
       $('hud').classList.add('hide'); $('ctl').classList.add('hide');
     }, r.win ? 2200 : 1400);
+    const lvLines = [];
+    if (r.xp > 0 && Array.isArray(r.party)) {
+      const xp = store.get('xp', {});
+      for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + Math.min(400, r.xp | 0); const after = levelFromXp(xp[p.kind]).lv;
+        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${after > before ? ` <b>Lv${before}→Lv${after}</b>` : ''}</span>`); }
+      store.set('xp', xp); this.buildCards();
+    }
+    setTimeout(() => { $('resLv').innerHTML = lvLines.join(''); }, 0);
     if (r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
     if (r.win) {
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
@@ -3293,8 +3462,11 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
+  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot };
 }
+
+function levelOf(kind) { const xp = store.get('xp', {}); return levelFromXp(xp[kind] || 0); }
+function levelsMap() { const m = {}; for (const k of HERO_ORDER) m[k] = levelOf(k).lv; return m; }
 
 // ===== app: renderer, camera, loop =====
 class App {
@@ -3369,11 +3541,13 @@ class App {
   focusHero(k, quiet) {
     this.focus = k;
     for (const h of this.game.heroes) { h.anim.setLoop(h.kind === k ? 'wave' : (this.party.includes(h.kind) ? 'guard' : null)); if (h.kind === k && !quiet) h.anim.play('victory'); }
+    this.ui.markCard();
   }
   toggleHero(k) {
     const i = this.party.indexOf(k);
-    if (i >= 0 && this.focus === k) this.party.splice(i, 1);
-    else if (i < 0) { if (this.party.length >= 4) this.party.pop(); this.party.push(k); }
+    if (this.focus !== k) { this.focusHero(k); return; } // first tap shows the character
+    if (i >= 0) this.party.splice(i, 1);
+    else { if (this.party.length >= 4) this.party.pop(); this.party.push(k); }
     store.set('party', this.party);
     this.ui.markCard(); this.focusHero(k);
   }
@@ -3394,8 +3568,8 @@ class App {
     this.mode = 'play'; this.paused = false;
     $('pause').classList.add('hide'); $('result').classList.add('hide');
     if (this.party.length < 4) for (const k of HERO_ORDER) if (this.party.length < 4 && !this.party.includes(k)) this.party.push(k);
-    if (net) this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero });
-    else { this.game.disableNet(); this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor() }); }
+    if (net) this.game.start({ party: net.party, leader: net.leader }, net.diff, { gear: net.gear, guestHero: net.guestHero, levels: net.levels });
+    else { this.game.disableNet(); this.game.start({ party: this.party, leader: this.party[0] }, this.diff, { gear: this.ui.gearFor(), levels: levelsMap() }); }
     this.ui.show('play'); this.ui.setupHUD(this.game);
     this.camPos.set(this.game.player.pos.x, 30, this.game.player.pos.z + 26);
     Sound.music('calm');
@@ -3464,10 +3638,13 @@ class App {
     let target, pos;
     if (this.mode === 'select') {
       const h = this.game.heroes.find(h => h.kind === this.focus) || this.game.heroes[0];
-      target = new THREE.Vector3(h.pos.x, 1.0, h.pos.z);
-      pos = new THREE.Vector3(h.pos.x + Math.sin(t * 0.3) * 1.2, this.portrait ? 2.6 : 1.7, h.pos.z + (this.portrait ? 8.5 : 6.2));
-      target.y = this.portrait ? -0.6 : -0.2;
+      for (const o of this.game.actors) o.model.group.visible = o === h;
+      h.facing = Math.sin(t * 0.6) * 0.5;
+      // landscape: hero sits in the left half beside the roster; portrait: in the top area above it
+      target = new THREE.Vector3(h.pos.x + (this.portrait ? 0 : 1.15), this.portrait ? 0.15 : 0.85, h.pos.z);
+      pos = new THREE.Vector3(target.x, this.portrait ? 1.6 : 1.35, h.pos.z + (this.portrait ? 6.8 : 4.6));
     } else {
+      for (const o of this.game.actors) o.model.group.visible = true;
       target = new THREE.Vector3(0, 1.2, 0);
       const a = Math.sin(t * 0.15) * 0.35;
       pos = new THREE.Vector3(Math.sin(a) * 11, this.portrait ? 6 : 3.8, 2 + Math.cos(a) * (this.portrait ? 19 : 11.5));
