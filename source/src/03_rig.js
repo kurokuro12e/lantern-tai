@@ -159,10 +159,10 @@ function buildModelInner(def) {
   // torso: lofted from the crotch to the base of the neck (seat, waist, chest, sloped shoulders)
   const tY0 = wp[BI.hips].y - P.legR * 1.1, tY1 = wp[BI.neck].y + 0.03;
   {
-    const bp = st.bellyPatch, yH = wp[BI.hips].y;
-    const col = bp ? (v, i, geo) => { const t = geo.attributes.lt.getX(i), a = geo.attributes.la.getX(i), sn = Math.sin(a), cs = Math.cos(a);
-      return sn > 0 && gauss(cs / (bp.w ?? 0.55)) * gauss((t - (bp.t ?? 0.42)) / (bp.h ?? 0.26)) > 0.45 ? bp.c : C.body; } : C.body;
-    add(torsoGeo(tY0, tY1, P, st), col, torsoW);
+    const bp = st.bellyPatch;
+    add(torsoGeo(tY0, tY1, P, st), C.body, torsoW);
+    // a lighter belly as a thin shell with a clean oval edge
+    if (bp) add(torsoGeo(tY0, tY1, P, st, 1, 0, (t, cs, sn) => smoothstep(0.3, 0.6, (sn > 0 ? sn : 0) * gauss(cs / (bp.w ?? 0.55)) * gauss((t - (bp.t ?? 0.42)) / (bp.h ?? 0.26)))), bp.c, torsoW, null, 0);
     if (C.belt) add(new CylinderG(1, 1, 0.07, 16, 1), C.belt, rigid(BI.spine),
       trs([0, wp[BI.spine].y - 0.04, 0], null, [prof(torsoProfile(P, st), (wp[BI.spine].y - 0.04 - tY0) / (tY1 - tY0))[0] * 1.06, 1, prof(torsoProfile(P, st), (wp[BI.spine].y - 0.04 - tY0) / (tY1 - tY0))[1] * 1.08]));
   }
@@ -241,7 +241,7 @@ function buildModelInner(def) {
       const pts = [b, b.clone().add(_V3(0, h * 0.45, 0)).addScaledVector(o, h * (a.out ?? 0.18)), b.clone().add(_V3(0, h * 0.85, -h * (a.back ?? 0.1))).addScaledVector(o, h * (a.out ?? 0.18) * 1.5 + h * (a.curve ?? 0.1)), b.clone().add(_V3(0, h, -h * (a.back ?? 0.1) * 1.8)).addScaledVector(o, h * (a.curve ?? 0.1) * 2.2)];
       add(curveLoft(pts, t => (a.w ?? 0.16) * R * Math.pow(1 - t, 0.9), { n: 10, m: 8, cap0: 0 }), (v, i, geo) => a.c2 != null && geo.attributes.lt.getX(i) < 0.18 ? a.c2 : a.c, H); });
     if (a.t === 'nose2') { const s0 = surf([0, a.y ?? -0.06, 1], -0.06), L = (a.l ?? 0.8) * R, r0 = (a.r ?? 0.13) * R;
-      add(curveLoft([s0.p, s0.p.clone().add(_V3(0, L * 0.05, L * 0.5)), s0.p.clone().add(_V3(0, L * (a.up ?? 0.12), L))], t => r0 * (1 - 0.45 * t), { n: 8, m: 9, cap0: 0, cap1: r0 * 0.5 }), a.c, H); }
+      add(curveLoft([s0.p, s0.p.clone().add(_V3(0, L * 0.05, L * 0.5)), s0.p.clone().add(_V3(0, L * (a.up ?? 0.12), L))], t => r0 * (1 - 0.4 * t), { n: 10, m: 10, cap0: 0, cap1: r0 * 0.7 }), a.c, H, null, 0.45); }
     if (a.t === 'leaf') { // a little leaf on the head (a tanuki's shape-changing charm)
       const b = surf([0.12, 0.98, 0.1], -0.02).p, L = R * 0.7;
       const g = curveLoft([b, b.clone().add(_V3(L * 0.15, L * 0.35, -L * 0.05)), b.clone().add(_V3(L * 0.1, L * 0.75, -L * 0.25)), b.clone().add(_V3(-L * 0.05, L * 1.0, -L * 0.5))],
@@ -255,7 +255,11 @@ function buildModelInner(def) {
         const f = smoothstep(op - 0.3, op + 0.12, d.z - Math.max(0, -d.y - 0.1) * 0.4 + Math.max(0, d.y - 0.45) * 0.3); v.multiplyScalar(1 - f * 0.32); p2.setXYZ(i, hc.x + v.x, hc.y + v.y, hc.z + v.z); }
       g.computeVertexNormals(); add(g, a.c, H);
       if (a.rim) add(new TorusG(R * a.rim, R * 0.06, 8, 28), a.c2 ?? a.c, H, trs([hc.x, hc.y - R * 0.02, hc.z + R * 0.84], [-0.12, 0, 0], [1.02, 1.04, 0.7]));
-      if (a.pom) add(new SphereG(R * 0.22, 10, 8), a.pom, H, trs([hc.x, hc.y + R * 1.12, hc.z - R * 0.35]));
+      if (a.tail != null) { // the hood's soft tail droops down the back and ends in a pompom
+        const s2 = a.s ?? 1.2, pts = [_V3(0, 0.48, -0.55), _V3(0, 0.62, -1.08), _V3(0.04, 0.22, -1.3), _V3(0.1, -0.22, -1.22)].map(v => v.multiplyScalar(R * s2).add(hc));
+        add(curveLoft(pts, t => R * lerp(0.4, 0.14, Math.pow(t, 0.8)), { n: 12, m: 10, cap0: R * 0.2, cap1: R * 0.05 }), a.tail, H, null, 0.5);
+        if (a.pom) add(new SphereG(R * 0.24, 10, 8), a.pom, H, trs([pts[3].x, pts[3].y - R * 0.08, pts[3].z]));
+      } else if (a.pom) add(new SphereG(R * 0.22, 10, 8), a.pom, H, trs([hc.x, hc.y + R * 1.12, hc.z - R * 0.35]));
     }
   });
   (def.head || []).forEach(a => {
@@ -379,11 +383,13 @@ function buildModelInner(def) {
     if (a.t === 'happi') { // a festival jacket: follows the torso, open V collar with a trim, flared hem
       const bot = hp.y - (a.len ?? 0.13), top = wp[BI.neck].y + 0.02, y0 = tY0, H2 = tY1 - tY0;
       const ow = t => 0.04 + 0.4 * smoothstep(0.3, 1, t);
-      const g = loftGeo(24, 36, t => { const y = lerp(bot, top, t), [rx, rz] = torsoAt(y), fl = 1 + 0.18 * smoothstep(0.35, 0, t);
+      const jacket = trimW => loftGeo(24, 36, t => { const y = lerp(bot, top, t), [rx, rz] = torsoAt(y), fl = 1 + 0.18 * smoothstep(0.35, 0, t);
         return { c: _V3(0, y, 0.004), rx: rx * 1.09 * fl + 0.01, rz: rz * 1.12 * fl + 0.01,
-          k: (cs, sn) => { const dv = Math.abs(Math.atan2(sn, cs) - Math.PI / 2); return 1 - 0.13 * smoothstep(ow(t) + 0.07, ow(t) - 0.03, dv) + 0.025 * smoothstep(ow(t) + 0.3, ow(t) + 0.1, dv) * (dv > ow(t) ? 1 : 0); } }; }, { cap0: 0.001, cap1: 0.001 });
-      add(g, (v, i, geo) => { const t = geo.attributes.lt.getX(i), dv = Math.abs(geo.attributes.la.getX(i) - Math.PI / 2);
-        return a.trim != null && (dv < ow(t) + 0.24 || t < 0.06) ? a.trim : a.c; }, torsoW);
+          k: (cs, sn) => { const dv = Math.abs(Math.atan2(sn, cs) - Math.PI / 2); const base = 1 - 0.13 * smoothstep(ow(t) + 0.2, ow(t) - 0.12, dv);
+            return trimW ? base * lerp(0.95, 1.025, trimW(t, cs, sn)) : base; } }; }, { cap0: 0.001, cap1: 0.001, keep: trimW });
+      add(jacket(null), a.c, torsoW);
+      // the collar and hem trim: a thin band that rises out of the jacket with a smooth edge
+      if (a.trim != null) add(jacket((t, cs, sn) => { const dv = Math.abs(Math.atan2(sn, cs) - Math.PI / 2); return Math.max(smoothstep(ow(t) + 0.3, ow(t) + 0.18, dv) * smoothstep(ow(t) - 0.12, ow(t) - 0.02, dv), smoothstep(0.09, 0.04, t)); }), a.trim, torsoW, null, 0);
     }
     if (false) add(new CylinderG(P.bodyW * 1.0, P.bodyW * (a.flare || 1.9), a.h || (P.thigh + P.shin * 0.6), 16, 3, true), a.c,
       v => { const t = clamp((hp.y - v.y) / (a.h || (P.thigh + P.shin * 0.6)), 0, 1); return [BI.hips, 1 - t * 0.5, v.x > 0 ? BI.thighL : BI.thighR, t * 0.5]; },
@@ -431,7 +437,7 @@ function buildModelInner(def) {
     if (obj && pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
     if (obj) B[pr.bone].add(obj);
   });
-  return { group, mesh, outline, bones: B, P, mat, lean: def.lean || 0, gait: def.gait, height: (wp[BI.head].y + P.headR * 1.8) * scale };
+  return { group, mesh, outline, bones: B, P, mat, lean: def.lean || 0, gait: def.gait, idle: def.idle, height: (wp[BI.head].y + P.headR * 1.8) * scale };
 }
 
 const _propMats = {};
@@ -684,6 +690,25 @@ class Animator {
     P.earL = [-0.35 * runB + flop, 0, -flop * 0.6 + 0.04 * Math.sin(t * 1.3) * (1 - move)]; P.earR = [-0.35 * runB + flop, 0, flop * 0.6 - 0.04 * Math.sin(t * 1.3 + 1) * (1 - move)];
     P.rootY = rootY; P.rootRX = lean; P.rootRZ = waddle; P.hipX = shift;
     this.prevY = rootY;
+    // standing still: each character's own stance (weight on one leg, bent knees, head tilt, weapon held ready)
+    const I = this.m.idle, q = 1 - move;
+    if (I && q > 0.01) {
+      const w = I.weight || 0, br = Math.sin(t * 1.9) * 0.012;
+      const roll = 0.075 * w * q, kn = (I.knees || 0) * q, wide = (I.wide || 0) * q;
+      P.hips[2] += roll; P.hipX += 0.032 * Lm * w * q;
+      P.spine[2] -= roll * 0.8; P.chest[2] -= roll * 0.5;
+      for (const [s, sg] of [['L', 1], ['R', -1]]) {
+        const free = w !== 0 && (w > 0 ? s === 'R' : s === 'L'), fk = free ? (I.knee || 0) * q : 0;
+        const th = P['thigh' + s], sh = P['shin' + s], ft = P['foot' + s];
+        th[2] += -roll - 0.032 * w * q + sg * (wide - (I.narrow ? 0.03 * q : 0)); ft[2] -= sg * wide * 0.8;
+        th[0] += -kn * 0.5 - fk * 0.45; sh[0] += kn + fk; ft[0] += -kn * 0.5 - fk * 0.3 + (free ? 0.12 * q : 0);
+      }
+      P.rootY -= (M.thigh * (1 - Math.cos(kn * 0.5)) + M.shin * (1 - Math.cos(kn * 0.5))) + Lm * (1 - Math.cos(wide)) - br * 0.2;
+      if (I.head) for (let k = 0; k < 3; k++) P.head[k] += I.head[k] * q;
+      if (I.chest) for (let k = 0; k < 3; k++) P.chest[k] += I.chest[k] * q;
+      P.chest[0] += br;
+      for (const b of ['armR', 'foreR', 'armL', 'foreL']) if (I[b]) for (let k = 0; k < 3; k++) P[b][k] = lerp(P[b][k], I[b][k] + (b.startsWith('arm') ? br * 0.5 : 0), q);
+    }
   }
   // floating characters: no steps, a slow hover, legs dangling and trailing behind, arms out for balance
   float(dt, P) {
@@ -698,7 +723,8 @@ class Animator {
       P['fore' + s] = [-0.35 - Math.sin(t * 2.6 + o + 0.6) * 0.12, 0, 0];
     }
     P.chest = [0.04 * Math.sin(t * 2.6), 0, 0]; P.spine = [0, 0, 0];
-    P.head = [-lean * 0.8 + 0.06 * Math.sin(t * 2.6 + 0.5), 0, 0.06 * Math.sin(t * 1.3)];
+    const I = this.m.idle || {}, hq = 1 - mv;
+    P.head = [-lean * 0.8 + 0.06 * Math.sin(t * 2.6 + 0.5) + (I.head ? I.head[0] * hq : 0), I.head ? I.head[1] * hq : 0, 0.06 * Math.sin(t * 1.3) + (I.head ? I.head[2] * hq : 0)];
     const ey = this.spring('ear', P.rootY, dt, 50, 6);
     P.earL = [(P.rootY - ey) * 8, 0, 0]; P.earR = P.earL.slice();
     P.tail = [0.3, Math.sin(t * 2) * 0.4, 0]; P.tailTip = [0.3, Math.sin(t * 2 - 1) * 0.5, 0];

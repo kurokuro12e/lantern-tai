@@ -19,7 +19,7 @@ function loftGeo(n, m, sample, opts = {}) {
   n = Math.max(3, Math.round(n * (opts.fixed ? 1 : DETAIL_NOW))); m = Math.max(5, Math.round(m * (opts.fixed ? 1 : DETAIL_NOW)));
   const fwd = opts.fwd || _V3(0, 0, 1), side0 = opts.side || _V3(1, 0, 0);
   const R = []; for (let i = 0; i <= n; i++) R.push(sample(i / n));
-  const N = (n + 1) * m + 2, pos = new Float32Array(N * 3), lt = new Float32Array(N), la = new Float32Array(N);
+  const N = (n + 1) * m + 2, pos = new Float32Array(N * 3), lt = new Float32Array(N), la = new Float32Array(N), kw = opts.keep ? new Float32Array(N) : null;
   const T = new THREE.Vector3(), S = new THREE.Vector3(), F = new THREE.Vector3(), Fp = new THREE.Vector3(), ends = [];
   for (let i = 0; i <= n; i++) {
     const r = R[i], a = R[Math.max(0, i - 1)].c, b = R[Math.min(n, i + 1)].c;
@@ -35,7 +35,7 @@ function loftGeo(n, m, sample, opts = {}) {
       pos[o * 3] = r.c.x + (S.x * cs * r.rx + F.x * sn * r.rz) * k;
       pos[o * 3 + 1] = r.c.y + (S.y * cs * r.rx + F.y * sn * r.rz) * k;
       pos[o * 3 + 2] = r.c.z + (S.z * cs * r.rx + F.z * sn * r.rz) * k;
-      lt[o] = i / n; la[o] = th;
+      lt[o] = i / n; la[o] = th; if (kw) kw[o] = opts.keep(i / n, cs, sn);
     }
     if (i === 0 || i === n) ends.push(T.clone());
   }
@@ -48,13 +48,14 @@ function loftGeo(n, m, sample, opts = {}) {
     idx.push(a, c, b, b, c, d);
   }
   for (let j = 0; j < m; j++) { idx.push(N - 2, j, (j + 1) % m); idx.push(N - 1, n * m + (j + 1) % m, n * m + j); }
+  if (kw) { const keep = []; for (let q = 0; q < idx.length; q += 3) if (kw[idx[q]] > 0.01 || kw[idx[q + 1]] > 0.01 || kw[idx[q + 2]] > 0.01) keep.push(idx[q], idx[q + 1], idx[q + 2]); idx.length = 0; idx.push(...keep); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('lt', new THREE.BufferAttribute(lt, 1)); g.setAttribute('la', new THREE.BufferAttribute(la, 1));
   g.setIndex(idx); g.computeVertexNormals();
   // make sure the faces point outward
   const mi = Math.floor(n / 2) * m, nr = g.attributes.normal, c0 = R[Math.floor(n / 2)].c;
-  let dot = 0; for (let j = 0; j < m; j++) { const o = mi + j; dot += (pos[o * 3] - c0.x) * nr.getX(o) + (pos[o * 3 + 1] - c0.y) * nr.getY(o) + (pos[o * 3 + 2] - c0.z) * nr.getZ(o); }
+  let dot = 0; for (let j = 0; j < m; j++) { const o = mi + j; if (kw && kw[o] <= 0.01) continue; dot += (pos[o * 3] - c0.x) * nr.getX(o) + (pos[o * 3 + 1] - c0.y) * nr.getY(o) + (pos[o * 3 + 2] - c0.z) * nr.getZ(o); }
   if (dot < 0) { const ia = g.index.array; for (let q = 0; q < ia.length; q += 3) { const t = ia[q + 1]; ia[q + 1] = ia[q + 2]; ia[q + 2] = t; } g.computeVertexNormals(); }
   return g;
 }
@@ -76,12 +77,12 @@ function legGeo(top, knee, ankle, R, st) {
   const keys = kind === 'paw' ? [[0, 1.5, 1.45], [ku * 0.45, 1.42, 1.38], [ku * 0.92, 0.9, 0.95], [ku + (1 - ku) * 0.18, 0.95, 1.05], [0.9, 0.62, 0.66], [1, 0.58, 0.6]]
     : kind === 'stub' ? [[0, 1.35, 1.3], [ku, 1.0, 1.0], [0.85, 0.85, 0.86], [1, 0.72, 0.74]]
     : kind === 'heavy' ? [[0, 1.45, 1.4], [ku * 0.4, 1.38, 1.32], [ku * 0.95, 0.95, 0.95], [ku + (1 - ku) * 0.25, 1.12, 1.12], [0.88, 0.72, 0.74], [1, 0.66, 0.68]]
-    : [[0, 1.32, 1.25], [ku * 0.35, 1.2, 1.16], [ku * 0.85, 0.9, 0.92], [ku, 0.8, 0.84], [ku + (1 - ku) * 0.22, 0.92, 0.98], [ku + (1 - ku) * 0.55, 0.76, 0.76], [0.93, 0.56, 0.58], [1, 0.54, 0.56]];
+    : [[0, 1.32, 1.25], [ku * 0.35, 1.2, 1.16], [ku * 0.85, 0.88, 0.9], [ku, 0.78, 0.82], [ku + (1 - ku) * 0.24, 0.98, 1.06], [ku + (1 - ku) * 0.55, 0.74, 0.74], [0.9, 0.5, 0.52], [1, 0.48, 0.52]];
   const at = t => t < ku ? top.clone().lerp(knee, t / ku) : knee.clone().lerp(ankle, (t - ku) / (1 - ku));
   const g = loftGeo(14, 12, t => {
     const [rx, rz] = prof(keys, t);
     const calf = gauss((t - (ku + (1 - ku) * 0.25)) / 0.12), cap = gauss((t - ku) / 0.05), quad = gauss((t - ku * 0.45) / 0.2);
-    return { c: at(t), rx: rx * R, rz: rz * R, k: (cs, sn) => 1 + (sn < 0 ? -sn * calf * (kind === 'stub' ? 0.05 : 0.2) : sn * (cap * 0.12 + quad * 0.07)) + (st.outer || 0) * cs * quad };
+    return { c: at(t), rx: rx * R, rz: rz * R, k: (cs, sn) => 1 + (sn < 0 ? -sn * calf * (kind === 'stub' ? 0.05 : 0.32) : sn * (cap * 0.12 + quad * 0.07)) + (st.outer || 0) * cs * quad + 0.06 * calf * Math.abs(cs) };
   }, { cap1: R * 0.3, cap0: R * 0.6 });
   return { g, ku };
 }
@@ -176,14 +177,14 @@ function torsoProfile(P, st) {
   return [[0, hipHalf * 0.55, bd * 0.55], [0.1, hipHalf * 0.95, bd * 0.95], [0.22, hipHalf, bd], [0.42, bw * waist, bd * 0.9 * (st.belly ? 1.12 : 1)],
     [0.66, bw * chest, bd * 1.02], [0.82, sh, bd * 0.9], [0.93, sh * 0.72, bd * 0.7], [1, P.armR * 1.25, P.armR * 1.15]];
 }
-function torsoGeo(y0, y1, P, st, grow = 1, z0 = 0) {
+function torsoGeo(y0, y1, P, st, grow = 1, z0 = 0, shell) {
   const keys = torsoProfile(P, st), h = y1 - y0;
   return loftGeo(16, 16, t => {
     const [rx, rz] = prof(keys, t);
     const pec = gauss((t - 0.68) / 0.1) * (st.pec || 0), belly = gauss((t - 0.38) / 0.16) * (st.belly || 0), seat = gauss((t - 0.15) / 0.1) * 0.08;
     return { c: _V3(0, y0 + t * h, z0 + (st.sway ?? 0.02) * Math.sin(t * Math.PI)), rx: rx * grow, rz: rz * grow,
-      k: (cs, sn) => 1 + (sn > 0 ? sn * (pec + belly) : -sn * (seat - (st.flatBack ?? 0.06))) };
-  }, { side: _V3(1, 0, 0), cap0: P.legR * 0.4, cap1: 0.01 });
+      k: (cs, sn) => (1 + (sn > 0 ? sn * (pec + belly) : -sn * (seat - (st.flatBack ?? 0.06)))) * (shell ? lerp(0.96, 1.018, shell(t, cs, sn)) : 1) };
+  }, { side: _V3(1, 0, 0), cap0: P.legR * 0.4, cap1: 0.01, keep: shell });
 }
 
 // ----- head -----
@@ -198,7 +199,8 @@ function headShape(d, F) {
   const crown = 1 + (F.crown ?? 0.04) * smoothstep(0.1, 0.9, y);
   const back = 1 - (F.flatBack ?? 0.04) * smoothstep(0.3, 0.95, -z);
   const temple = 1 - (F.temple ?? 0.03) * gauss((Math.abs(x) - 0.85) / 0.2) * gauss((y - 0.15) / 0.25) * front;
-  let px = x * (F.w ?? 1) * jaw * crown * temple * (1 + cheek), py = y * (F.h ?? 0.95) * crown, pz = z * (F.d ?? 0.96) * back * (1 + chin + brow);
+  const cbone = (F.cheekbone ?? 0) * gauss((Math.abs(x) - 0.74) / 0.2) * gauss((y + 0.04) / 0.17) * front;
+  let px = x * (F.w ?? 1) * jaw * crown * temple * (1 + cheek + cbone), py = y * (F.h ?? 0.95) * crown, pz = z * (F.d ?? 0.96) * back * (1 + chin + brow);
   // square jaw (oni, generals): keep the lower face wide and flat at the front
   if (F.square) { const sq = F.square * low * front; px = px * (1 + sq * 0.6); pz += sq * 0.08; }
   const M = F.muzzle;
