@@ -417,6 +417,23 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 @keyframes biTx{0%,10%{opacity:0;transform:translateX(30%) scale(1.3)}22%{opacity:1;transform:translateX(0) scale(1)}80%{opacity:1;transform:scale(1.03)}100%{opacity:0;transform:scale(1.08)}}
 @media (orientation:portrait){ .info .stage{min-height:150px} }
 @media (orientation:landscape){ #title{align-items:flex-start} .titlebtns{position:absolute;right:calc(20px + var(--sar));bottom:calc(12px + var(--sab));margin:0} .titlebtns .note{display:none} .logo{margin-top:0} }
+
+/* title spacing: the record badge keeps its own row; small messages on menus sit below the logo; the wave banner is shorter and higher */
+.logo{margin-top:calc(42px + 1vh)}
+#banner{top:27%;font-size:clamp(22px,5.4vw,36px);padding:6px 0}
+#banner.small{top:20%}
+@media (orientation:landscape){
+  .logo{margin-top:30px}.logo h1{font-size:clamp(46px,9.5vh,84px)}
+  #banner{top:20%}
+  #banner.small.menu{top:auto;bottom:calc(14px + var(--sab));left:0;right:42%}
+}
+@media (orientation:portrait){ #banner.small.menu{top:calc(23% + 12px)} }
+@media (max-width:340px) and (orientation:portrait){ #party{width:40vw} }
+@media (max-height:360px) and (orientation:landscape){ .titlebtns{gap:6px}.titlebtns .big{min-width:150px;min-height:40px;font-size:18px;padding-top:2px}.crest{width:50px;font-size:9px}.crest i{width:36px;height:36px;font-size:17px}
+  #banner.small.menu{right:58%;font-size:15px} }
+.pm .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:340px){ .pm .nm small{display:none}.crests{gap:3px}.crest{width:52px} }
+@media (max-width:340px){ .logo h1{font-size:46px}.crest{width:56px}.crest i{width:40px;height:40px}.big{min-width:170px} }
 @media (prefers-reduced-motion:reduce){.seal,#bSp.ready .ico,#bSp.ready .flame,.ab.rdy,#banner.on{animation:none}}
 </style>
 </head>
@@ -11635,8 +11652,8 @@ class UI {
   floatText(x, y, z, text, kind) { this.dmgNumber(x, y, z, text, kind || 'buff'); }
   banner(text, kind) {
     const b = $('banner'); b.textContent = text;
-    b.className = 'on ' + (kind === 'warn' ? 'warn small' : kind === 'big' ? '' : kind || '');
-    this.bannerT = kind === 'warn' ? 1.6 : 2.0;
+    b.className = 'on ' + (kind === 'warn' ? 'warn small' : kind === 'big' ? '' : kind || '') + (this.app.mode === 'title' || this.app.mode === 'select' ? ' menu' : '');
+    this.bannerT = kind === 'warn' ? 1.6 : kind === 'small' ? 2.0 : 1.5; // the wave banner is short, so the fight is seen
   }
   cutIn(a) {
     const c = $('cutin'); c.style.setProperty('--c', a.def.color);

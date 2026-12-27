@@ -507,8 +507,8 @@ class UI {
   floatText(x, y, z, text, kind) { this.dmgNumber(x, y, z, text, kind || 'buff'); }
   banner(text, kind) {
     const b = $('banner'); b.textContent = text;
-    b.className = 'on ' + (kind === 'warn' ? 'warn small' : kind === 'big' ? '' : kind || '');
-    this.bannerT = kind === 'warn' ? 1.6 : 2.0;
+    b.className = 'on ' + (kind === 'warn' ? 'warn small' : kind === 'big' ? '' : kind || '') + (this.app.mode === 'title' || this.app.mode === 'select' ? ' menu' : '');
+    this.bannerT = kind === 'warn' ? 1.6 : kind === 'small' ? 2.0 : 1.5; // the wave banner is short, so the fight is seen
   }
   cutIn(a) {
     const c = $('cutin'); c.style.setProperty('--c', a.def.color);
