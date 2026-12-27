@@ -54,7 +54,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
   const recent = (this.netLog || []).filter(e => this.time - e[1] < 0.6);
   const seenSfx = new Set();
   for (let i = recent.length - 1; i >= 0; i--) { const e = recent[i]; if (e[2] === 's') { if (seenSfx.has(e[3])) continue; seenSfx.add(e[3]); } s.e.unshift([e[0], ...e.slice(2)]); }
-  const projs = this.projectiles.slice(-28).map(p => [p.id, q10(p.pos.x), q10(p.pos.y), q10(p.pos.z), p.color, Math.round((p.size || 0.25) * 100)]);
+  const projs = this.projectiles.slice(-28).map(p => [p.id, q10(p.pos.x), q10(p.pos.y), q10(p.pos.z), p.color, Math.round((p.size || 0.25) * 100), Shots.styleIndex(p.style), Math.round(p.ang * 20), Math.round(p.radius * 100)]);
   s.p = projs;
   let txt = JSON.stringify(s);
   while (txt.length > budget && (s.e.length > 4 || s.p.length > 6)) {
@@ -67,7 +67,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
 // ---------- friend side: a puppet world that follows the host ----------
 class MirrorGame extends Game {
   constructor(opts) { super(opts); this.byId = new Map(); this.teleById = new Map(); this.projById = new Map(); this.zoneById = new Map(); this.lastSeq = 0; this.gid = null; this.swapCds = [0, 0]; this.lastSnapAt = 0; }
-  reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) this.world.scene.remove(p.mesh); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
+  reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) Shots.release(p.shape); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
@@ -129,12 +129,13 @@ class MirrorGame extends Game {
     // projectiles
     const pseen = new Set();
     for (const r of s.p || []) {
-      const [id, x, y, z, color, size] = r; pseen.add(id);
+      const [id, x, y, z, color, size, st = 0, aq = 0, rad = 35] = r; pseen.add(id);
       let p = this.projById.get(id);
-      if (!p) { const mesh = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color })); mesh.scale.setScalar(size / 100); mesh.position.set(x / 10, y / 10, z / 10); this.world.scene.add(mesh); p = { mesh, color, vx: 0, vz: 0 }; this.projById.set(id, p); }
-      p.tx = x / 10; p.ty = y / 10; p.tz = z / 10;
+      if (!p) { const style = Shots.styleAt(st), shape = Shots.make(style, rad / 100, size / 100, color); shape.root.position.set(x / 10, y / 10, z / 10); this.world.scene.add(shape.root);
+        p = { mesh: shape.root, shape, style, color, ang: aq / 20 }; this.projById.set(id, p); Shots.update(shape, 0, p.ang, y / 10); Shots.launch(this.world.fx, style, shape.root.position, p.ang, color, false); }
+      p.tx = x / 10; p.ty = y / 10; p.tz = z / 10; p.ang = aq / 20;
     }
-    for (const [id, p] of this.projById) if (!pseen.has(id)) { this.world.scene.remove(p.mesh); p.mesh.material.dispose(); this.projById.delete(id); }
+    for (const [id, p] of this.projById) if (!pseen.has(id)) { Shots.fizzle(this.world.fx, p.style, p.mesh.position, p.color); Shots.release(p.shape); this.projById.delete(id); }
     // zones
     const zseen = new Set();
     for (const r of s.z || []) {
@@ -163,6 +164,7 @@ class MirrorGame extends Game {
     if (t === 'r') fx.ring({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10, e[8] / 10);
     if (t === 'l') fx.slash({ x: e[2] / 10, z: e[3] / 10 }, e[4] / 100, e[5], e[6] / 10, false, e[7] / 10);
     if (t === 'p') fx.pillar({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10);
+    if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, 'feather', false);
   }
   mirrorStep(dt) {
     this.time += dt;
@@ -180,8 +182,9 @@ class MirrorGame extends Game {
     for (const p of this.projById.values()) {
       if (p.tx === undefined) continue;
       p.mesh.position.x = lerp(p.mesh.position.x, p.tx, k); p.mesh.position.y = lerp(p.mesh.position.y, p.ty, k); p.mesh.position.z = lerp(p.mesh.position.z, p.tz, k);
-      if (rnd() < 0.6) this.world.fx.small.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, 0, 0.3, 0, p.color, 0.3);
+      Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
     }
+    Shots.tick(dt);
     for (const tl of this.teleById.values()) if (!tl.done) { tl.t += dt; if (tl.t < tl.delay) tl.update(0); }
     for (const z of this.zoneById.values()) { z.mesh.material.opacity = 0.18 + 0.08 * Math.sin(this.time * 6); if (rnd() < 0.5) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; this.world.fx.small.emit(z.x + Math.sin(a) * r, 0.1, z.z + Math.cos(a) * r, 0, 1.6, 0, z.color, 0.8); } }
     this.world.update(dt, this.time);

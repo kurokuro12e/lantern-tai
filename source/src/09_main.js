@@ -358,12 +358,13 @@ async function loadBodies(app) {
     } catch (e) { /* keep the procedural body */ }
   }));
   if (n && app) app.refreshModels();
+  window.__bodies = Object.keys(TEX_BODIES); // for the test harness
   return n;
 }
 
 // ---------- boot ----------
 try {
-  const app = window.__app = new App(); window.__accounts = Accounts; window.__sound = Sound;
+  const app = window.__app = new App(); window.__accounts = Accounts; window.__sound = Sound; window.__kit = HeroKit;
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});

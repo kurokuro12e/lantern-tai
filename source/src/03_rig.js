@@ -133,7 +133,7 @@ class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) {
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
 // textured bodies: game kind -> character file (bodies arrive from loadBodies; slow phones keep the procedural ones)
-const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern' };
+const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern', mint: 'kappa', sora: 'tengu' };
 function buildModel(def) {
   const tb = TEX_BODIES[def.id];
   if (tb && !def.noGlb && typeof CHARACTERS !== 'undefined') {
@@ -141,7 +141,7 @@ function buildModel(def) {
     m.textured = true;
     // equipped weapons and charms still show in hand (the picture has none of its own)
     // a character with claws (the fox) carries an equipped weapon at the hip instead of in the hand
-    const atHip = c.weaponAtHip ?? TEX_KINDS[def.id] === 'fox';
+    const atHip = c.weaponAtHip ?? ['fox', 'kappa', 'tengu'].includes(TEX_KINDS[def.id]); // claws, or hands the picture keeps busy (the dish water, the feather fan)
     (def.props || []).forEach(pr => { if (!pr.gear) return; const hand = pr.bone === 'handR' || pr.bone === 'handL', bone = atHip && hand ? 'hips' : pr.bone; if (!m.bones[bone]) return;
       const obj = makeProp(pr, m.P); if (!obj) return; if (pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
       if (atHip && hand) { obj.position.set(pr.bone === 'handR' ? -0.24 : 0.24, -0.02, -0.04); obj.rotation.set(Math.PI * 0.82, 0, pr.bone === 'handR' ? 0.12 : -0.12); }

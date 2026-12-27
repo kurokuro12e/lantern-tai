@@ -6401,7 +6401,7 @@ var MeshoptDecoder = (function() {
 
 return { GLTFLoader, MeshoptDecoder };
 })();
-const GLB_KINDS = ["donbee","fox","lantern"];
+const GLB_KINDS = ["donbee","fox","kappa","lantern","tengu"];
 // ===== util =====
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -6682,7 +6682,7 @@ class CapsuleG extends THREE.CapsuleGeometry { constructor(r, l, cs, rs, ...a) {
 class TorusG extends THREE.TorusGeometry { constructor(r, t, rs, ts, ...a) { super(r, t, _seg(rs ?? 12, 3), _seg(ts ?? 48, 6), ...a); } }
 const GLB_BODIES = {};
 // textured bodies: game kind -> character file (bodies arrive from loadBodies; slow phones keep the procedural ones)
-const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern' };
+const TEX_BODIES = {}, TEX_KINDS = { akari: 'fox', iwao: 'donbee', yabure: 'lantern', mint: 'kappa', sora: 'tengu' };
 function buildModel(def) {
   const tb = TEX_BODIES[def.id];
   if (tb && !def.noGlb && typeof CHARACTERS !== 'undefined') {
@@ -6690,7 +6690,7 @@ function buildModel(def) {
     m.textured = true;
     // equipped weapons and charms still show in hand (the picture has none of its own)
     // a character with claws (the fox) carries an equipped weapon at the hip instead of in the hand
-    const atHip = c.weaponAtHip ?? TEX_KINDS[def.id] === 'fox';
+    const atHip = c.weaponAtHip ?? ['fox', 'kappa', 'tengu'].includes(TEX_KINDS[def.id]); // claws, or hands the picture keeps busy (the dish water, the feather fan)
     (def.props || []).forEach(pr => { if (!pr.gear) return; const hand = pr.bone === 'handR' || pr.bone === 'handL', bone = atHip && hand ? 'hips' : pr.bone; if (!m.bones[bone]) return;
       const obj = makeProp(pr, m.P); if (!obj) return; if (pr.s && !['claw', 'flame'].includes(pr.t)) obj.scale.multiplyScalar(pr.s);
       if (atHip && hand) { obj.position.set(pr.bone === 'handR' ? -0.24 : 0.24, -0.02, -0.04); obj.rotation.set(Math.PI * 0.82, 0, pr.bone === 'handR' ? 0.12 : -0.12); }
@@ -7714,6 +7714,8 @@ class SoftParts {
       const kb = fan ? (j[0] * fy - j[1] * fx) * 0.45 * G : (back ? j[0] * 0.5 : j[0] * -0.55) * G - dy * (c.turn ?? 1) * (back ? 5 : 2.2);
       const ta = back ? drag * (c.lift ?? 0.5) : drag;
       const st = c.stretch && pose[c.stretch] ? 1 + pose[c.stretch][0] : 1; // a pose can make a chain longer, e.g. the tongue in an attack
+      // level: how much a hanging part keeps pointing at the ground when the arm or the head it hangs from tilts (0 to 1)
+      const lev = [[0, 0], [0, 0], [0, 0]]; if (c.level) { const m = this.M.elements, la = Math.max(-1.9, Math.min(1.9, Math.atan2(m[9], m[5]))) * c.level, lb = -Math.asin(Math.max(-1, Math.min(1, m[1]))) * c.level; if (nb > 1) { lev[0] = [la * 0.62, lb * 0.62]; lev[1] = [la * 0.38, lb * 0.38]; } else lev[0] = [la, lb]; }
       o.bones.forEach((b, i) => {
         if (c.stretch && i) b.position.copy(o.len[i]).multiplyScalar(st);
         const s = o.s[i], f = i / Math.max(1, o.bones.length - 1), K = K0 * (1 - 0.55 * f), D = D0 * (1 - 0.25 * f), pa = i ? o.s[i - 1][0] : 0, pb = i ? o.s[i - 1][2] : 0, tA = ta / o.bones.length * 1.6 + pa * 0.45, tB = pb * 0.45;
@@ -7721,8 +7723,9 @@ class SoftParts {
         for (let k = 0; k < n; k++) { s[1] += ((tA - s[0]) * K - s[1] * D) * h; s[0] += s[1] * h; s[3] += ((tB - s[2]) * K - s[3] * D) * h; s[2] += s[3] * h; }
         s[0] = Math.max(-L, Math.min(L, s[0])); s[2] = Math.max(-L, Math.min(L, s[2]));
         const ph = this.t * (w.speed ?? 1.8) + (w.phase || 0) - i * (w.lag ?? 0.7), r = pose[b.name] || [0, 0, 0], a = s[0] + (w.pitch || 0) * Math.sin(ph) * (0.6 + 0.6 * f), e = s[2] + (w.side || 0) * Math.sin(ph * 0.83 + 1.1) * (0.6 + 0.6 * f);
+        const lv = i < 2 ? lev[i] : lev[2];
         if (fan) { const q = a + pv[0] / nb * (0.7 + 0.6 * f); b.rotation.set(-q * fy, q * fx, e + pv[1] / nb * (fx < 0 ? -1 : 1)); }
-        else if (back) b.rotation.set(r[0] + a, r[1] + e, r[2]); else b.rotation.set(r[0] + a, r[1], r[2] + e);
+        else if (back) b.rotation.set(r[0] + a, r[1] + e, r[2]); else b.rotation.set(r[0] + a + lv[0], r[1], r[2] + e + lv[1]);
       });
     }
     const o = this.belly; if (o) {
@@ -7883,16 +7886,130 @@ const FOX_ANIMS = {
     [0.5, { armR: [-1.08, 0, 0.35], foreR: [-1.95, 0, 0], armL: [0.1, 0, 0.28], foreL: [-0.5, 0, 0], chest: [-0.14, -0.15, 0], head: [-0.18, 0.2, 0.06], rootY: 0.015, tails: [-0.05, 0.4] }],
     [1, { armR: [-1.0, 0, 0.35], foreR: [-1.9, 0, 0], armL: [0.1, 0, 0.25], foreL: [-0.5, 0, 0], chest: [-0.1, -0.15, 0], head: [-0.12, 0.2, 0.06], tails: [-0.15, 0.25] }]] },
 };
+// river kappa healer: short steps, a big head and a heavy shell; the box, the flask and the sash swing from the belt
+const KAPPA = {
+  P: { thigh: 0.167, shin: 0.163, foot: [0.12, 0.08, 0.2], torso: 0.36, neck: 0.05, headR: 0.3, handR: 0.07, upper: 0.21, fore: 0.189, shoulderW: 0.2, bodyW: 0.2, bodyD: 0.18 },
+  scale: 1, height: 1.42, outline: 0.009, lean: 0.04,
+  gait: { stride: 1.7, cadence: 1.12, bounce: 1.35, waddle: 0.1, arm: 0.8, sway: 1.2 },
+  idle: { weight: 0.35, knee: 0.1, wide: 0.0, head: [0.03, 0.05, 0.09], chest: [0.03, 0, 0], armR: [-0.35, 0, 0.12], foreR: [-0.75, 0, 0.1], armL: [-0.12, 0, -0.1], foreL: [-0.35, 0, 0] },
+  clips: { idle: { dur: 3.2, loop: true, blend: 0.8 }, walk: { speed: 1.5, gait: true, loop: true }, run: { speed: 6.0, gait: true, loop: true }, cast: { action: 'cast' }, pray: { action: 'pray' }, roll: { action: 'roll' }, hit: { action: 'hit' }, victory: { setLoop: 'victory' }, stun: { setLoop: 'stun' }, down: { action: 'down' } },
+  soft: { chains: [
+    { bones: ['box'], stiff: 62, damp: 4.6, gain: 0.8, drag: 0.02, limit: 0.42, wave: { pitch: 0.012, side: 0.02, speed: 1.5 } },
+    { bones: ['flask'], stiff: 74, damp: 4.4, gain: 0.9, drag: 0.02, limit: 0.42, wave: { pitch: 0.015, side: 0.025, speed: 1.9, phase: 1.3 } },
+    { bones: ['sash'], stiff: 50, damp: 4.2, gain: 1, drag: 0.03, limit: 0.6, wave: { pitch: 0.02, side: 0.04, speed: 1.7, phase: 2.2 } },
+    { bones: ['hairL'], stiff: 80, damp: 6, gain: 0.7, drag: 0.035, limit: 0.35, wave: { pitch: 0.03, side: 0.03, speed: 1.4 } },
+    { bones: ['hairR'], stiff: 72, damp: 6, gain: 0.7, drag: 0.035, limit: 0.35, wave: { pitch: 0.035, side: 0.04, speed: 1.3, phase: 1 } },
+    { bones: ['hemL'], stiff: 90, damp: 7, gain: 0.7, drag: 0.03, limit: 0.35 }, { bones: ['hemR'], stiff: 90, damp: 7, gain: 0.7, drag: 0.03, limit: 0.35 }, { bones: ['hemB'], stiff: 70, damp: 6, gain: 0.8, drag: 0.04, limit: 0.4 } ] },
+};
+const KAPPA_ANIMS = {
+  // lifts water from the dish with the right hand and flicks it at the target
+  cast: { dur: 0.42, keys: [
+    [0, { armR: [-1.6, 0, -0.55], foreR: [-1.45, 0, 0], armL: [-0.5, 0, 0.1], foreL: [-0.9, 0, 0], chest: [-0.08, 0.4, 0], spine: [-0.04, 0.15, 0], head: [-0.05, -0.4, 0.05], rootRX: -0.05, rootY: 0.01 }],
+    [0.34, { armR: [-1.5, 0, 0.32], foreR: [-0.08, 0, 0], handR: [-0.45, 0, 0], armL: [0.45, 0, 0.3], foreL: [-0.7, 0, 0], chest: [0.1, -0.45, 0], spine: [0.06, -0.2, 0], head: [-0.12, 0.5, -0.05], rootRX: 0.14, rootY: 0.05, thighL: [-0.55, 0, 0.06], shinL: [0.5, 0, 0], thighR: [0.35, 0, -0.06], shinR: [0.35, 0, 0] }],
+    [0.62, { armR: [-1.35, 0, 0.3], foreR: [-0.2, 0, 0], handR: [0.25, 0, 0], armL: [0.35, 0, 0.3], foreL: [-0.7, 0, 0], chest: [0.08, -0.35, 0], spine: [0.04, -0.15, 0], head: [-0.1, 0.4, -0.04], rootRX: 0.1, rootY: -0.02, thighL: [-0.4, 0, 0.06], shinL: [0.45, 0, 0], thighR: [0.2, 0, -0.05], shinR: [0.25, 0, 0] }],
+    [1, { armR: [-0.6, 0, 0.15], foreR: [-0.6, 0, 0], chest: [0.03, -0.1, 0], rootRX: 0.03 }]] },
+  // bows with the palms together, then throws both arms open while the dish shines
+  pray: { dur: 1.0, keys: [
+    [0, { armR: [-1.05, 0, 0.55], armL: [-1.05, 0, -0.55], foreR: [-0.95, 0, 0.35], foreL: [-0.95, 0, -0.35], head: [0.2, 0, 0], chest: [0.1, 0, 0], rootY: -0.03, thighL: [-0.3, 0, 0.05], thighR: [-0.3, 0, -0.05], shinL: [0.5, 0, 0], shinR: [0.5, 0, 0], footL: [-0.2, 0, 0], footR: [-0.2, 0, 0] }],
+    [0.3, { armR: [-1.15, 0, 0.6], armL: [-1.15, 0, -0.6], foreR: [-1.05, 0, 0.35], foreL: [-1.05, 0, -0.35], head: [0.3, 0, 0], chest: [0.16, 0, 0], spine: [0.08, 0, 0], rootY: -0.045, thighL: [-0.42, 0, 0.06], thighR: [-0.42, 0, -0.06], shinL: [0.72, 0, 0], shinR: [0.72, 0, 0], footL: [-0.3, 0, 0], footR: [-0.3, 0, 0] }],
+    [0.52, { armR: [-1.95, 0, -0.95], armL: [-1.95, 0, 0.95], foreR: [-0.2, 0, 0], foreL: [-0.2, 0, 0], head: [-0.22, 0, 0], chest: [-0.14, 0, 0], spine: [-0.08, 0, 0], rootY: 0.2, rootRX: -0.05, thighL: [-0.35, 0, 0.15], thighR: [0.15, 0, -0.15], shinL: [0.8, 0, 0], shinR: [0.5, 0, 0], footL: [0.35, 0, 0], footR: [0.4, 0, 0] }],
+    [0.8, { armR: [-1.8, 0, -1.0], armL: [-1.8, 0, 1.0], foreR: [-0.15, 0, 0], foreL: [-0.15, 0, 0], head: [-0.18, 0, 0.06], chest: [-0.1, 0, 0], rootY: 0.02 }],
+    [1, { armR: [-1.2, 0, -0.6], armL: [-1.2, 0, 0.6], foreR: [-0.3, 0, 0], foreL: [-0.3, 0, 0], head: [-0.08, 0, 0.04], rootY: 0 }]] },
+  // pulls the arms and legs in and tumbles over the shell
+  roll: { dur: 0.42, keys: [
+    [0, { rootRX: 0, rootY: 0.04, thighL: [-1.4, 0, 0.1], thighR: [-1.4, 0, -0.1], shinL: [1.7, 0, 0], shinR: [1.7, 0, 0], armL: [-0.9, 0, -0.4], armR: [-0.9, 0, 0.4], foreL: [-1.4, 0, 0], foreR: [-1.4, 0, 0], chest: [0.35, 0, 0], head: [0.3, 0, 0] }],
+    [0.8, { rootRX: 6.2832, rootY: 0.12, thighL: [-1.4, 0, 0.1], thighR: [-1.4, 0, -0.1], shinL: [1.7, 0, 0], shinR: [1.7, 0, 0], armL: [-0.9, 0, -0.4], armR: [-0.9, 0, 0.4], foreL: [-1.4, 0, 0], foreR: [-1.4, 0, 0], chest: [0.35, 0, 0], head: [0.3, 0, 0] }],
+    [1, { rootRX: 6.2832, rootY: -0.03, thighL: [-0.4, 0, 0.06], thighR: [-0.4, 0, -0.06], shinL: [0.7, 0, 0], shinR: [0.7, 0, 0], footL: [-0.3, 0, 0], footR: [-0.3, 0, 0] }]] },
+  hit: { dur: 0.3, keys: [
+    [0, { chest: [-0.2, 0.15, 0], spine: [-0.12, 0, 0], head: [-0.2, -0.2, 0.18], armL: [-0.9, 0, 0.5], armR: [-0.9, 0, -0.5], foreL: [-0.6, 0, 0], foreR: [-0.6, 0, 0], rootRX: -0.18, rootY: 0.03 }], [1, {}]] },
+  stun: { dur: 1.2, loop: true, keys: [
+    [0, { chest: [0.14, 0, 0.08], head: [0.12, 0, 0.24], armL: [-0.1, 0, -0.1], armR: [-0.1, 0, 0.1], rootY: -0.03, rootRZ: 0.04 }],
+    [0.5, { chest: [0.14, 0, -0.08], head: [0.12, 0, -0.24], armL: [-0.1, 0, -0.1], armR: [-0.1, 0, 0.1], rootY: -0.04, rootRZ: -0.04 }],
+    [1, { chest: [0.14, 0, 0.08], head: [0.12, 0, 0.24], armL: [-0.1, 0, -0.1], armR: [-0.1, 0, 0.1], rootY: -0.03, rootRZ: 0.04 }]] },
+  // tips forward and lies flat under the shell, arms and legs out
+  down: { dur: 0.6, hold: true, keys: [
+    [0, { rootRX: 0.15, armL: [-0.8, 0, 0.5], armR: [-0.8, 0, -0.5] }],
+    [0.7, { rootRX: 1.42, rootY: 0.02, armL: [-1.5, 0, 0.9], armR: [-1.5, 0, -0.9], head: [-0.42, 0.1, 0], chest: [-0.06, 0, 0], thighL: [0.12, 0, 0.3], thighR: [0.12, 0, -0.3], footL: [0.6, 0, 0], footR: [0.6, 0, 0] }],
+    [1, { rootRX: 1.42, rootY: 0, armL: [-1.45, 0, 1.0], armR: [-1.45, 0, -1.0], head: [-0.38, 0.12, 0.05], chest: [-0.06, 0, 0], thighL: [0.1, 0, 0.32], thighR: [0.1, 0, -0.32], footL: [0.7, 0, 0], footR: [0.7, 0, 0] }]] },
+  victory: { dur: 1.1, loop: true, keys: [
+    [0, { armR: [-1.7, 0, -0.7], foreR: [-0.5, 0, 0], armL: [-1.7, 0, 0.7], foreL: [-0.5, 0, 0], head: [-0.05, 0, 0.12], rootY: -0.04, thighL: [-0.4, 0, 0.05], thighR: [-0.4, 0, -0.05], shinL: [0.7, 0, 0], shinR: [0.7, 0, 0], footL: [-0.3, 0, 0], footR: [-0.3, 0, 0] }],
+    [0.45, { armR: [-2.05, 0, -0.85], foreR: [-0.2, 0, 0], armL: [-2.05, 0, 0.85], foreL: [-0.2, 0, 0], head: [-0.16, 0, -0.1], rootY: 0.16, thighL: [-0.1, 0, 0.18], thighR: [-0.1, 0, -0.18], shinL: [0.4, 0, 0], shinR: [0.4, 0, 0], footL: [0.35, 0, 0], footR: [0.35, 0, 0] }],
+    [1, { armR: [-1.7, 0, -0.7], foreR: [-0.5, 0, 0], armL: [-1.7, 0, 0.7], foreL: [-0.5, 0, 0], head: [-0.05, 0, 0.12], rootY: -0.04, thighL: [-0.4, 0, 0.05], thighR: [-0.4, 0, -0.05], shinL: [0.7, 0, 0], shinR: [0.7, 0, 0], footL: [-0.3, 0, 0], footR: [-0.3, 0, 0] }]] },
+};
+// young tengu on high clogs: light, showy, every shot is a swing of the feather fan in the right hand.
+// The model's own rest pose already has the elbows bent and the hands raised, so the forearms need little extra bend.
+const TENGU = {
+  P: { thigh: 0.227, shin: 0.241, foot: [0.11, 0.2, 0.2], torso: 0.5, neck: 0.05, headR: 0.22, handR: 0.08, upper: 0.165, fore: 0.165, shoulderW: 0.2, bodyW: 0.2, bodyD: 0.18 },
+  scale: 1, height: 1.72, outline: 0.008, lean: 0.05,
+  gait: { stride: 1.7, cadence: 0.95, bounce: 1.15, sway: 1.1, arm: 0.45 },
+  idle: { weight: 0.6, knee: 0.15, wide: 0.02, head: [-0.04, 0.12, 0.05], chest: [-0.04, -0.1, 0], armR: [0.08, 0, 0.06], foreR: [-0.1, 0, 0], armL: [0.2, 0, -0.12], foreL: [0.1, 0, 0] },
+  clips: { idle: { dur: 3.4, loop: true, blend: 0.8 }, walk: { speed: 1.7, gait: true, loop: true }, run: { speed: 6.2, gait: true, loop: true }, shoot: { action: 'shoot' }, bigshot: { action: 'bigshot' }, pray: { action: 'pray' }, roll: { action: 'roll' }, hit: { action: 'hit' }, victory: { setLoop: 'victory' }, stun: { setLoop: 'stun' }, down: { action: 'down' } },
+  soft: { chains: [
+    { bones: ['pony1', 'pony2', 'pony3', 'pony4'], dir: [0.95, 0.3], stiff: 52, damp: 5.6, gain: 0.7, drag: 0.07, limit: 0.5, wave: { pitch: 0.045, side: 0.05, speed: 1.5, lag: 0.8 } },
+    { bones: ['cord1', 'cord2'], level: 0.6, stiff: 58, damp: 4.6, gain: 0.8, drag: 0.05, limit: 0.6, wave: { pitch: 0.03, side: 0.03, speed: 1.8, phase: 1 } },
+    { bones: ['hairB1', 'hairB2', 'hairB3'], level: 0.55, stiff: 62, damp: 6, gain: 0.7, drag: 0.07, limit: 0.5, wave: { pitch: 0.03, side: 0.03, speed: 1.4, phase: 2 } },
+    { bones: ['slvL1', 'slvL2'], level: 0.8, stiff: 60, damp: 5.4, gain: 0.9, drag: 0.06, limit: 0.6, wave: { pitch: 0.03, side: 0.02, speed: 1.6 } },
+    { bones: ['slvR1', 'slvR2'], level: 0.8, stiff: 57, damp: 5.4, gain: 0.9, drag: 0.06, limit: 0.6, wave: { pitch: 0.03, side: 0.02, speed: 1.5, phase: 1.4 } },
+    { bones: ['stole1', 'stole2'], level: 0.4, stiff: 72, damp: 6, gain: 0.7, drag: 0.02, limit: 0.4, wave: { pitch: 0.015, side: 0.02, speed: 1.4 } },
+    { bones: ['stoB'], stiff: 66, damp: 6, gain: 0.8, drag: 0.08, limit: 0.5, wave: { pitch: 0.03, speed: 1.5 } },
+    { bones: ['tas1', 'tas2'], level: 0.7, stiff: 50, damp: 4.2, gain: 1, drag: 0.03, limit: 0.6, wave: { pitch: 0.02, side: 0.04, speed: 1.8, phase: 0.6 } },
+    { bones: ['bell'], level: 0.8, stiff: 80, damp: 3.8, gain: 1.1, drag: 0.02, limit: 0.5, wave: { side: 0.03, speed: 2.1 } },
+    { bones: ['fanT'], level: 0.9, stiff: 55, damp: 4, gain: 1, drag: 0.05, limit: 0.7, wave: { side: 0.05, speed: 1.9 } },
+    { bones: ['fan'], dir: [-0.15, 1], stiff: 130, damp: 7, gain: 0.8, drag: 0.03, limit: 0.35 },
+    { bones: ['hemL'], stiff: 85, damp: 7, gain: 0.7, drag: 0.03, limit: 0.35 }, { bones: ['hemR'], stiff: 85, damp: 7, gain: 0.7, drag: 0.03, limit: 0.35 }, { bones: ['hemB'], stiff: 64, damp: 6, gain: 0.8, drag: 0.05, limit: 0.45, wave: { pitch: 0.02, speed: 1.4 } } ] },
+};
+const TENGU_ANIMS = {
+  // one flick of the fan from the outside across the body; a feather leaves it at 0.3
+  shoot: { dur: 0.26, keys: [
+    [0, { armR: [-0.45, -0.9, -0.8], foreR: [0, 0, 0], handR: [-0.2, 0, -0.6], armL: [0.3, 0, 0.15], chest: [-0.02, 0.5, 0], spine: [0, 0.15, 0], head: [0, -0.55, 0], rootRX: 0.02 }],
+    [0.32, { armR: [-0.7, 0.6, 0.3], foreR: [0.35, 0, 0], handR: [0.75, 0, 0.35], armL: [0.45, 0, 0.3], chest: [0.08, -0.45, 0], spine: [0.04, -0.15, 0], head: [-0.06, 0.5, 0], rootRX: 0.1, thighL: [-0.45, 0, 0.05], shinL: [0.45, 0, 0], thighR: [0.25, 0, -0.05], shinR: [0.25, 0, 0] }],
+    [1, { armR: [-0.55, 0.55, 0.4], foreR: [0.2, 0, 0], handR: [0.5, 0, 0.3], armL: [0.35, 0, 0.25], chest: [0.05, -0.4, 0], spine: [0.03, -0.1, 0], head: [-0.04, 0.42, 0], rootRX: 0.06, thighL: [-0.3, 0, 0.05], shinL: [0.35, 0, 0], thighR: [0.15, 0, -0.05], shinR: [0.2, 0, 0] }]] },
+  // lifts the fan high behind the head, then cuts straight down with a long step; the gust leaves at 0.59
+  bigshot: { dur: 0.6, keys: [
+    [0, { armR: [-1.3, 0, -0.5], foreR: [-0.2, 0, 0], armL: [-0.5, 0, 0.1], chest: [-0.1, 0.35, 0], head: [-0.05, -0.35, 0], rootY: -0.03, thighL: [-0.3, 0, 0.05], shinL: [0.5, 0, 0], thighR: [-0.2, 0, -0.05], shinR: [0.5, 0, 0], footL: [-0.2, 0, 0], footR: [-0.3, 0, 0] }],
+    [0.4, { armR: [-2.0, 0, -0.45], foreR: [0.35, 0, 0], handR: [0.1, 0, 0], armL: [-0.75, 0, 0.0], foreL: [0.3, 0, 0], chest: [-0.28, 0.5, 0], spine: [-0.12, 0.2, 0], head: [0.05, -0.6, 0], rootRX: -0.12, rootY: 0.1, thighL: [-0.95, 0, 0.05], shinL: [1.1, 0, 0], thighR: [0.12, 0, -0.05], shinR: [0.12, 0, 0] }],
+    [0.6, { armR: [-0.35, 0.2, 0.3], foreR: [0.45, 0, 0], handR: [0.5, 0, 0], armL: [0.7, 0, 0.35], chest: [0.3, -0.45, 0], spine: [0.18, -0.2, 0], head: [-0.35, 0.55, 0], rootRX: 0.25, rootY: -0.07, thighL: [-0.85, 0, 0.08], shinL: [0.75, 0, 0], footL: [-0.15, 0, 0], thighR: [0.5, 0, -0.08], shinR: [0.35, 0, 0], footR: [-0.25, 0, 0] }],
+    [0.8, { armR: [-0.2, 0.2, 0.3], foreR: [0.35, 0, 0], handR: [0.3, 0, 0], armL: [0.6, 0, 0.35], chest: [0.24, -0.42, 0], spine: [0.14, -0.18, 0], head: [-0.3, 0.5, 0], rootRX: 0.2, rootY: -0.07, thighL: [-0.75, 0, 0.08], shinL: [0.75, 0, 0], footL: [-0.15, 0, 0], thighR: [0.42, 0, -0.08], shinR: [0.4, 0, 0], footR: [-0.25, 0, 0] }],
+    [1, { armR: [-0.1, 0, 0.1], chest: [0.06, -0.12, 0], head: [-0.06, 0.15, 0], rootRX: 0.05, rootY: -0.02 }]] },
+  // special: turns once on one clog and throws the fan up to the sky
+  pray: { dur: 1.0, keys: [
+    [0, { rootRY: 0, armR: [-0.3, 0, -0.7], armL: [-0.2, 0, 0.7], chest: [0.05, 0.3, 0], rootY: -0.05, thighL: [-0.4, 0, 0.08], shinL: [0.7, 0, 0], footL: [-0.3, 0, 0], thighR: [-0.3, 0, -0.08], shinR: [0.65, 0, 0], footR: [-0.3, 0, 0] }],
+    [0.32, { rootRY: 6.2832, armR: [-1.95, 0, -0.35], foreR: [0.75, 0, 0], handR: [0.5, 0, 0], armL: [0.1, 0, 0.6], foreL: [0.3, 0, 0], chest: [-0.2, 0.1, 0], spine: [-0.1, 0, 0], head: [-0.25, 0.1, 0], rootY: 0.2, thighL: [-0.9, 0, 0.1], shinL: [1.3, 0, 0], thighR: [0.05, 0, -0.03], shinR: [0.1, 0, 0], footR: [0.25, 0, 0] }],
+    [0.6, { rootRY: 6.2832, armR: [-2.15, 0, -0.35], foreR: [0.8, 0, 0], handR: [0.85, 0, 0.15], armL: [0.1, 0, 0.6], foreL: [0.3, 0, 0], chest: [-0.2, 0.05, 0], spine: [-0.1, 0, 0], head: [-0.28, 0.05, 0], rootY: 0.05, thighL: [-0.6, 0, 0.1], shinL: [1.0, 0, 0], thighR: [0, 0, -0.03] }],
+    [1, { rootRY: 6.2832, armR: [-1.6, 0, -0.35], foreR: [0.6, 0, 0], handR: [0.4, 0, 0], armL: [0.1, 0, 0.45], chest: [-0.1, 0, 0], head: [-0.15, 0, 0], rootY: 0 }]] },
+  // a flat, quick turn on the clogs instead of a tumble; the sleeves and the hair fly out
+  roll: { dur: 0.42, keys: [
+    [0, { rootRY: 0, rootRX: 0.3, rootY: -0.06, chest: [0.2, 0.2, 0], head: [-0.35, 0, 0], armR: [-0.3, 0, 0.3], armL: [-0.3, 0, -0.3], thighL: [-0.7, 0, 0.08], shinL: [0.9, 0, 0], thighR: [0.3, 0, -0.08], shinR: [0.5, 0, 0] }],
+    [0.5, { rootRY: 3.4, rootRX: 0.32, rootY: 0.12, chest: [0.25, 0, 0], head: [-0.3, 0, 0], armR: [-0.5, 0, 0.35], armL: [-0.5, 0, -0.35], thighL: [-0.8, 0, 0.05], shinL: [1.4, 0, 0], thighR: [-0.5, 0, -0.05], shinR: [1.3, 0, 0] }],
+    [1, { rootRY: 6.2832, rootRX: 0.08, rootY: -0.05, thighL: [-0.4, 0, 0.06], shinL: [0.65, 0, 0], footL: [-0.25, 0, 0], thighR: [-0.25, 0, -0.06], shinR: [0.6, 0, 0], footR: [-0.35, 0, 0] }]] },
+  hit: { dur: 0.3, keys: [
+    [0, { chest: [-0.3, 0.2, 0], spine: [-0.12, 0, 0], head: [-0.25, -0.2, 0.12], armL: [-0.5, 0, 0.5], armR: [-0.4, 0, -0.5], rootRX: -0.15, thighR: [0.2, 0, -0.05] }], [1, {}]] },
+  stun: { dur: 1.2, loop: true, keys: [
+    [0, { chest: [0.25, 0, 0.08], head: [0.25, 0, 0.2], armL: [0.45, 0, -0.1], armR: [0.45, 0, 0.1], foreL: [0.6, 0, 0], foreR: [0.6, 0, 0], rootY: -0.04, rootRZ: 0.05 }],
+    [0.5, { chest: [0.27, 0, -0.08], head: [0.28, 0, -0.2], armL: [0.45, 0, -0.1], armR: [0.45, 0, 0.1], foreL: [0.6, 0, 0], foreR: [0.6, 0, 0], rootY: -0.05, rootRZ: -0.05 }],
+    [1, { chest: [0.25, 0, 0.08], head: [0.25, 0, 0.2], armL: [0.45, 0, -0.1], armR: [0.45, 0, 0.1], foreL: [0.6, 0, 0], foreR: [0.6, 0, 0], rootY: -0.04, rootRZ: 0.05 }]] },
+  // drops onto one knee and hangs over the fan
+  down: { dur: 0.65, hold: true, keys: [
+    [0, { chest: [0.2, 0, 0], rootRX: 0.05 }],
+    [1, { rootY: -0.24, rootRX: 0.12, thighL: [-1.55, 0, 0.15], shinL: [1.4, 0, 0], footL: [0.05, 0, 0], thighR: [0.0, 0, -0.12], shinR: [1.7, 0, 0], footR: [0.35, 0, 0], chest: [0.5, 0, 0.05], spine: [0.3, 0, 0], head: [0.3, 0.1, 0.1], armR: [0.0, 0, 0.0], foreR: [0.7, 0, 0], armL: [-0.1, 0, 0], foreL: [0.7, 0, 0] }]] },
+  // fans himself, chin up, the free hand open
+  victory: { dur: 0.9, loop: true, keys: [
+    [0, { armR: [-0.55, 0.1, 0.2], foreR: [-0.3, 0, 0], handR: [-0.2, 0, 0.1], armL: [0.1, 0, 0.35], foreL: [0.1, 0, 0], chest: [-0.12, -0.12, 0], head: [-0.16, 0.12, 0.06] }],
+    [0.25, { armR: [-0.5, 0.1, 0.25], foreR: [-0.15, 0, 0], handR: [0.3, 0, 0.1], armL: [0.1, 0, 0.35], foreL: [0.1, 0, 0], chest: [-0.13, -0.12, 0], head: [-0.18, 0.12, 0.05], rootY: 0.01 }],
+    [0.5, { armR: [-0.55, 0.1, 0.2], foreR: [-0.3, 0, 0], handR: [-0.2, 0, 0.1], armL: [0.08, 0, 0.38], foreL: [0.1, 0, 0], chest: [-0.14, -0.12, 0], head: [-0.2, 0.12, 0.04] }],
+    [0.75, { armR: [-0.5, 0.1, 0.25], foreR: [-0.15, 0, 0], handR: [0.3, 0, 0.1], armL: [0.1, 0, 0.35], foreL: [0.1, 0, 0], chest: [-0.13, -0.12, 0], head: [-0.18, 0.12, 0.05], rootY: 0.01 }],
+    [1, { armR: [-0.55, 0.1, 0.2], foreR: [-0.3, 0, 0], handR: [-0.2, 0, 0.1], armL: [0.1, 0, 0.35], foreL: [0.1, 0, 0], chest: [-0.12, -0.12, 0], head: [-0.16, 0.12, 0.06] }]] },
+};
 // red oni boss: slow and heavy, wide stance; sumo stamps, rope-belt charge and two-fisted blows. The mane and the tiger skin swing late.
 const ONI = {
   P: { thigh: 0.284, shin: 0.253, foot: [0.2, 0.11, 0.3], torso: 0.55, neck: 0.08, headR: 0.2, handR: 0.14, upper: 0.38, fore: 0.24, shoulderW: 0.35, bodyW: 0.4, bodyD: 0.3 },
   scale: 2.7, height: 1.72, outline: 0.009, style: 'heavy',
   gait: { cadence: 0.78, bounce: 0.8, waddle: 0.09, arm: 0.7, sway: 1.5, heavy: 1 },
   idle: { wide: 0.12, knees: 0.32, head: [0.05, 0, 0], chest: [0.12, 0, 0], armR: [-0.12, 0, -0.14], foreR: [-0.35, 0, 0], armL: [-0.12, 0, 0.14], foreL: [-0.35, 0, 0] },
-  clips: { idle: { dur: 3.3, loop: true, blend: 0.8 }, walk: { speed: 3.2, gait: true, loop: true }, run: { speed: 9, gait: true, loop: true }, windup: { setLoop: 'windup' }, sweep: { action: 'sweep' }, slam: { action: 'slam' }, stomp: { action: 'stomp' }, charge: { action: 'lunge' }, rock: { action: 'throw' }, roar: { action: 'roar' }, hit: { action: 'hit' }, stun: { setLoop: 'stun' }, down: { action: 'down', tail: 0.4 } },
+  clips: { idle: { dur: 3.3, loop: true, blend: 0.8 }, walk: { speed: 3.2, gait: true, loop: true }, run: { speed: 9, gait: true, loop: true }, windup: { setLoop: 'windup' }, sweep: { action: 'sweep' }, slam: { action: 'slam' }, stomp: { action: 'stomp' }, charge: { action: 'lunge' }, rock: { action: 'throw' }, roar: { action: 'roar' }, pray: { action: 'pray' }, hit: { action: 'hit' }, stun: { setLoop: 'stun' }, down: { action: 'down', tail: 0.4 } },
   soft: { chains: [
-    { bones: ['mane1', 'mane2'], stiff: 75, damp: 7, gain: 0.9, drag: 0.08, limit: 0.35, wave: { pitch: 0.025, side: 0.03, speed: 1.9 } },
-    { bones: ['flap1', 'flap2'], stiff: 60, damp: 6, gain: 1.2, drag: 0.02, limit: 0.6, wave: { pitch: 0.03, side: 0.04, speed: 1.7, phase: 1 } } ] },
+    { bones: ['mane1', 'mane2'], level: 0.45, stiff: 75, damp: 7, gain: 0.9, drag: 0.08, limit: 0.35, wave: { pitch: 0.025, side: 0.03, speed: 1.9 } },
+    { bones: ['flap1', 'flap2'], level: 0.7, stiff: 60, damp: 6, gain: 1.2, drag: 0.02, limit: 0.6, wave: { pitch: 0.03, side: 0.04, speed: 1.7, phase: 1 } } ] },
 };
 const CROUCH = (k, w = 0.3) => ({ thighL: [-0.62 * k, 0, w], thighR: [-0.62 * k, 0, -w], shinL: [1.15 * k, 0, 0], shinR: [1.15 * k, 0, 0], footL: [-0.53 * k, 0, -w * 0.8], footR: [-0.53 * k, 0, w * 0.8], rootY: -0.085 * k - 0.02 });
 const ONI_ANIMS = {
@@ -7916,7 +8033,7 @@ const ONI_ANIMS = {
   // sumo stamp: one leg high to the side, then down
   stomp: { dur: 0.9, keys: [
     [0, { ...CROUCH(1, 0.42), armR: [-0.5, 0, -0.25], armL: [-0.5, 0, 0.25], foreR: [-0.6, 0, 0], foreL: [-0.6, 0, 0], chest: [0.15, 0, 0] }],
-    [0.42, { thighL: [0.05, 0, 0.10], thighR: [-0.5, 0, -1.15], shinR: [0.25, 0, 0], footR: [0, 0, 0.5], rootRZ: 0.32, spine: [0, 0, -0.14], chest: [0, 0, -0.12], head: [0, 0, 0.1], armL: [-0.2, 0, 0.9], armR: [-0.3, 0, -0.7], rootY: 0.01 }],
+    [0.42, { thighL: [0.05, 0, 0.10], thighR: [-0.5, 0, -1.4], shinR: [0.3, 0, 0], footR: [0, 0, 0.6], rootRZ: 0.4, spine: [0, 0, -0.14], chest: [0, 0, -0.12], head: [0, 0, 0.1], armL: [-0.2, 0, 0.9], armR: [-0.3, 0, -0.7], rootY: 0.01 }],
     [0.58, { ...CROUCH(1.1, 0.42), armR: [-0.45, 0, -0.2], armL: [-0.45, 0, 0.2], foreR: [-0.7, 0, 0], foreL: [-0.7, 0, 0], chest: [0.25, 0, 0], spine: [0.1, 0, 0], head: [-0.2, 0, 0] }],
     [0.8, { ...CROUCH(0.95, 0.4), armR: [-0.4, 0, -0.2], armL: [-0.4, 0, 0.2], foreR: [-0.6, 0, 0], foreL: [-0.6, 0, 0], chest: [0.18, 0, 0] }],
     [1, { ...CROUCH(0.4) }]] },
@@ -7933,11 +8050,17 @@ const ONI_ANIMS = {
     [1, { ...CROUCH(0.4), armR: [-0.4, 0, 0] }]] },
   roar: { dur: 1.2, keys: [
     [0, { ...CROUCH(0.8), armR: [-0.5, 0, -0.1], armL: [-0.5, 0, 0.1], foreR: [-1.2, 0, 0], foreL: [-1.2, 0, 0], chest: [0.35, 0, 0], head: [0.25, 0, 0] }],
-    [0.3, { ...CROUCH(0.6, 0.36), armR: [-0.35, 0, -1.0], armL: [-0.35, 0, 1.0], foreR: [-1.0, 0, 0], foreL: [-1.0, 0, 0], chest: [-0.32, 0, 0], spine: [-0.14, 0, 0], head: [-0.35, 0, 0], rootRX: -0.06 }],
-    [0.45, { ...CROUCH(0.6, 0.36), armR: [-0.4, 0, -1.08], armL: [-0.4, 0, 1.08], foreR: [-1.1, 0, 0], foreL: [-1.1, 0, 0], chest: [-0.36, 0, 0.03], spine: [-0.14, 0, 0], head: [-0.42, 0.06, 0], rootRX: -0.06 }],
-    [0.6, { ...CROUCH(0.6, 0.36), armR: [-0.35, 0, -1.0], armL: [-0.35, 0, 1.0], foreR: [-1.0, 0, 0], foreL: [-1.0, 0, 0], chest: [-0.33, 0, -0.03], spine: [-0.14, 0, 0], head: [-0.37, -0.06, 0], rootRX: -0.06 }],
-    [0.8, { ...CROUCH(0.6, 0.36), armR: [-0.4, 0, -1.05], armL: [-0.4, 0, 1.05], foreR: [-1.1, 0, 0], foreL: [-1.1, 0, 0], chest: [-0.35, 0, 0.02], spine: [-0.14, 0, 0], head: [-0.4, 0.04, 0], rootRX: -0.06 }],
+    [0.3, { ...CROUCH(0.6, 0.36), armR: [-0.35, 0, -1.0], armL: [-0.35, 0, 1.0], foreR: [-1.0, 0, 0], foreL: [-1.0, 0, 0], chest: [-0.32, 0, 0], spine: [-0.14, 0, 0], head: [-0.12, 0, 0], rootRX: -0.06 }],
+    [0.45, { ...CROUCH(0.6, 0.36), armR: [-0.4, 0, -1.08], armL: [-0.4, 0, 1.08], foreR: [-1.1, 0, 0], foreL: [-1.1, 0, 0], chest: [-0.36, 0, 0.03], spine: [-0.14, 0, 0], head: [-0.18, 0.06, 0], rootRX: -0.06 }],
+    [0.6, { ...CROUCH(0.6, 0.36), armR: [-0.35, 0, -1.0], armL: [-0.35, 0, 1.0], foreR: [-1.0, 0, 0], foreL: [-1.0, 0, 0], chest: [-0.33, 0, -0.03], spine: [-0.14, 0, 0], head: [-0.13, -0.06, 0], rootRX: -0.06 }],
+    [0.8, { ...CROUCH(0.6, 0.36), armR: [-0.4, 0, -1.05], armL: [-0.4, 0, 1.05], foreR: [-1.1, 0, 0], foreL: [-1.1, 0, 0], chest: [-0.35, 0, 0.02], spine: [-0.14, 0, 0], head: [-0.17, 0.04, 0], rootRX: -0.06 }],
     [1, { ...CROUCH(0.4), armR: [-0.2, 0, -0.3], armL: [-0.2, 0, 0.3] }]] },
+  // legs planted, both fists lifted, then held high while rocks or sparks come down
+  pray: { dur: 1.0, keys: [
+    [0, { ...CROUCH(0.9, 0.36), armR: [-0.7, 0, 0.1], armL: [-0.7, 0, -0.1], foreR: [-1.0, 0, 0], foreL: [-1.0, 0, 0], chest: [0.3, 0, 0], spine: [0.12, 0, 0], head: [0.1, 0, 0] }],
+    [0.35, { ...CROUCH(0.5, 0.36), armR: [-2.5, 0, -0.55], armL: [-2.5, 0, 0.55], foreR: [-0.35, 0, 0], foreL: [-0.35, 0, 0], chest: [-0.3, 0, 0], spine: [-0.14, 0, 0], head: [-0.05, 0, 0] }],
+    [0.8, { ...CROUCH(0.6, 0.36), armR: [-2.55, 0, -0.65], armL: [-2.55, 0, 0.65], foreR: [-0.45, 0, 0], foreL: [-0.45, 0, 0], chest: [-0.34, 0, 0], spine: [-0.14, 0, 0], head: [-0.1, 0, 0] }],
+    [1, { ...CROUCH(0.45), armR: [-1.4, 0, -0.4], armL: [-1.4, 0, 0.4], foreR: [-0.6, 0, 0], foreL: [-0.6, 0, 0], chest: [-0.05, 0, 0] }]] },
   hit: { dur: 0.34, keys: [
     [0, { chest: [-0.16, 0.14, 0], spine: [-0.08, 0, 0.04], head: [-0.25, -0.15, 0.06], armL: [-0.25, 0, 0.35], armR: [-0.25, 0, -0.35], rootRX: -0.07 }], [0.5, { chest: [0.04, 0.05, 0], head: [0.08, -0.05, 0] }], [1, {}]] },
   // down on one knee, a fist on the ground
@@ -7946,12 +8069,86 @@ const ONI_ANIMS = {
     [0.5, { thighL: [-1.25, 0, 0.2], shinL: [1.3, 0, 0], footL: [-0.25, 0, 0], thighR: [0.05, 0, -0.15], shinR: [1.55, 0, 0], footR: [0.5, 0, 0], rootY: -0.222, chest: [0.5, 0, -0.03], spine: [0.28, 0, 0], head: [0.35, 0, -0.08], armR: [-0.85, 0, -0.05], armL: [-0.8, 0, 0.1], foreL: [-0.6, 0, 0], foreR: [0, 0, 0] }],
     [1, { thighL: [-1.25, 0, 0.2], shinL: [1.3, 0, 0], footL: [-0.25, 0, 0], thighR: [0.05, 0, -0.15], shinR: [1.55, 0, 0], footR: [0.5, 0, 0], rootY: -0.215, chest: [0.42, 0, 0.05], spine: [0.24, 0, 0], head: [0.3, 0, 0.1], armR: [-0.75, 0, -0.05], armL: [-0.75, 0, 0.1], foreL: [-0.6, 0, 0], foreR: [0, 0, 0] }]] },
 };
+// snow woman boss: glides just above the ground. Slow, wide sleeves, long hair that arrives late; she never hurries.
+const YUKI = {
+  P: { thigh: 0.38, shin: 0.38, foot: [0.1, 0.08, 0.2], torso: 0.5, neck: 0.06, headR: 0.17, handR: 0.07, upper: 0.26, fore: 0.25, shoulderW: 0.15, bodyW: 0.17, bodyD: 0.14 },
+  scale: 2.55, height: 1.74, outline: 0.006, style: 'ghost', lean: 0.02,
+  gait: { float: true },
+  idle: { head: [0.04, 0.06, 0.05] },
+  clips: { idle: { dur: 4.8, loop: true, blend: 1.2 }, walk: { speed: 1.6, loop: true, dur: 4.8, blend: 1.2 }, run: { speed: 4.5, loop: true, dur: 4.8, blend: 1.2 }, windup: { setLoop: 'windup' }, sweep: { action: 'sweep' }, slam: { action: 'slam' }, charge: { action: 'lunge' }, icicles: { action: 'throw' }, roar: { action: 'roar' }, pray: { action: 'pray' }, hit: { action: 'hit' }, stun: { setLoop: 'stun' }, down: { action: 'down', tail: 0.4 } },
+  soft: { chains: [
+    { bones: ['hairC1', 'hairC2', 'hairC3', 'hairC4'], level: 0.45, stiff: 34, damp: 5.2, gain: 0.7, drag: 0.13, limit: 0.45, wave: { pitch: 0.05, side: 0.035, speed: 1.25, lag: 0.8 } },
+    { bones: ['hairL1', 'hairL2', 'hairL3', 'hairL4'], level: 0.45, stiff: 32, damp: 5, gain: 0.7, drag: 0.13, limit: 0.45, wave: { pitch: 0.05, side: 0.05, speed: 1.15, phase: 1.2, lag: 0.8 } },
+    { bones: ['hairR1', 'hairR2', 'hairR3', 'hairR4'], level: 0.45, stiff: 33, damp: 5, gain: 0.7, drag: 0.13, limit: 0.45, wave: { pitch: 0.05, side: 0.05, speed: 1.2, phase: 2.7, lag: 0.8 } },
+    { bones: ['slvL1', 'slvL2'], level: 0.8, stiff: 42, damp: 5.2, gain: 0.8, drag: 0.09, limit: 0.55, wave: { pitch: 0.04, side: 0.03, speed: 1.3, phase: 0.5 } },
+    { bones: ['slvR1', 'slvR2'], level: 0.8, stiff: 41, damp: 5.2, gain: 0.8, drag: 0.09, limit: 0.55, wave: { pitch: 0.04, side: 0.03, speed: 1.25, phase: 2 } },
+    { bones: ['sash1', 'sash2'], level: 0.6, stiff: 46, damp: 4.4, gain: 1, drag: 0.03, limit: 0.5, wave: { pitch: 0.02, side: 0.04, speed: 1.5 } },
+    { bones: ['sk1', 'sk2', 'sk3'], level: 0.5, stiff: 48, damp: 6.5, gain: 0.45, drag: 0.075, limit: 0.32, wave: { pitch: 0.028, side: 0.022, speed: 1.1, lag: 0.7 } } ] },
+};
+const YUKI_ANIMS = {
+  // both palms rise slowly while the cold gathers
+  windup: { dur: 1.6, loop: true, keys: [
+    [0, { armR: [-0.95, 0, -0.1], armL: [-0.95, 0, 0.1], foreR: [-0.7, 0, 0], foreL: [-0.7, 0, 0], handR: [-0.3, 0, 0], handL: [-0.3, 0, 0], chest: [-0.06, 0, 0], head: [0.12, 0, 0.04], rootY: 0.13 }],
+    [0.5, { armR: [-1.12, 0, -0.16], armL: [-1.12, 0, 0.16], foreR: [-0.8, 0, 0], foreL: [-0.8, 0, 0], handR: [-0.45, 0, 0], handL: [-0.45, 0, 0], chest: [-0.1, 0, 0], head: [0.16, 0, -0.04], rootY: 0.17 }],
+    [1, { armR: [-0.95, 0, -0.1], armL: [-0.95, 0, 0.1], foreR: [-0.7, 0, 0], foreL: [-0.7, 0, 0], handR: [-0.3, 0, 0], handL: [-0.3, 0, 0], chest: [-0.06, 0, 0], head: [0.12, 0, 0.04], rootY: 0.13 }]] },
+  // one long sweep of the sleeve, the body turning with it
+  sweep: { dur: 0.7, keys: [
+    [0, { armR: [-0.9, 0, -0.85], foreR: [-0.3, 0, 0], armL: [-0.3, 0, 0.1], foreL: [-0.6, 0, 0], chest: [0, 0.6, 0], spine: [0, 0.3, 0], head: [0, -0.7, 0], rootY: 0.12 }],
+    [0.4, { armR: [-1.45, 0, 0.6], foreR: [-0.1, 0, 0], handR: [0.2, 0, 0], armL: [0.3, 0, 0.4], foreL: [-0.4, 0, 0], chest: [0.06, -0.6, 0], spine: [0.03, -0.3, 0], head: [-0.04, 0.75, 0.06], rootRX: 0.1, rootY: 0.1 }],
+    [0.7, { armR: [-1.2, 0, 0.7], foreR: [-0.3, 0, 0], handR: [0.3, 0, 0], armL: [0.25, 0, 0.35], foreL: [-0.4, 0, 0], chest: [0.05, -0.55, 0], spine: [0.03, -0.26, 0], head: [-0.03, 0.65, 0.05], rootRX: 0.07, rootY: 0.11 }],
+    [1, { armR: [-0.4, 0, 0.1], chest: [0, -0.1, 0], head: [0, 0.1, 0], rootY: 0.12 }]] },
+  // both sleeves lifted, then drawn down; pillars of ice answer
+  slam: { dur: 0.7, keys: [
+    [0, { armR: [-2.0, 0, -0.35], armL: [-2.0, 0, 0.35], foreR: [-0.4, 0, 0], foreL: [-0.4, 0, 0], chest: [-0.16, 0, 0], head: [-0.05, 0, 0], rootY: 0.22 }],
+    [0.32, { armR: [-2.4, 0, -0.45], armL: [-2.4, 0, 0.45], foreR: [-0.2, 0, 0], foreL: [-0.2, 0, 0], chest: [-0.22, 0, 0], head: [-0.08, 0, 0], rootY: 0.28 }],
+    [0.55, { armR: [-0.7, 0, -0.1], armL: [-0.7, 0, 0.1], foreR: [-0.05, 0, 0], foreL: [-0.05, 0, 0], handR: [-0.6, 0, 0], handL: [-0.6, 0, 0], chest: [0.24, 0, 0], spine: [0.1, 0, 0], head: [-0.1, 0, 0], rootY: 0.05 }],
+    [0.78, { armR: [-0.6, 0, -0.12], armL: [-0.6, 0, 0.12], foreR: [-0.1, 0, 0], foreL: [-0.1, 0, 0], handR: [-0.5, 0, 0], handL: [-0.5, 0, 0], chest: [0.18, 0, 0], spine: [0.08, 0, 0], head: [-0.06, 0, 0], rootY: 0.07 }],
+    [1, { armR: [-0.2, 0, -0.1], armL: [-0.2, 0, 0.1], chest: [0.03, 0, 0], rootY: 0.12 }]] },
+  // slides forward, arms swept back, hair streaming
+  lunge: { dur: 0.7, keys: [
+    [0, { rootRX: -0.08, rootY: 0.14, armR: [-0.6, 0, 0.1], armL: [-0.6, 0, -0.1], foreR: [-0.9, 0, 0], foreL: [-0.9, 0, 0], chest: [-0.05, 0, 0], head: [0.1, 0, 0] }],
+    [0.35, { rootRX: 0.42, rootY: 0.12, armR: [0.75, 0, -0.35], armL: [0.75, 0, 0.35], foreR: [-0.05, 0, 0], foreL: [-0.05, 0, 0], chest: [0.12, 0, 0], head: [-0.48, 0, 0] }],
+    [0.75, { rootRX: 0.34, rootY: 0.12, armR: [0.65, 0, -0.32], armL: [0.65, 0, 0.32], foreR: [-0.1, 0, 0], foreL: [-0.1, 0, 0], chest: [0.1, 0, 0], head: [-0.4, 0, 0] }],
+    [1, { rootRX: 0.05, rootY: 0.12 }]] },
+  // a flick of the fingers sends the icicles out
+  throw: { dur: 0.6, keys: [
+    [0, { armR: [-0.8, 0, 0.55], foreR: [-1.2, 0, 0], handR: [0.4, 0, 0], armL: [0.05, 0, 0.1], foreL: [-0.4, 0, 0], chest: [0.02, -0.4, 0], spine: [0, -0.15, 0], head: [0, 0.45, 0], rootY: 0.13 }],
+    [0.35, { armR: [-1.5, 0, -0.35], foreR: [-0.05, 0, 0], handR: [-0.5, 0, 0], armL: [0.2, 0, 0.25], foreL: [-0.3, 0, 0], chest: [0.05, 0.4, 0], spine: [0.02, 0.15, 0], head: [-0.03, -0.45, 0.05], rootRX: 0.08, rootY: 0.12 }],
+    [0.65, { armR: [-1.4, 0, -0.38], foreR: [-0.1, 0, 0], handR: [-0.2, 0, 0], armL: [0.18, 0, 0.25], foreL: [-0.3, 0, 0], chest: [0.04, 0.35, 0], spine: [0.02, 0.12, 0], head: [-0.02, -0.4, 0.05], rootRX: 0.06, rootY: 0.13 }],
+    [1, { armR: [-0.4, 0, -0.1], chest: [0, 0.05, 0], rootY: 0.12 }]] },
+  // no roar: she opens both arms, lifts her chin and the blizzard screams for her
+  roar: { dur: 1.3, keys: [
+    [0, { armR: [-0.9, 0, 0.5], armL: [-0.9, 0, -0.5], foreR: [-1.2, 0, 0], foreL: [-1.2, 0, 0], chest: [0.16, 0, 0], spine: [0.08, 0, 0], head: [0.3, 0, 0], rootY: 0.08 }],
+    [0.28, { armR: [-0.75, 0, -0.95], armL: [-0.75, 0, 0.95], foreR: [-0.15, 0, 0], foreL: [-0.15, 0, 0], handR: [-0.4, 0, 0], handL: [-0.4, 0, 0], chest: [-0.2, 0, 0], spine: [-0.08, 0, 0], head: [-0.16, 0, 0], rootY: 0.3 }],
+    [0.75, { armR: [-0.8, 0, -1.05], armL: [-0.8, 0, 1.05], foreR: [-0.12, 0, 0], foreL: [-0.12, 0, 0], handR: [-0.45, 0, 0], handL: [-0.45, 0, 0], chest: [-0.22, 0, 0], spine: [-0.08, 0, 0], head: [-0.18, 0, 0.05], rootY: 0.33 }],
+    [1, { armR: [-0.2, 0, -0.3], armL: [-0.2, 0, 0.3], rootY: 0.14 }]] },
+  // one hand held up as if a petal had landed on it
+  pray: { dur: 1.2, keys: [
+    [0, { armR: [-0.6, 0, 0.1], foreR: [-0.8, 0, 0], armL: [0, 0, 0.1], foreL: [-0.3, 0, 0], head: [0.15, 0, 0], rootY: 0.12 }],
+    [0.35, { armR: [-1.95, 0, -0.2], foreR: [-0.25, 0, 0], handR: [-0.6, 0, 0], armL: [-0.25, 0, 0.5], foreL: [-0.3, 0, 0], chest: [-0.12, 0.12, 0], spine: [-0.05, 0, 0], head: [-0.14, 0.1, 0.08], rootY: 0.22 }],
+    [0.75, { armR: [-2.05, 0, -0.25], foreR: [-0.2, 0, 0], handR: [-0.75, 0, 0], armL: [-0.3, 0, 0.55], foreL: [-0.3, 0, 0], chest: [-0.14, 0.1, 0], spine: [-0.05, 0, 0], head: [-0.17, 0.08, 0.1], rootY: 0.24 }],
+    [1, { armR: [-1.0, 0, -0.1], foreR: [-0.4, 0, 0], armL: [-0.1, 0, 0.3], rootY: 0.14 }]] },
+  hit: { dur: 0.4, keys: [
+    [0, { chest: [-0.18, 0.22, 0.04], spine: [-0.08, 0.1, 0], head: [-0.12, -0.3, 0.14], armL: [-0.35, 0, 0.35], armR: [-0.35, 0, -0.35], rootRX: -0.1, rootY: 0.13 }], [1, { rootY: 0.12 }]] },
+  // sinks into her own skirt, one sleeve over her face
+  stun: { dur: 1.8, loop: true, keys: [
+    [0, { chest: [0.3, 0, 0.06], spine: [0.18, 0, 0], head: [0.3, 0, 0.12], armR: [-1.0, 0, 0.5], foreR: [-1.3, 0, 0], armL: [-0.2, 0, 0], foreL: [-0.2, 0, 0], rootY: 0.05 }],
+    [0.5, { chest: [0.34, 0, -0.04], spine: [0.2, 0, 0], head: [0.34, 0, 0.04], armR: [-1.05, 0, 0.5], foreR: [-1.35, 0, 0], armL: [-0.25, 0, 0], foreL: [-0.2, 0, 0], rootY: 0.04 }],
+    [1, { chest: [0.3, 0, 0.06], spine: [0.18, 0, 0], head: [0.3, 0, 0.12], armR: [-1.0, 0, 0.5], foreR: [-1.3, 0, 0], armL: [-0.2, 0, 0], foreL: [-0.2, 0, 0], rootY: 0.05 }]] },
+  // bows lower and lower; the game fades her out
+  down: { dur: 1.1, hold: true, keys: [
+    [0, { chest: [-0.1, 0, 0], head: [-0.2, 0, 0.1], armL: [-0.3, 0, 0.4], armR: [-0.3, 0, -0.4], rootY: 0.12 }],
+    [1, { chest: [0.6, 0, 0], spine: [0.45, 0, 0], head: [0.4, 0, 0.08], armL: [-0.7, 0, 0], armR: [-0.7, 0, 0], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0], rootRX: 0.12, rootY: 0.0 }]] },
+};
 
 const CHARACTERS = {
   donbee: { ...DONBEE, file: 'donbee.glb', anims: DONBEE_ANIMS, clips: { idle: { dur: 3.3, loop: true, blend: 0.8 }, walk: { speed: 1.5, gait: true, loop: true }, run: { speed: 5.4, gait: true, loop: true }, attack1: { action: 'bash' }, attack2: { action: 'slam' }, guard: { action: 'guard' }, hit: { action: 'hit' }, stomp: { action: 'stomp' }, victory: { setLoop: 'victory' } } },
   lantern: { ...LANTERN, file: 'lantern.glb', anims: LANTERN_ANIMS },
   fox: { ...FOX, file: 'fox.glb', anims: FOX_ANIMS },
+  kappa: { ...KAPPA, file: 'kappa.glb', anims: KAPPA_ANIMS },
+  tengu: { ...TENGU, file: 'tengu.glb', anims: TENGU_ANIMS },
   oni: { ...ONI, file: 'oni.glb', anims: ONI_ANIMS },
+  hisame: { ...YUKI, file: 'hisame.glb', anims: YUKI_ANIMS },
 };
 
 // ===== character designs (all original) — every one reuses the same skeleton =====
@@ -8162,8 +8359,8 @@ const HEROES = {
     desc: '太鼓のよろいを着た狸。敵を引きつけて仲間を守る。', skill: 'どっしりかまえ', special: 'だいちゆらし', skillCd: 12, rangeAI: 2.2, ai: 'tank' },
   mint: { name: 'サラ', skillDesc: '立っている場所に回復の輪を出す', specialDesc: '全員を大きく回復し、倒れた仲間を起こす', role: 'ヒーラー', color: '#3fae6a', hp: 1050, atk: 38, spd: 6.0, radius: 0.42,
     desc: '頭の皿に水をたたえた河童。光の玉と回復で隊を支える。', skill: 'みどりのわ', special: 'ひだまりのいのり', skillCd: 13, rangeAI: 7.5, ai: 'healer' },
-  sora: { name: 'テンジ', skillDesc: '一直線の敵をまとめて射ぬく', specialDesc: '敵の群れに光の矢を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
-    desc: '黒い羽を持つ若い天狗。遠くから矢を射ち続ける。', skill: 'つらぬき矢', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
+  sora: { name: 'テンジ', skillDesc: '一直線の敵をまとめて風で切りぬく', specialDesc: '敵の群れに光る羽を降らせる', role: 'レンジャー', color: '#6a4fc4', hp: 880, atk: 46, spd: 6.2, radius: 0.45,
+    desc: '羽うちわを持つ若い天狗。羽を飛ばして遠くから攻める。', skill: 'つらぬき羽', special: 'ほしふりの雨', skillCd: 6, rangeAI: 9.5, ai: 'ranged' },
   hayate: { name: 'カマチ', skillDesc: '敵の背後に回りこんで大きく斬る', specialDesc: '敵から敵へ飛びまわって斬りまくる', role: 'アタッカー', color: '#2f9c9a', hp: 880, atk: 56, spd: 7.0, radius: 0.43,
     desc: 'つむじ風に乗る鎌いたち。二丁の鎌で背後を取る。', skill: '影ぬい', special: 'せんぷうらんぶ', skillCd: 6, rangeAI: 1.9, ai: 'melee' },
   gou: { name: 'アオジ', skillDesc: '体当たりで敵をはね飛ばし、引きつける', specialDesc: '飛びこんで地面ごと敵を砕き、気絶させる', role: 'タンク', color: '#c2702e', hp: 2000, atk: 48, spd: 5.2, radius: 0.62,
@@ -8643,6 +8840,212 @@ class Telegraph {
   remove() { this.game.world.scene.remove(this.group); this.outer.geometry.dispose(); this.outer.material.dispose(); this.inner.material.dispose(); this.done = true; }
 }
 
+// ===== shots: the look of every thrown or fired attack (original designs) =====
+// Each style is a small group of meshes on shared geometry and materials, pooled, so a ring of 28 boss shots costs
+// no new geometry. The look only: damage, speed, hit radius and range stay in the game's numbers.
+// Rule for reading a fight: friends' shots are light and clean; foes' shots are darker or fiery and draw a red ring on
+// the ground the exact size of what they hit.
+const SHOT_STYLES = ['ball', 'drop', 'feather', 'gale', 'snow', 'umbrella', 'wisp', 'thunder', 'flame', 'rock'];
+const FOE_SHOTS = new Set(['umbrella', 'wisp', 'thunder', 'flame', 'rock']);
+const Shots = (() => {
+  let G = null, M = null; const pool = {}, live = [];
+  const T = () => THREE;
+  // a flat outline (x, y pairs) to a geometry facing +Z after rotateX, the first point leading
+  function flat(pts, front) {
+    const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y));
+    const g = new THREE.ShapeGeometry(sh); g.rotateX(front ? Math.PI / 2 : -Math.PI / 2); return g;
+  }
+  // thick line segments in one plane, for the snow crystal and the lightning
+  function strokes(list) {
+    const v = [];
+    for (const [ax, ay, bx, by, w] of list) {
+      const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+      v.push(ax + nx, ay + ny, 0, ax - nx, ay - ny, 0, bx + nx, by + ny, 0, bx + nx, by + ny, 0, ax - nx, ay - ny, 0, bx - nx, by - ny, 0);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); return g;
+  }
+  function geos() {
+    if (G) return G;
+    G = {};
+    G.ball = new THREE.SphereGeometry(1, 10, 8);
+    // water drop: round head forward, a long tail behind (unit head radius 0.5)
+    const lp = [];
+    for (let i = 0; i <= 8; i++) { const y = -1.5 + 1.5 * i / 8; lp.push(new THREE.Vector2(0.5 * Math.pow(1 - y / -1.5, 0.75), y)); }
+    for (let i = 1; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; lp.push(new THREE.Vector2(0.5 * Math.cos(a), 0.5 * Math.sin(a))); }
+    lp[lp.length - 1].x = 0;
+    G.drop = new THREE.LatheGeometry(lp, 10); G.drop.rotateX(Math.PI / 2);
+    G.gem = new THREE.IcosahedronGeometry(1, 0);
+    G.orb = new THREE.IcosahedronGeometry(1, 1);
+    // feather: quill forward, vane with two notches, soft tip behind (length 1)
+    const fp = [[0, 0.5], [0.03, 0.36], [0.13, 0.22], [0.17, 0.02], [0.1, -0.02], [0.16, -0.08], [0.14, -0.3], [0.06, -0.48], [0, -0.5],
+      [-0.07, -0.44], [-0.12, -0.24], [-0.07, -0.2], [-0.13, -0.12], [-0.15, 0.1], [-0.1, 0.26], [-0.03, 0.36]];
+    G.feather = flat(fp, true);
+    G.featherGlow = flat(fp.map(([x, y]) => [x * 1.7, y * 1.18]), true);
+    // crescent blade, bulging forward, half width 1
+    const cp = [];
+    for (let i = 0; i <= 14; i++) { const a = -1.25 + 2.5 * i / 14; cp.push([Math.sin(a), Math.cos(a) * 0.55 - 0.2]); }
+    for (let i = 14; i >= 0; i--) { const a = -1.25 + 2.5 * i / 14; cp.push([Math.sin(a) * 0.86, Math.cos(a) * 0.22 - 0.12]); }
+    G.crescent = flat(cp, true);
+    // snow crystal: six arms with side branches, radius 1, in its own plane
+    const sl = [];
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), at = (r, d, l) => { const bx = c * r, by = s * r, b2 = a + d; return [bx, by, bx + Math.cos(b2) * l, by + Math.sin(b2) * l, 0.09]; };
+      sl.push([0, 0, c, s, 0.15], at(0.5, 0.75, 0.36), at(0.5, -0.75, 0.36), at(0.78, 0.8, 0.2), at(0.78, -0.8, 0.2));
+    }
+    G.snow = strokes(sl);
+    // paper umbrella canopy, apex forward, with ribs
+    G.canopy = new THREE.ConeGeometry(1, 0.5, 8, 1, true); G.canopy.rotateX(Math.PI / 2);
+    G.ribs = new THREE.EdgesGeometry(new THREE.ConeGeometry(1.01, 0.5, 8, 1, true)); G.ribs.rotateX(Math.PI / 2);
+    G.stick = new THREE.CylinderGeometry(0.06, 0.06, 1.1, 5); G.stick.rotateX(Math.PI / 2); G.stick.translate(0, 0, -0.3);
+    // flame tongue around the dark wisp
+    G.tongue = new THREE.ConeGeometry(0.35, 1.1, 6); G.tongue.rotateZ(-Math.PI / 2); G.tongue.translate(0.95, 0, 0);
+    // three lightning shapes, swapped while it flies
+    G.bolts = [0, 1, 2].map(seed => { let s = seed * 97 + 13; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280; const sg = [];
+      for (let b = 0; b < 3; b++) { let a = r() * Math.PI * 2, x = 0, y = 0; for (let j = 0; j < 4; j++) { const nx = x + Math.cos(a) * 0.32, ny = y + Math.sin(a) * 0.32; sg.push([x, y, nx, ny, 0.07]); x = nx; y = ny; a += (r() - 0.5) * 2.2; } }
+      return strokes(sg); });
+    G.rock = new THREE.DodecahedronGeometry(1, 0);
+    // a fading streak behind, crossed so it reads from above and from the side (length 1 backwards)
+    const tv = [], tc = [];
+    for (const [ux, uy] of [[1, 0], [0, 0.35]]) {   // flat and wide, with a thin upright fin so it still reads from the side
+      const P = (w, z) => [ux * w, uy * w, z];
+      tv.push(...P(0.5, 0), ...P(-0.5, 0), ...P(0.1, -1), ...P(0.1, -1), ...P(-0.5, 0), ...P(-0.1, -1));
+      tc.push(1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0);
+    }
+    G.trail = new THREE.BufferGeometry(); G.trail.setAttribute('position', new THREE.Float32BufferAttribute(tv, 3)); G.trail.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3));
+    G.ring = new THREE.RingGeometry(0.82, 1, 28); G.ring.rotateX(-Math.PI / 2);
+    G.disc = new THREE.CircleGeometry(0.82, 20); G.disc.rotateX(-Math.PI / 2);
+    return G;
+  }
+  function mats() {
+    if (M) return M;
+    const add = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const solid = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: THREE.DoubleSide });
+    const trail = color => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    M = {
+      water: solid(0x7fe6cf, 0.88), waterGlow: add(0x6dffc8, 0.35), white: solid(0xffffff), waterTrail: trail(0x5fd8c0),
+      feather: solid(0x4b3a7e), featherGlow: add(0xc7b0ff, 0.75), featherTrail: trail(0x8f78ff),
+      gale: add(0xe9e0ff, 0.85), galeIn: add(0xb18cff, 0.7), galeTrail: trail(0xa088ff),
+      snow: solid(0xeef9ff), snowGlow: add(0x7cc8ff, 0.5), snowTrail: trail(0x7fc0ff),
+      paper: solid(0xd8467e), rib: new THREE.LineBasicMaterial({ color: 0x3a0f22 }), stick: solid(0x4a2a1a), paperTrail: trail(0xb03068),
+      wisp: solid(0x241031), wispFire: add(0xb070ff, 0.6), wispTongue: add(0xff6ac0, 0.8), wispTrail: trail(0x7a3cc0),
+      bolt: add(0xfff4a0, 0.95), boltCore: add(0xfff8d8, 0.95), boltGlow: add(0xffd040, 0.4), boltTrail: trail(0xffc030),
+      fire: add(0xff4a2a, 0.9), fireIn: add(0xffc040, 0.9), fireTrail: trail(0xff3a10),
+      rock: new THREE.MeshLambertMaterial({ color: 0xa08a72, emissive: 0x2a2018, flatShading: true }), rockTrail: trail(0x6a5040),
+      foeRing: add(0xff2a2a, 0.6), foeDisc: add(0xff2020, 0.12),
+    };
+    return M;
+  }
+  const mesh = (g, m, ...xf) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; if (xf.length) { o.position.set(xf[0] || 0, xf[1] || 0, xf[2] || 0); if (xf[3]) o.scale.setScalar(xf[3]); } return o; };
+  // build one shot of a style; parts are looked up in update()
+  function build(style) {
+    const g = geos(), m = mats(), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const P = { root, body };
+    const trail = (mt, w, len) => { const t = mesh(g.trail, mt); t.userData = { w, len }; root.add(t); P.trail = t; }; // width in body units, length in metres
+    if (style === 'drop') { body.add(mesh(g.drop, m.water)); body.add(mesh(g.drop, m.waterGlow, 0, 0, 0, 1.3)); body.add(mesh(g.gem, m.white, 0.12, 0.16, 0.12, 0.12)); trail(m.waterTrail, 0.6, 1.0); }
+    else if (style === 'feather') { body.add(mesh(g.featherGlow, m.featherGlow)); body.add(mesh(g.feather, m.feather, 0, 0.01, 0)); trail(m.featherTrail, 0.25, 0.9); }
+    else if (style === 'gale') {
+      body.add(mesh(g.crescent, m.gale)); body.add(mesh(g.crescent, m.galeIn, 0, 0.02, -0.08, 0.8));
+      P.f = [-0.55, 0, 0.55].map(x => { const f = mesh(g.feather, m.feather, x, 0.05, 0.1 - Math.abs(x) * 0.35, 0.5); body.add(f); return f; });
+      trail(m.galeTrail, 1.2, 1.0);
+    }
+    else if (style === 'snow') { body.add(mesh(g.snow, m.snowGlow, 0, 0, -0.01, 1.3)); body.add(mesh(g.snow, m.snow)); body.add(mesh(g.gem, m.white, 0, 0, 0.02, 0.22)); trail(m.snowTrail, 0.6, 1.0); }
+    else if (style === 'umbrella') { body.add(mesh(g.canopy, m.paper)); body.add(new THREE.LineSegments(g.ribs, m.rib)); body.add(mesh(g.stick, m.stick)); trail(m.paperTrail, 0.7, 1.2); }
+    else if (style === 'wisp') {
+      body.add(mesh(g.orb, m.wisp, 0, 0, 0, 0.76)); body.add(mesh(g.orb, m.wispFire));
+      P.spin = new THREE.Group(); body.add(P.spin); for (let k = 0; k < 3; k++) { const t = mesh(g.tongue, m.wispTongue); t.rotation.z = k * 2.1; t.rotation.y = k * 0.7; P.spin.add(t); }
+      trail(m.wispTrail, 0.9, 1.6);
+    }
+    else if (style === 'thunder') {
+      body.add(mesh(g.orb, m.boltGlow)); body.add(mesh(g.orb, m.boltCore, 0, 0, 0, 0.5));
+      P.bolts = g.bolts.map(b => { const o = mesh(b, m.bolt, 0, 0, 0, 0.95); body.add(o); return o; });
+      trail(m.boltTrail, 0.8, 1.4);
+    }
+    else if (style === 'flame') { body.add(mesh(g.crescent, m.fire)); body.add(mesh(g.crescent, m.fireIn, 0, 0.02, -0.06, 0.72)); trail(m.fireTrail, 1.4, 1.6); }
+    else if (style === 'rock') { body.add(mesh(g.rock, m.rock)); trail(m.rockTrail, 0.8, 1.0); }
+    else { P.ballMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); body.add(mesh(g.ball, P.ballMat)); }
+    if (FOE_SHOTS.has(style)) { P.ring = new THREE.Group(); P.ring.add(mesh(g.ring, m.foeRing)); P.ring.add(mesh(g.disc, m.foeDisc)); root.add(P.ring); }
+    return P;
+  }
+  // visual size from the real hit radius, so what you see is what hits
+  const SIZE = { drop: 1.6, feather: 2.8, gale: 1.15, snow: 1.0, umbrella: 1.0, wisp: 1.0, thunder: 1.0, flame: 1.0, rock: 0.85 };
+  function make(style, radius, size, color) {
+    if (!SHOT_STYLES.includes(style)) style = 'ball';
+    const list = pool[style] || (pool[style] = []), P = list.pop() || build(style);
+    P.style = style; P.t = rnd() * 10; P.radius = radius;
+    const s = style === 'ball' ? (size || 0.25) : radius * SIZE[style];
+    P.body.scale.setScalar(s); P.body.rotation.set(0, 0, 0); P.root.rotation.set(0, 0, 0);
+    if (P.trail) { const u = P.trail.userData; P.trail.scale.set(u.w * s, u.w * s, u.len); P.trail.position.z = -0.3 * s; }
+    if (P.ballMat) P.ballMat.color.setHex(color || 0xffffff);
+    if (P.ring) P.ring.scale.setScalar(radius);
+    return P;
+  }
+  function release(P) { if (!P) return; P.root.parent && P.root.parent.remove(P.root); (pool[P.style] || (pool[P.style] = [])).push(P); }
+  // motion of the shape itself while it flies (y is the flight height, so the foe ring stays on the ground)
+  function update(P, dt, ang, y) {
+    P.t += dt; const t = P.t, b = P.body;
+    P.root.rotation.y = ang;
+    if (P.style === 'drop') { const w = 1 + Math.sin(t * 22) * 0.07; b.scale.y = b.scale.x * w; }
+    else if (P.style === 'feather') { b.rotation.z = Math.sin(t * 13) * 0.35; b.position.y = Math.sin(t * 9) * 0.04; }
+    else if (P.style === 'gale') { P.f.forEach((f, i) => { f.rotation.z = Math.sin(t * 16 + i * 2) * 0.8; }); const s = 1 + Math.sin(t * 30) * 0.04; b.children[0].scale.set(s, 1, s); }
+    else if (P.style === 'snow') { P.root.rotation.y = 0; b.rotation.set(-0.85, 0, t * 7); }
+    else if (P.style === 'umbrella') b.rotation.z = t * 11;
+    else if (P.style === 'wisp') { P.spin.rotation.x = t * 5; P.spin.rotation.z = t * 3.3; const s = 1 + Math.sin(t * 17) * 0.06; b.children[1].scale.setScalar(s); }
+    else if (P.style === 'thunder') { const k = Math.floor(t * 18) % 3; P.bolts.forEach((o, i) => { o.visible = i === k; }); P.bolts[k].rotation.set(t * 7, t * 5, t * 9); }
+    else if (P.style === 'flame') { const s = 1 + Math.sin(t * 25) * 0.08 + Math.sin(t * 41) * 0.05; b.children[0].scale.set(s, 1, 2 - s); }
+    else if (P.style === 'rock') b.rotation.set(t * 6, t * 2, t * 4.5);
+    if (P.ring) P.ring.position.y = 0.05 - y;
+  }
+  // the color of the little bits it sheds
+  const DUST = { ball: null, drop: 0x8dffd8, feather: 0x9f86ff, gale: 0xd6c8ff, snow: 0xcfefff, umbrella: 0xff6fb5, wisp: 0xa060ff, thunder: 0xffe070, flame: 0xff6a2a, rock: 0x8a7a68 };
+  function shed(fx, P, pos, color) {
+    const c = DUST[P.style] ?? color, st = P.style;
+    if (st === 'drop') { if (rnd() < 0.5) fx.small.emit(pos.x, pos.y, pos.z, rr(-0.4, 0.4), 0.4, rr(-0.4, 0.4), c, 0.35, 6); }
+    else if (st === 'flame' || st === 'wisp') { if (rnd() < 0.8) fx.small.emit(pos.x + rr(-0.2, 0.2), pos.y, pos.z + rr(-0.2, 0.2), 0, 1.2, 0, c, 0.4); }
+    else if (st === 'thunder') { if (rnd() < 0.5) fx.small.emit(pos.x + rr(-0.4, 0.4), pos.y + rr(-0.3, 0.3), pos.z + rr(-0.4, 0.4), 0, 0, 0, c, 0.12); }
+    else if (st === 'gale' || st === 'feather') { if (rnd() < 0.35) fx.small.emit(pos.x, pos.y, pos.z, 0, 0.2, 0, c, 0.25); }
+    else if (rnd() < 0.6) fx.small.emit(pos.x, pos.y, pos.z, 0, 0.3, 0, c, 0.3);
+  }
+  // as it leaves: `record` is false on the second phone, which receives the ring and slash parts as events
+  function launch(fx, style, pos, ang, color, record = true) {
+    const c = DUST[style] ?? color, foe = FOE_SHOTS.has(style);
+    if (style === 'drop') fx.burst(pos, 0xbfffee, 6, 2, 2.5, 0.35);
+    else if (style === 'feather') { fx.burst(pos, c, 3, 1.5, 0.5, 0.25); if (record) fx.slash(pos, ang, 0xc8b8ff, 0.7, false, pos.y); }
+    else if (style === 'gale') { fx.burst(pos, c, 10, 4, 1, 0.35); if (record) fx.slash(pos, ang, 0xe0d6ff, 1.5, false, pos.y); }
+    else if (style === 'snow') fx.burst(pos, 0xeaf8ff, 6, 2, 1, 0.35);
+    else if (foe) fx.burst(pos, c, 3, 1.5, 1, 0.3);
+  }
+  function hit(fx, style, pos, ang, color, record = true) {
+    const c = DUST[style] ?? color;
+    if (style === 'drop') { fx.burst(pos, 0x9fffe6, 10, 3, 3.2, 0.45); fx.burst(pos, 0xffffff, 4, 1.5, 2, 0.3); }
+    else if (style === 'feather') { fx.burst(pos, c, 6, 3, 1, 0.3); fx.burst(pos, 0x3a2a66, 4, 2, 2.5, 0.5); if (record && rnd() < 0.5) fx.slash(pos, ang + rr(-0.6, 0.6), 0xd6c8ff, 0.55, false, pos.y); }
+    else if (style === 'gale') { fx.burst(pos, c, 8, 4, 1.5, 0.35); }
+    else if (style === 'snow') { fx.burst(pos, 0xf0fbff, 12, 4, 2.5, 0.45); fx.burst(pos, 0x8fd4ff, 5, 2, 1, 0.3); }
+    else if (style === 'umbrella') { fx.burst(pos, c, 8, 3, 2, 0.4); fx.burst(pos, 0xffe0ec, 4, 2, 3, 0.5); }
+    else if (style === 'wisp') { fx.burst(pos, c, 10, 3, 1.5, 0.4); fx.burst(pos, 0xff70c0, 4, 2, 2, 0.3); }
+    else if (style === 'thunder') { fx.burst(pos, 0xfff6c0, 10, 5, 1, 0.25); }
+    else if (style === 'flame') { fx.burst(pos, c, 10, 3, 2.5, 0.45); fx.burst(pos, 0xffd060, 4, 2, 2, 0.3); }
+    else if (style === 'rock') { fx.burst(pos, c, 10, 4, 3, 0.55); }
+    else fx.burst(pos, color, 8, 3, 1.5, 0.35);
+  }
+  function fizzle(fx, style, pos, color) { fx.burst(pos, DUST[style] ?? color, 4, 1.5, 1, 0.3); }
+  // short-lived shapes that are not shots, such as the feathers that fall in テンジ's special
+  function fall(game, pos, style = 'feather', record = true) {
+    const P = make(style, 0.42, 0, 0); P.root.position.set(pos.x, 3.4, pos.z); P.root.rotation.y = rnd() * TAU; game.world.scene.add(P.root);
+    P.body.scale.setScalar(1.5);
+    live.push({ P, t: 0, life: 0.2, x: pos.x, z: pos.z, game });
+    if (record && game.netLog) game.rec('f', Math.round(pos.x * 10), Math.round(pos.z * 10));
+  }
+  function tick(dt) {
+    for (let i = live.length - 1; i >= 0; i--) {
+      const it = live[i]; it.t += dt; const f = Math.min(1, it.t / it.life), P = it.P;
+      P.root.position.y = 3.4 - 3.1 * f * f; P.body.rotation.x = -1.2 + f * 0.6; P.body.rotation.z = Math.sin(it.t * 30) * 0.5;
+      if (f >= 1) { it.game.world.fx.burst({ x: it.x, y: 0.3, z: it.z }, 0xe6dcff, 5, 2.5, 1.5, 0.4); release(P); live.splice(i, 1); }
+    }
+  }
+  function clearAll() { for (const it of live) release(it.P); live.length = 0; }
+  return { make, release, update, shed, launch, hit, fizzle, fall, tick, clearAll, styleIndex: s => Math.max(0, SHOT_STYLES.indexOf(s)), styleAt: i => SHOT_STYLES[i] || 'ball' };
+})();
+
 // ===== actors: heroes, ghosts, boss =====
 let ACTOR_ID = 0;
 class Actor {
@@ -8916,7 +9319,7 @@ const HeroKit = {
       a.cd.atk = 0.42;
       a.act('cast', 0.38, [[0.14, () => {
         const from = a.forward(0.6).setY(1.0);
-        a.game.projectile({ owner: a, pos: from, ang: a.facing, speed: 17, radius: 0.35, range: 13, mult: 1.0, color: 0x8dffb5, homing: t, size: 0.22,
+        a.game.projectile({ owner: a, pos: from, ang: a.facing, speed: 17, radius: 0.35, range: 13, mult: 1.0, color: 0x8dffb5, homing: t, size: 0.22, style: 'drop', muzzle: 'handR',
           onHit: () => { const w = a.game.lowestAlly(a, 11); if (w) a.game.heal(w, a.atk * 0.9, a); } });
         a.game.sfx('orb');
       }]], { move: 0.35 });
@@ -8943,7 +9346,7 @@ const HeroKit = {
       const t = autoAim(a, 16); if (t) a.faceTo(t.pos);
       a.cd.atk = 0.27;
       a.act('shoot', 0.24, [[0.07, () => {
-        a.game.projectile({ owner: a, pos: a.forward(0.5).setY(1.0), ang: a.facing, speed: 30, radius: 0.3, range: 17, mult: 0.85, color: 0xd6c8ff, homing: t, size: 0.16 });
+        a.game.projectile({ owner: a, pos: a.forward(0.5).setY(1.0), ang: a.facing, speed: 30, radius: 0.3, range: 17, mult: 0.85, color: 0xd6c8ff, homing: t, size: 0.16, style: 'feather', muzzle: a.model && a.model.bones && a.model.bones.fan ? 'fan' : 'handR' });
         a.game.sfx('shoot');
       }]], { move: 0.45 });
     },
@@ -8951,7 +9354,7 @@ const HeroKit = {
       const t = autoAim(a, 18); if (t) a.faceTo(t.pos);
       a.cd.skill = a.skillCd;
       a.act('bigshot', 0.58, [[0.34, () => {
-        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 34, radius: 0.85, range: 22, mult: 3.6, color: 0xb18cff, pierce: true, knock: 5, size: 0.5, breakMul: 1.5 });
+        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 34, radius: 0.85, range: 22, mult: 3.6, color: 0xb18cff, pierce: true, knock: 5, size: 0.5, breakMul: 1.5, style: 'gale', muzzle: a.model && a.model.bones && a.model.bones.fan ? 'fan' : 'handR' });
         a.game.sfx('heavy'); a.game.shake(0.12);
         a.vx -= Math.sin(a.facing) * 5; a.vz -= Math.cos(a.facing) * 5;
       }]], { state: 'skill' });
@@ -8968,7 +9371,7 @@ const HeroKit = {
         const ang = rnd() * TAU, d = Math.sqrt(rnd()) * 4;
         const p = new THREE.Vector3(c.x + Math.sin(ang) * d, 0, c.z + Math.cos(ang) * d);
         a.game.aoe(a, p, 1.6, 1.35, { stagger: true, knock: 1 });
-        a.game.world.fx.pillar(p, 0xcdb8ff, 9, 0.18, 0.25); a.game.world.fx.ring(p, 0xb18cff, 0.3, 1.6, 0.3);
+        Shots.fall(a.game, p); a.game.world.fx.ring(p, 0xb18cff, 0.3, 1.6, 0.3);
         a.game.world.fx.burst(p.clone().setY(0.2), 0xe6dcff, 5, 3, 2, 0.4);
         if (k % 3 === 0) a.game.sfx('shoot');
       }]);
@@ -9114,7 +9517,7 @@ Object.assign(HeroKit, {
       const t = autoAim(a, 13); if (t) a.faceTo(t.pos);
       a.cd.atk = 0.4;
       a.act('throw', 0.34, [[0.12, () => {
-        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 16, radius: 0.4, range: 14, mult: 0.8, color: 0xdff4ff, homing: t, size: 0.26,
+        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 16, radius: 0.4, range: 14, mult: 0.8, color: 0xdff4ff, homing: t, size: 0.26, style: 'snow', muzzle: 'handR',
           onHit: (tgt, p) => { a.game.aoe(a, p.pos, 1.6, 0.35, { slow: 1.6 }); a.game.world.fx.ring(p.pos, 0xbfe8ff, 0.3, 1.6, 0.25, 0.6); } });
         a.game.sfx('orb');
       }]], { move: 0.4 });
@@ -9291,7 +9694,7 @@ class EnemyAI {
       a.tele = [tl];
       a.act(null, d.windup + 0.3, [[d.windup, () => {
         a.anim.setLoop(null); a.anim.play('throw'); a.tele = null;
-        g.projectile({ owner: a, pos: a.forward(0.6).setY(1.1), ang: a.facing, speed: 11, radius: 0.45, range: 13, mult: 1.0, color: 0xff6fb5, size: 0.35 });
+        g.projectile({ owner: a, pos: a.forward(0.6).setY(1.1), ang: a.facing, speed: 11, radius: 0.45, range: 13, mult: 1.0, color: 0xff6fb5, size: 0.35, style: 'umbrella' });
         g.sfx('enemyShot');
       }]], { state: 'windup' });
     } else if (a.kind === 'dossun') {
@@ -9393,7 +9796,7 @@ class BossAI extends EnemyAI {
       a.anim.play('roar');
       const n = this.phase >= 2 ? 14 : 10, ev = [];
       for (let wv = 0; wv < (this.phase >= 2 ? 2 : 1); wv++) ev.push([0.6 + wv * 0.7, () => {
-        for (let i = 0; i < n; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: (i / n) * TAU + wv * 0.3 + a.facing, speed: 7.5, radius: 0.55, range: 24, mult: 0.55, color: 0xb070ff, size: 0.45 });
+        for (let i = 0; i < n; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: (i / n) * TAU + wv * 0.3 + a.facing, speed: 7.5, radius: 0.55, range: 24, mult: 0.55, color: 0xb070ff, size: 0.45, style: a.kind === 'raigou' ? 'thunder' : 'wisp' });
         g.sfx('enemyShot');
       }]);
       a.act(null, 1.8, ev);
@@ -9552,7 +9955,7 @@ class BossAI extends EnemyAI {
     if (p === 'flameWave') { // crimson fire fans out in waves
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 0.7 * sp, waves = this.phase >= 2 ? 3 : 2, ev = [];
       for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos);
-        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5 });
+        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5, style: 'flame' });
         g.sfx('enemyShot'); }]);
       a.act(null, w + waves * 0.45 + 0.3, ev);
     }
@@ -9641,7 +10044,7 @@ class Game {
 
   clear() {
     for (const a of this.actors) a.dispose();
-    for (const p of this.projectiles) this.world.scene.remove(p.mesh);
+    for (const p of this.projectiles) Shots.release(p.shape); Shots.clearAll();
     for (const t of this.telegraphs) t.remove();
     for (const z of this.zones) this.world.scene.remove(z.mesh);
     this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
@@ -9859,12 +10262,16 @@ class Game {
     this.world.fx.pillar(h.pos, 0xffe8a0, 5, 0.8, 0.7); this.world.fx.rise(h.pos, 0xffe8a0, 12, 0.6, 1);
     this.sfx('revive'); this.floatText(h, '復活！', 'heal');
   }
+  // o.style picks the look (05b_shots.js); o.muzzle names the bone it leaves from, for the look only (the hit path is unchanged)
   projectile(o) {
-    const mesh = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color: o.color }));
-    mesh.scale.setScalar(o.size || 0.25); mesh.position.copy(o.pos);
-    this.world.scene.add(mesh);
-    const p = Object.assign({ id: ++this.uid, team: o.owner.team, mesh, traveled: 0, hit: new Set() }, o);
+    const style = o.style || 'ball', shape = Shots.make(style, o.radius, o.size, o.color);
+    const p = Object.assign({ id: ++this.uid, team: o.owner.team, shape, mesh: shape.root, style, traveled: 0, hit: new Set() }, o);
     p.pos = o.pos.clone();
+    const bone = o.muzzle && o.owner.model && o.owner.model.bones && o.owner.model.bones[o.muzzle];
+    if (bone) { bone.updateWorldMatrix(true, false); p.voff = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld).sub(p.pos); if (p.voff.lengthSq() > 4) p.voff = null; else p.voffT = 0.14; }
+    p.mesh.position.copy(p.pos); if (p.voff) p.mesh.position.add(p.voff);
+    Shots.update(shape, 0, p.ang, p.mesh.position.y); this.world.scene.add(p.mesh);
+    Shots.launch(this.world.fx, style, p.mesh.position, p.ang, o.color);
     this.projectiles.push(p);
   }
   telegraph(o) { const t = new Telegraph(this, o); t.id = ++this.uid; this.telegraphs.push(t); if (o.hurts === 0) this.sfx('warn'); return t; }
@@ -9895,20 +10302,22 @@ class Game {
       const step = p.speed * dt;
       p.pos.x += Math.sin(p.ang) * step; p.pos.z += Math.cos(p.ang) * step; p.traveled += step;
       p.mesh.position.copy(p.pos);
-      if (rnd() < 0.7) this.world.fx.small.emit(p.pos.x, p.pos.y, p.pos.z, 0, 0.3, 0, p.color, 0.3);
+      if (p.voff) { p.voffT -= dt; const f = Math.max(0, p.voffT / 0.14); p.mesh.position.addScaledVector(p.voff, f * f); if (f <= 0) p.voff = null; }
+      Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
       let dead = p.traveled > p.range;
       for (const t of this.actors) {
         if (t.team === p.team || !t.active || p.hit.has(t)) continue;
         if (dist2(t.pos, p.pos) < (t.radius + p.radius) ** 2) {
           p.hit.add(t);
           this.damage(t, p.owner.atk * p.mult, p.owner.alive ? p.owner : null, { knock: p.knock || 1, from: p.pos, stagger: true, breakMul: p.breakMul });
-          this.world.fx.burst(p.pos, p.color, 8, 3, 1.5, 0.35);
+          Shots.hit(this.world.fx, p.style, p.pos, p.ang, p.color); p.landed = true;
           p.onHit && p.onHit(t, p);
           if (!p.pierce) { dead = true; break; }
         }
       }
-      if (dead) { this.world.scene.remove(p.mesh); p.mesh.material.dispose(); this.projectiles.splice(i, 1); }
+      if (dead) { if (!p.landed) Shots.fizzle(this.world.fx, p.style, p.pos, p.color); Shots.release(p.shape); this.projectiles.splice(i, 1); }
     }
+    Shots.tick(dt);
     // telegraphs
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const t = this.telegraphs[i];
@@ -10017,7 +10426,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
   const recent = (this.netLog || []).filter(e => this.time - e[1] < 0.6);
   const seenSfx = new Set();
   for (let i = recent.length - 1; i >= 0; i--) { const e = recent[i]; if (e[2] === 's') { if (seenSfx.has(e[3])) continue; seenSfx.add(e[3]); } s.e.unshift([e[0], ...e.slice(2)]); }
-  const projs = this.projectiles.slice(-28).map(p => [p.id, q10(p.pos.x), q10(p.pos.y), q10(p.pos.z), p.color, Math.round((p.size || 0.25) * 100)]);
+  const projs = this.projectiles.slice(-28).map(p => [p.id, q10(p.pos.x), q10(p.pos.y), q10(p.pos.z), p.color, Math.round((p.size || 0.25) * 100), Shots.styleIndex(p.style), Math.round(p.ang * 20), Math.round(p.radius * 100)]);
   s.p = projs;
   let txt = JSON.stringify(s);
   while (txt.length > budget && (s.e.length > 4 || s.p.length > 6)) {
@@ -10030,7 +10439,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
 // ---------- friend side: a puppet world that follows the host ----------
 class MirrorGame extends Game {
   constructor(opts) { super(opts); this.byId = new Map(); this.teleById = new Map(); this.projById = new Map(); this.zoneById = new Map(); this.lastSeq = 0; this.gid = null; this.swapCds = [0, 0]; this.lastSnapAt = 0; }
-  reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) this.world.scene.remove(p.mesh); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
+  reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) Shots.release(p.shape); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
@@ -10092,12 +10501,13 @@ class MirrorGame extends Game {
     // projectiles
     const pseen = new Set();
     for (const r of s.p || []) {
-      const [id, x, y, z, color, size] = r; pseen.add(id);
+      const [id, x, y, z, color, size, st = 0, aq = 0, rad = 35] = r; pseen.add(id);
       let p = this.projById.get(id);
-      if (!p) { const mesh = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color })); mesh.scale.setScalar(size / 100); mesh.position.set(x / 10, y / 10, z / 10); this.world.scene.add(mesh); p = { mesh, color, vx: 0, vz: 0 }; this.projById.set(id, p); }
-      p.tx = x / 10; p.ty = y / 10; p.tz = z / 10;
+      if (!p) { const style = Shots.styleAt(st), shape = Shots.make(style, rad / 100, size / 100, color); shape.root.position.set(x / 10, y / 10, z / 10); this.world.scene.add(shape.root);
+        p = { mesh: shape.root, shape, style, color, ang: aq / 20 }; this.projById.set(id, p); Shots.update(shape, 0, p.ang, y / 10); Shots.launch(this.world.fx, style, shape.root.position, p.ang, color, false); }
+      p.tx = x / 10; p.ty = y / 10; p.tz = z / 10; p.ang = aq / 20;
     }
-    for (const [id, p] of this.projById) if (!pseen.has(id)) { this.world.scene.remove(p.mesh); p.mesh.material.dispose(); this.projById.delete(id); }
+    for (const [id, p] of this.projById) if (!pseen.has(id)) { Shots.fizzle(this.world.fx, p.style, p.mesh.position, p.color); Shots.release(p.shape); this.projById.delete(id); }
     // zones
     const zseen = new Set();
     for (const r of s.z || []) {
@@ -10126,6 +10536,7 @@ class MirrorGame extends Game {
     if (t === 'r') fx.ring({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10, e[8] / 10);
     if (t === 'l') fx.slash({ x: e[2] / 10, z: e[3] / 10 }, e[4] / 100, e[5], e[6] / 10, false, e[7] / 10);
     if (t === 'p') fx.pillar({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10);
+    if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, 'feather', false);
   }
   mirrorStep(dt) {
     this.time += dt;
@@ -10143,8 +10554,9 @@ class MirrorGame extends Game {
     for (const p of this.projById.values()) {
       if (p.tx === undefined) continue;
       p.mesh.position.x = lerp(p.mesh.position.x, p.tx, k); p.mesh.position.y = lerp(p.mesh.position.y, p.ty, k); p.mesh.position.z = lerp(p.mesh.position.z, p.tz, k);
-      if (rnd() < 0.6) this.world.fx.small.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, 0, 0.3, 0, p.color, 0.3);
+      Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
     }
+    Shots.tick(dt);
     for (const tl of this.teleById.values()) if (!tl.done) { tl.t += dt; if (tl.t < tl.delay) tl.update(0); }
     for (const z of this.zoneById.values()) { z.mesh.material.opacity = 0.18 + 0.08 * Math.sin(this.time * 6); if (rnd() < 0.5) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; this.world.fx.small.emit(z.x + Math.sin(a) * r, 0.1, z.z + Math.cos(a) * r, 0, 1.6, 0, z.color, 0.8); } }
     this.world.update(dt, this.time);
@@ -11442,12 +11854,13 @@ async function loadBodies(app) {
     } catch (e) { /* keep the procedural body */ }
   }));
   if (n && app) app.refreshModels();
+  window.__bodies = Object.keys(TEX_BODIES); // for the test harness
   return n;
 }
 
 // ---------- boot ----------
 try {
-  const app = window.__app = new App(); window.__accounts = Accounts; window.__sound = Sound;
+  const app = window.__app = new App(); window.__accounts = Accounts; window.__sound = Sound; window.__kit = HeroKit;
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});

@@ -271,7 +271,7 @@ const HeroKit = {
       a.cd.atk = 0.42;
       a.act('cast', 0.38, [[0.14, () => {
         const from = a.forward(0.6).setY(1.0);
-        a.game.projectile({ owner: a, pos: from, ang: a.facing, speed: 17, radius: 0.35, range: 13, mult: 1.0, color: 0x8dffb5, homing: t, size: 0.22,
+        a.game.projectile({ owner: a, pos: from, ang: a.facing, speed: 17, radius: 0.35, range: 13, mult: 1.0, color: 0x8dffb5, homing: t, size: 0.22, style: 'drop', muzzle: 'handR',
           onHit: () => { const w = a.game.lowestAlly(a, 11); if (w) a.game.heal(w, a.atk * 0.9, a); } });
         a.game.sfx('orb');
       }]], { move: 0.35 });
@@ -298,7 +298,7 @@ const HeroKit = {
       const t = autoAim(a, 16); if (t) a.faceTo(t.pos);
       a.cd.atk = 0.27;
       a.act('shoot', 0.24, [[0.07, () => {
-        a.game.projectile({ owner: a, pos: a.forward(0.5).setY(1.0), ang: a.facing, speed: 30, radius: 0.3, range: 17, mult: 0.85, color: 0xd6c8ff, homing: t, size: 0.16 });
+        a.game.projectile({ owner: a, pos: a.forward(0.5).setY(1.0), ang: a.facing, speed: 30, radius: 0.3, range: 17, mult: 0.85, color: 0xd6c8ff, homing: t, size: 0.16, style: 'feather', muzzle: a.model && a.model.bones && a.model.bones.fan ? 'fan' : 'handR' });
         a.game.sfx('shoot');
       }]], { move: 0.45 });
     },
@@ -306,7 +306,7 @@ const HeroKit = {
       const t = autoAim(a, 18); if (t) a.faceTo(t.pos);
       a.cd.skill = a.skillCd;
       a.act('bigshot', 0.58, [[0.34, () => {
-        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 34, radius: 0.85, range: 22, mult: 3.6, color: 0xb18cff, pierce: true, knock: 5, size: 0.5, breakMul: 1.5 });
+        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 34, radius: 0.85, range: 22, mult: 3.6, color: 0xb18cff, pierce: true, knock: 5, size: 0.5, breakMul: 1.5, style: 'gale', muzzle: a.model && a.model.bones && a.model.bones.fan ? 'fan' : 'handR' });
         a.game.sfx('heavy'); a.game.shake(0.12);
         a.vx -= Math.sin(a.facing) * 5; a.vz -= Math.cos(a.facing) * 5;
       }]], { state: 'skill' });
@@ -323,7 +323,7 @@ const HeroKit = {
         const ang = rnd() * TAU, d = Math.sqrt(rnd()) * 4;
         const p = new THREE.Vector3(c.x + Math.sin(ang) * d, 0, c.z + Math.cos(ang) * d);
         a.game.aoe(a, p, 1.6, 1.35, { stagger: true, knock: 1 });
-        a.game.world.fx.pillar(p, 0xcdb8ff, 9, 0.18, 0.25); a.game.world.fx.ring(p, 0xb18cff, 0.3, 1.6, 0.3);
+        Shots.fall(a.game, p); a.game.world.fx.ring(p, 0xb18cff, 0.3, 1.6, 0.3);
         a.game.world.fx.burst(p.clone().setY(0.2), 0xe6dcff, 5, 3, 2, 0.4);
         if (k % 3 === 0) a.game.sfx('shoot');
       }]);
@@ -469,7 +469,7 @@ Object.assign(HeroKit, {
       const t = autoAim(a, 13); if (t) a.faceTo(t.pos);
       a.cd.atk = 0.4;
       a.act('throw', 0.34, [[0.12, () => {
-        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 16, radius: 0.4, range: 14, mult: 0.8, color: 0xdff4ff, homing: t, size: 0.26,
+        a.game.projectile({ owner: a, pos: a.forward(0.6).setY(1.0), ang: a.facing, speed: 16, radius: 0.4, range: 14, mult: 0.8, color: 0xdff4ff, homing: t, size: 0.26, style: 'snow', muzzle: 'handR',
           onHit: (tgt, p) => { a.game.aoe(a, p.pos, 1.6, 0.35, { slow: 1.6 }); a.game.world.fx.ring(p.pos, 0xbfe8ff, 0.3, 1.6, 0.25, 0.6); } });
         a.game.sfx('orb');
       }]], { move: 0.4 });
@@ -646,7 +646,7 @@ class EnemyAI {
       a.tele = [tl];
       a.act(null, d.windup + 0.3, [[d.windup, () => {
         a.anim.setLoop(null); a.anim.play('throw'); a.tele = null;
-        g.projectile({ owner: a, pos: a.forward(0.6).setY(1.1), ang: a.facing, speed: 11, radius: 0.45, range: 13, mult: 1.0, color: 0xff6fb5, size: 0.35 });
+        g.projectile({ owner: a, pos: a.forward(0.6).setY(1.1), ang: a.facing, speed: 11, radius: 0.45, range: 13, mult: 1.0, color: 0xff6fb5, size: 0.35, style: 'umbrella' });
         g.sfx('enemyShot');
       }]], { state: 'windup' });
     } else if (a.kind === 'dossun') {
@@ -748,7 +748,7 @@ class BossAI extends EnemyAI {
       a.anim.play('roar');
       const n = this.phase >= 2 ? 14 : 10, ev = [];
       for (let wv = 0; wv < (this.phase >= 2 ? 2 : 1); wv++) ev.push([0.6 + wv * 0.7, () => {
-        for (let i = 0; i < n; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: (i / n) * TAU + wv * 0.3 + a.facing, speed: 7.5, radius: 0.55, range: 24, mult: 0.55, color: 0xb070ff, size: 0.45 });
+        for (let i = 0; i < n; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: (i / n) * TAU + wv * 0.3 + a.facing, speed: 7.5, radius: 0.55, range: 24, mult: 0.55, color: 0xb070ff, size: 0.45, style: a.kind === 'raigou' ? 'thunder' : 'wisp' });
         g.sfx('enemyShot');
       }]);
       a.act(null, 1.8, ev);
@@ -907,7 +907,7 @@ class BossAI extends EnemyAI {
     if (p === 'flameWave') { // crimson fire fans out in waves
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 0.7 * sp, waves = this.phase >= 2 ? 3 : 2, ev = [];
       for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos);
-        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5 });
+        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5, style: 'flame' });
         g.sfx('enemyShot'); }]);
       a.act(null, w + waves * 0.45 + 0.3, ev);
     }

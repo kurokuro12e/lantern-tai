@@ -54,7 +54,7 @@ class Game {
 
   clear() {
     for (const a of this.actors) a.dispose();
-    for (const p of this.projectiles) this.world.scene.remove(p.mesh);
+    for (const p of this.projectiles) Shots.release(p.shape); Shots.clearAll();
     for (const t of this.telegraphs) t.remove();
     for (const z of this.zones) this.world.scene.remove(z.mesh);
     this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
@@ -272,12 +272,16 @@ class Game {
     this.world.fx.pillar(h.pos, 0xffe8a0, 5, 0.8, 0.7); this.world.fx.rise(h.pos, 0xffe8a0, 12, 0.6, 1);
     this.sfx('revive'); this.floatText(h, '復活！', 'heal');
   }
+  // o.style picks the look (05b_shots.js); o.muzzle names the bone it leaves from, for the look only (the hit path is unchanged)
   projectile(o) {
-    const mesh = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color: o.color }));
-    mesh.scale.setScalar(o.size || 0.25); mesh.position.copy(o.pos);
-    this.world.scene.add(mesh);
-    const p = Object.assign({ id: ++this.uid, team: o.owner.team, mesh, traveled: 0, hit: new Set() }, o);
+    const style = o.style || 'ball', shape = Shots.make(style, o.radius, o.size, o.color);
+    const p = Object.assign({ id: ++this.uid, team: o.owner.team, shape, mesh: shape.root, style, traveled: 0, hit: new Set() }, o);
     p.pos = o.pos.clone();
+    const bone = o.muzzle && o.owner.model && o.owner.model.bones && o.owner.model.bones[o.muzzle];
+    if (bone) { bone.updateWorldMatrix(true, false); p.voff = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld).sub(p.pos); if (p.voff.lengthSq() > 4) p.voff = null; else p.voffT = 0.14; }
+    p.mesh.position.copy(p.pos); if (p.voff) p.mesh.position.add(p.voff);
+    Shots.update(shape, 0, p.ang, p.mesh.position.y); this.world.scene.add(p.mesh);
+    Shots.launch(this.world.fx, style, p.mesh.position, p.ang, o.color);
     this.projectiles.push(p);
   }
   telegraph(o) { const t = new Telegraph(this, o); t.id = ++this.uid; this.telegraphs.push(t); if (o.hurts === 0) this.sfx('warn'); return t; }
@@ -308,20 +312,22 @@ class Game {
       const step = p.speed * dt;
       p.pos.x += Math.sin(p.ang) * step; p.pos.z += Math.cos(p.ang) * step; p.traveled += step;
       p.mesh.position.copy(p.pos);
-      if (rnd() < 0.7) this.world.fx.small.emit(p.pos.x, p.pos.y, p.pos.z, 0, 0.3, 0, p.color, 0.3);
+      if (p.voff) { p.voffT -= dt; const f = Math.max(0, p.voffT / 0.14); p.mesh.position.addScaledVector(p.voff, f * f); if (f <= 0) p.voff = null; }
+      Shots.update(p.shape, dt, p.ang, p.mesh.position.y); Shots.shed(this.world.fx, p.shape, p.mesh.position, p.color);
       let dead = p.traveled > p.range;
       for (const t of this.actors) {
         if (t.team === p.team || !t.active || p.hit.has(t)) continue;
         if (dist2(t.pos, p.pos) < (t.radius + p.radius) ** 2) {
           p.hit.add(t);
           this.damage(t, p.owner.atk * p.mult, p.owner.alive ? p.owner : null, { knock: p.knock || 1, from: p.pos, stagger: true, breakMul: p.breakMul });
-          this.world.fx.burst(p.pos, p.color, 8, 3, 1.5, 0.35);
+          Shots.hit(this.world.fx, p.style, p.pos, p.ang, p.color); p.landed = true;
           p.onHit && p.onHit(t, p);
           if (!p.pierce) { dead = true; break; }
         }
       }
-      if (dead) { this.world.scene.remove(p.mesh); p.mesh.material.dispose(); this.projectiles.splice(i, 1); }
+      if (dead) { if (!p.landed) Shots.fizzle(this.world.fx, p.style, p.pos, p.color); Shots.release(p.shape); this.projectiles.splice(i, 1); }
     }
+    Shots.tick(dt);
     // telegraphs
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const t = this.telegraphs[i];
