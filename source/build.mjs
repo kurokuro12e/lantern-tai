@@ -21,7 +21,8 @@ if (fs.existsSync('template.html')) {
   const kinds = `const GLB_KINDS = ${JSON.stringify(glbKinds)};`;
   // the battle music score (original, written for this game); it plays through Tone.js, loaded after the first tap
   const bgm = fs.existsSync('vendor/battle-bgm.js') ? fs.readFileSync('vendor/battle-bgm.js', 'utf8') : '';
-  const js = `import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';\n${bgm}\n{\n${vendor()}\n${kinds}\n${core}\n${browser}\n}`;
+  const sfx = fs.existsSync('vendor/game-sfx.js') ? fs.readFileSync('vendor/game-sfx.js', 'utf8') : ''; // the sound effects (original, computed in the browser)
+  const js = `import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';\n${bgm}\n${sfx}\n{\n${vendor()}\n${kinds}\n${core}\n${browser}\n}`;
   fs.mkdirSync('dist', { recursive: true });
   fs.writeFileSync('dist/index.html', tpl.replace('/*__GAME__*/', () => js).replace('<script type="module">', () => `<script>${embed()}</script>\n<script type="module">`));
   // self-hosted build: link-only two-phone play over WebRTC

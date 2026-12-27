@@ -5,7 +5,9 @@ const Sound = (() => {
   let bgm = null, bgmState = 'none', bgmSong = null, want = 'calm', bgmPaused = false;
   const BGM_LEVEL = 0.8, TONE_URL = 'https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js';
   let noiseBuf = null, musicTimer = null, musicStep = 0, musicMode = 'calm', nextNoteTime = 0;
-  const last = {};
+  // sound effects (original, computed in the browser): made at load, played through the effects bus
+  let fx = null;
+  if (HAS_DOM && window.GameSFX && (window.AudioContext || window.webkitAudioContext)) { try { window.GameSFX.prepare(); } catch (e) {} } // no sound possible, no work
 
   function init() {
     if (ctx || !HAS_DOM) return;
@@ -19,8 +21,9 @@ const Sound = (() => {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    if (window.GameSFX) { try { fx = window.GameSFX.create(ctx, sfxBus); } catch (e) { fx = null; } }
   }
-  function resume() { init(); if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); if (ctx) loadBgm(); }
+  function resume() { init(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); /* an iPhone says 'interrupted' after a call */ if (ctx) loadBgm(); }
   // load Tone.js and build the instruments once, after the first tap, while the player is still in the menus
   function loadBgm() {
     if (bgmState !== 'none' || !HAS_DOM || !window.BattleBGM) return;
@@ -69,45 +72,7 @@ const Sound = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.05);
   }
-  function noise(dur, vol, fType, f0, f1, when = 0, q = 1) {
-    if (!ctx) return;
-    const t = ctx.currentTime + when;
-    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
-    const f = ctx.createBiquadFilter(); f.type = fType; f.Q.value = q;
-    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
-    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + dur + 0.05);
-  }
-  const SFX = {
-    slash: () => { noise(0.16, 0.5, 'bandpass', 3000, 700, 0, 2); },
-    heavy: () => { noise(0.25, 0.6, 'lowpass', 1800, 200); tone('sine', 140, 50, 0.25, 0.6); },
-    hit: () => { noise(0.08, 0.45, 'highpass', 2500, 1200); tone('square', 220, 110, 0.06, 0.15); },
-    crit: () => { tone('square', 880, 1320, 0.09, 0.15); noise(0.1, 0.5, 'highpass', 3000, 1500); },
-    shoot: () => { tone('square', 900, 1500, 0.07, 0.1); },
-    orb: () => { tone('sine', 660, 990, 0.12, 0.18); tone('triangle', 1320, 1980, 0.1, 0.06); },
-    enemyShot: () => { tone('sawtooth', 300, 160, 0.2, 0.08); },
-    heal: () => { [0, 0.07, 0.14].forEach((w, i) => tone('sine', 660 * [1, 1.25, 1.5][i], 660 * [1, 1.25, 1.5][i] * 1.01, 0.3, 0.12, w)); },
-    roll: () => { noise(0.18, 0.25, 'lowpass', 900, 250); },
-    warn: () => { tone('square', 520, 520, 0.08, 0.06); },
-    stomp: () => { tone('sine', 90, 35, 0.5, 0.9); noise(0.4, 0.5, 'lowpass', 600, 80); },
-    roar: () => { tone('sawtooth', 110, 55, 1.0, 0.25); tone('sawtooth', 116, 58, 1.0, 0.2); noise(0.9, 0.25, 'lowpass', 700, 150); },
-    special: () => { [0, 0.06, 0.12, 0.18].forEach((w, i) => tone('triangle', [392, 494, 587, 784][i], [392, 494, 587, 784][i] * 2, 0.5, 0.12, w)); noise(0.5, 0.25, 'highpass', 800, 6000); },
-    down: () => { tone('triangle', 440, 110, 0.6, 0.2); },
-    revive: () => { [0, 0.1, 0.2].forEach((w, i) => tone('sine', [523, 659, 784][i], [523, 659, 784][i], 0.25, 0.15, w)); },
-    ui: () => { tone('sine', 880, 1100, 0.06, 0.12); },
-    tap: () => { tone('triangle', 740, 980, 0.05, 0.1); },
-    wave: () => { [0, 0.12, 0.24].forEach((w, i) => tone('square', [392, 523, 659][i], [392, 523, 659][i], 0.18, 0.08, w)); },
-    win: () => { [0, .15, .3, .45, .7].forEach((w, i) => tone('triangle', [523, 659, 784, 1047, 1047][i], [523, 659, 784, 1047, 1047][i], i === 4 ? 0.8 : 0.2, 0.15, w)); },
-    lose: () => { [0, .25, .5].forEach((w, i) => tone('triangle', [392, 349, 262][i], [392, 349, 262][i] * 0.98, 0.45, 0.15, w)); },
-    break: () => { noise(0.5, 0.6, 'bandpass', 4000, 400, 0, 1.5); tone('square', 660, 220, 0.4, 0.12); },
-  };
-  function play(name) {
-    if (!ctx || muted) return;
-    const now = ctx.currentTime;
-    if (last[name] && now - last[name] < 0.045) return; // avoid stacking
-    last[name] = now;
-    SFX[name] && SFX[name]();
-  }
+  function play(name) { return !!(ctx && !muted && fx && fx.play(name)); }
 
   // --- original procedural BGM (A minor pentatonic, night-festival feel) ---
   const BASS = [45, 45, 48, 50, 43, 43, 47, 50]; // per bar roots (midi)

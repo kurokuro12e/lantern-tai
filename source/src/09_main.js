@@ -82,8 +82,9 @@ class App {
     this.game = this.local = new Game({ ui: this.ui });
     this.camPos = new THREE.Vector3(0, 12, 18); this.camLook = new THREE.Vector3();
     // battle camera: height (up) and distance behind the player (back). Lower 'up' for a flatter view.
-    // (before 13:10 Dec 27: portrait up 16 back 13, landscape up 11 back 10, lookY 0.8)
-    this.CAM = { portrait: { up: 14, back: 13.8 }, landscape: { up: 9.6, back: 10.6 }, boss: { up: 3, back: 2.5 }, lookY: 1.0 };
+    // lookZ: how far toward the camera the view centres, so the player sits above the buttons in portrait.
+    // (13:10 Dec 27: portrait up 14 back 13.8 lookZ 0.3, landscape up 9.6 back 10.6 lookZ 0.1, boss +3/+2.5; before that portrait up 16 back 13)
+    this.CAM = { portrait: { up: 10.5, back: 10.2, lookZ: 1.7 }, landscape: { up: 7.4, back: 8.0, lookZ: 0.5 }, boss: { up: 5.2, back: 4.4 }, lookY: 1.0 };
     Accounts.init();
     this.mode = 'title'; this.paused = false; this.party = store.get('party', DEFAULT_PARTY.slice()).filter(k => HEROES[k]).slice(0, 4); this.focus = this.party[0] || 'akari'; this.diff = 'normal';
     this.boss = BOSSES[store.get('boss', '')] ? store.get('boss', '') : 'kurayami';
@@ -262,10 +263,10 @@ class App {
     const portrait = this.portrait, C = this.CAM[portrait ? 'portrait' : 'landscape'];
     let back = C.back, up = C.up;
     if (g.boss && g.boss.alive) { back += this.CAM.boss.back; up += this.CAM.boss.up; }
-    const tx = p.pos.x, tz = p.pos.z + (portrait ? 1.5 : 0.5);
+    const tx = p.pos.x, tz = p.pos.z + (portrait ? 1.5 : 0.5), lz = C.lookZ ?? (portrait ? 0.3 : 0.1);
     const k = 1 - Math.exp(-dt * 5);
     this.camPos.x = lerp(this.camPos.x, tx, k); this.camPos.y = lerp(this.camPos.y, up, k); this.camPos.z = lerp(this.camPos.z, tz + back, k);
-    this.camLook.x = lerp(this.camLook.x, tx, k); this.camLook.y = this.CAM.lookY; this.camLook.z = lerp(this.camLook.z, tz - (portrait ? 1.2 : 0.4), k);
+    this.camLook.x = lerp(this.camLook.x, tx, k); this.camLook.y = this.CAM.lookY; this.camLook.z = lerp(this.camLook.z, tz - (portrait ? 1.5 : 0.5) + lz, k);
     const s = g.shakeV * 0.6;
     this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * s, this.camPos.y + (Math.random() - 0.5) * s, this.camPos.z + (Math.random() - 0.5) * s);
     this.camera.lookAt(this.camLook);
