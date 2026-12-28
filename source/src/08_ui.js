@@ -700,7 +700,9 @@ class UI {
       if (this.v3.z > 1) { if (n.op !== 0) { n.op = 0; n.el.style.opacity = 0; } continue; }
       const sx = (this.v3.x * 0.5 + 0.5) * innerWidth + n.dx, sy = (-this.v3.y * 0.5 + 0.5) * innerHeight;
       const sc = f < 0.15 ? 0.6 + f / 0.15 * 0.6 : 1.2 - Math.min(0.2, (f - 0.15));
-      n.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`;
+      // whole pixels and small scale steps only: skip the style write when nothing visible moved (lighter on phones)
+      const tp = Math.round(sx) + ',' + Math.round(sy) + ',' + Math.round(sc * 50);
+      if (tp !== n.tp) { n.tp = tp; n.el.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px) translate(-50%,-50%) scale(${(Math.round(sc * 50) / 50).toFixed(2)})`; }
       // opacity in visible steps only: most of a number's life it is fully opaque, so skip the style write
       const op = sy < this.hudB ? 0 : f > 0.7 ? Math.round((1 - f) / 0.3 * 20) / 20 : 1; // never over the names and bars
       if (op !== n.op) { n.op = op; n.el.style.opacity = op; }
@@ -712,14 +714,15 @@ class UI {
   }
   place(el, x, y, z, cam) {
     this.v3.set(x, y, z).project(cam);
-    el.style.transform = `translate(${((this.v3.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-this.v3.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+    const px = Math.round((this.v3.x * 0.5 + 0.5) * innerWidth), py = Math.round((-this.v3.y * 0.5 + 0.5) * innerHeight), tp = px + ',' + py;
+    if (tp !== el._tp) { el._tp = tp; el.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`; }
   }
   dmgNumber(x, y, z, v, kind) {
     if (this.nums.length > 45) { const o = this.nums.shift(); o.op = 0; o.el.style.opacity = 0; this.numPool.push(o); }
     let n = this.numPool.pop();
-    if (!n) { const el = document.createElement('div'); $('nums').appendChild(el); n = { el }; }
+    if (!n) { const el = document.createElement('div'); (this.el && this.el.nums || $('nums')).appendChild(el); n = { el }; }
     n.el.className = 'num ' + kind; n.el.textContent = v;
-    n.op = -1; n.x = x; n.y = y; n.z = z; n.t = 0; n.life = kind === 'crit' ? 0.9 : 0.75; n.dx = (Math.random() - 0.5) * 30;
+    n.op = -1; n.tp = ''; n.x = x; n.y = y; n.z = z; n.t = 0; n.life = kind === 'crit' ? 0.9 : 0.75; n.dx = (Math.random() - 0.5) * 30;
     this.nums.push(n);
   }
   floatText(x, y, z, text, kind) { this.dmgNumber(x, y, z, text, kind || 'buff'); }
