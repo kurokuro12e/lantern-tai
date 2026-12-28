@@ -416,6 +416,7 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 .clr{display:flex;gap:4px;justify-content:center;margin-top:3px}.clr i{font-style:normal;font-size:11px;padding:1px 6px;border:1px solid var(--line,#665);border-radius:99px;opacity:.45}.clr i.on{opacity:1;color:#ffe9a8;border-color:#c9a24a;background:rgba(201,162,74,.18)}.clr i.on.hard{color:#ffb0a0;border-color:#c2543a;background:rgba(194,84,58,.2)}
 .clr i.on.oni{color:#e8b0ff;border-color:#9a4ac2;background:rgba(154,74,194,.22)}.seg button:disabled{opacity:.45}
 .clr i b{font-size:14px;margin-left:2px}.mv .clr{justify-content:flex-start;display:inline-flex}
+.clr i{white-space:nowrap}.bcard .clr{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap;margin:0 2px}.mv .clr{flex-wrap:wrap}
 
 </style>
 </head>
@@ -14335,7 +14336,7 @@ class Online {
     $('onHostOnly').classList.remove('hide');
     const shownDiff = this.role === 'guest' ? ((this.want && this.want.diff) || (other && other.presence.diff) || 'normal') : this.diff;
     $('onDiff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === shownDiff);
-      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（難しいクリアで解放）'; } });
+      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } });
     const prop = this.proposal();
     $('onAdopt').classList.toggle('hide', !prop);
     const myBuild = this.buildNo(), otherBuild = other && other.presence.build;
@@ -14543,7 +14544,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'ed0abe387d', BUILD_AT = 1798470136271; // filled in by build.mjs
+const BUILD = 'ea669f8439', BUILD_AT = 1798470191965; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -14930,7 +14931,7 @@ class UI {
     return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
   oniUnlocked(k) { const c = (store.get('cleared', {}) || {})[k] || {}; return !!c.hard; }
   clearMark(k) { const c = (store.get('cleared', {}) || {})[k] || {};
-    const m = (label, r, cls) => `<i class="${r ? 'on ' + cls : ''}">${label} ${r ? '<b>' + r + '</b>' : '未クリア'}</i>`;
+    const m = (label, r, cls) => `<i class="${r ? 'on ' + cls : ''}">${label} ${r ? '<b>' + r + '</b>' : '―'}</i>`;
     return `<span class="clr">${m('普通', c.normal, '')}${m('難しい', c.hard, 'hard')}${c.hard ? m('鬼', c.oni, 'oni') : ''}</span>`; }
   bossLabel(k, diff) { const r = this.recInfo(k, diff), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
   markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; if ($('diff')) this.markDiff(A.diff); $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
@@ -15059,7 +15060,7 @@ class UI {
   markDiff(d) { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss, un = this.oniUnlocked(k);
     if (d === 'oni' && !un) { A.diff = 'hard'; d = 'hard'; }
     $('diff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === d);
-      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（難しいクリアで解放）'; } }); }
+      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } }); }
   show(screen) {
     for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
     for (const id of ['pause', 'result']) $(id).classList.add('hide');

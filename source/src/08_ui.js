@@ -289,7 +289,7 @@ class UI {
     return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
   oniUnlocked(k) { const c = (store.get('cleared', {}) || {})[k] || {}; return !!c.hard; }
   clearMark(k) { const c = (store.get('cleared', {}) || {})[k] || {};
-    const m = (label, r, cls) => `<i class="${r ? 'on ' + cls : ''}">${label} ${r ? '<b>' + r + '</b>' : '未クリア'}</i>`;
+    const m = (label, r, cls) => `<i class="${r ? 'on ' + cls : ''}">${label} ${r ? '<b>' + r + '</b>' : '―'}</i>`;
     return `<span class="clr">${m('普通', c.normal, '')}${m('難しい', c.hard, 'hard')}${c.hard ? m('鬼', c.oni, 'oni') : ''}</span>`; }
   bossLabel(k, diff) { const r = this.recInfo(k, diff), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
   markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; if ($('diff')) this.markDiff(A.diff); $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
@@ -418,7 +418,7 @@ class UI {
   markDiff(d) { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss, un = this.oniUnlocked(k);
     if (d === 'oni' && !un) { A.diff = 'hard'; d = 'hard'; }
     $('diff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === d);
-      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（難しいクリアで解放）'; } }); }
+      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } }); }
   show(screen) {
     for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
     for (const id of ['pause', 'result']) $(id).classList.add('hide');
