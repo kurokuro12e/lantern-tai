@@ -15,9 +15,9 @@ Object.assign(BOSSES, {
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ、橙は横へ避ける。最強の相手。',
     moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
-    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'sunbeams', 'checker', 'freeze'],
-      2: ['sunring', 'dawnwave', 'eclipse', 'gravity', 'checker', 'freeze', 'gather', 'breakorb', 'stampede'],
-      3: ['sunring', 'eclipse', 'gravity', 'capture', 'freeze', 'gather', 'breakorb', 'stampede', 'orbring', 'combo'] } },
+    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'sunbeams', 'checker'],
+      2: ['sunring', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
+      3: ['sunring', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring', 'combo'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
