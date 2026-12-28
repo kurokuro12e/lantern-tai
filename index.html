@@ -12275,7 +12275,7 @@ class Actor {
       if (this.lock <= 0) { this.events = []; this.state = 'idle'; }
     }
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
-    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else { const t = g.nearTrapped(this); if (t) g.rescueTap(this, t); else g.reviveTap(this); } } }
+    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else g.reviveTap(this); } }
     if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
     if (g.reverseT > 0 && this.isHero && !this.ai) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
     for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
@@ -13512,12 +13512,6 @@ class Game {
     for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
     return best;
   }
-  nearTrapped(a, range = 3.6) { // a caught/frozen ally a human can mash free (same reach as rescueTap)
-    if (!a || !a.active || a.trapped > 0) return null;
-    let best = null, bd = range;
-    for (const h of this.heroes) if (h.trapped > 0 && !h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
-    return best;
-  }
   rescueTap(a, v) {
     if (!v || v.trapped <= 0 || this.state !== 'play') return false;
     if (a !== v && dist(a.pos, v.pos) > 3.6) return false;
@@ -14542,7 +14536,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '0366188406', BUILD_AT = 1798469633694; // filled in by build.mjs
+const BUILD = '6fa88f7791', BUILD_AT = 1798469683398; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15251,7 +15245,7 @@ class UI {
     $('bSk').setAttribute('aria-label', '技 ' + game.player.def.skill);
     // HUD parts are looked up once here, not every frame (lighter on phones)
     this.el = {}; for (const id of ['bSp','bSk','bRoll','bSwap','bRev','bDash','stamW','skSec','timeTx','waveTx','bossbar','bossPc','bossHp','bossBk','bossSpWrap','bossSp','objArrow','banner','cutin','hurt','nums','bossIntro']) this.el[id] = $(id); this.el.bossName = document.querySelector('#bossbar .bn');
-    this.revShown = null; this.revLabel = ''; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    this.revShown = null; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -15283,10 +15277,8 @@ class UI {
       ring('bSk', '--p', p.cd.skill / p.skillCd);
       ring('bRoll', '--p', p.cd.roll / 1.0);
       ring('bSwap', '--p', game.swapCd / 1.2);
-      // one mash button for every rescue: revive a fallen ally, free a caught/frozen ally, or break out yourself
-      const revMode = game.state !== 'play' ? '' : p.trapped > 0 ? (p.frozen ? '連打で割る' : '連打で出る') : game.nearTrapped(p) ? '連打で助ける' : game.nearDowned(p) ? '連打で起こす' : '';
-      if (!!revMode !== this.revShown) { this.el.bRev.classList.toggle('hide', !revMode); this.revShown = !!revMode; }
-      if (revMode && revMode !== this.revLabel) { this.revLabel = revMode; const lb = this.el.bRev.querySelector('small'); if (lb) lb.textContent = revMode; }
+      const near = game.state === 'play' && !!game.nearDowned(p);
+      if (near !== this.revShown) { this.el.bRev.classList.toggle('hide', !near); this.revShown = near; }
       // stamina for running: the ring around the dash button, and a small wheel beside the character while it is not full
       const st = Math.max(0, Math.min(1, (p.stamina ?? STAMINA.max) / STAMINA.max)), sq = Math.round(st * 50), tired = !!p.tired, low = !tired && st < 0.35;
       if (sq !== this.stQ || tired !== this.stTired) { const bd = this.el.bDash, w = this.el.stamW; bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));

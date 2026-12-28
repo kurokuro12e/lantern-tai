@@ -289,12 +289,6 @@ class Game {
     for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
     return best;
   }
-  nearTrapped(a, range = 3.6) { // a caught/frozen ally a human can mash free (same reach as rescueTap)
-    if (!a || !a.active || a.trapped > 0) return null;
-    let best = null, bd = range;
-    for (const h of this.heroes) if (h.trapped > 0 && !h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
-    return best;
-  }
   rescueTap(a, v) {
     if (!v || v.trapped <= 0 || this.state !== 'play') return false;
     if (a !== v && dist(a.pos, v.pos) > 3.6) return false;
