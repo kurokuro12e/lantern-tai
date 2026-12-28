@@ -600,6 +600,8 @@ class UI {
     $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small><b class="hpv"></b></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), v: el.querySelector('.hpv'), lv: -1, lw: -1, lg: -1, low: null, down: null }; });
     $('bSk').setAttribute('aria-label', '技 ' + game.player.def.skill);
+    // HUD parts are looked up once here, not every frame (lighter on phones)
+    this.el = {}; for (const id of ['bSp','bSk','bRoll','bSwap','bRev','bDash','stamW','skSec','timeTx','waveTx','bossbar','bossPc','bossHp','bossBk','bossSpWrap','bossSp','objArrow','banner','cutin','hurt','nums','bossIntro']) this.el[id] = $(id); this.el.bossName = document.querySelector('#bossbar .bn');
     this.revShown = null; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
@@ -617,57 +619,57 @@ class UI {
       // downed tag with revive progress
       if (h.downed && game.state === 'play') {
         let tg = this.tags[h.kind];
-        if (!tg) { tg = this.tags[h.kind] = document.createElement('div'); tg.className = 'tag'; tg.innerHTML = `${h.def.name} たすけて！<i><b></b></i>`; tg._bar = tg.querySelector('b'); tg._rw = -1; $('nums').appendChild(tg); }
+        if (!tg) { tg = this.tags[h.kind] = document.createElement('div'); tg.className = 'tag'; tg.innerHTML = `${h.def.name} たすけて！<i><b></b></i>`; tg._bar = tg.querySelector('b'); tg._rw = -1; this.el.nums.appendChild(tg); }
         const rw = Math.round(h.revive * 100); if (rw !== tg._rw) { tg._rw = rw; tg._bar.style.width = rw + '%'; }
         this.place(tg, h.pos.x, 1.4, h.pos.z, cam);
       } else if (this.tags[h.kind]) { this.tags[h.kind].remove(); delete this.tags[h.kind]; }
     }
     const p = game.player;
     if (p) {
-      const sp = $('bSp'); const ready = p.gauge >= 100;
+      const sp = this.el.bSp; const ready = p.gauge >= 100;
       if (ready !== this.spReady) { sp.classList.toggle('ready', ready); if (ready && this.spReady === false) this.popBtn(sp); this.spReady = ready; }
       // cooldown/gauge rings: write the style only when the visible step changes (lighter on phones)
-      const ring = (id, prop, v) => { const q = Math.round(Math.max(0, Math.min(1, v)) * 200); if (this.hudQ[id] !== q) { this.hudQ[id] = q; $(id).style.setProperty(prop, (q / 200).toFixed(3)); } };
+      const ring = (id, prop, v) => { const q = Math.round(Math.max(0, Math.min(1, v)) * 200); if (this.hudQ[id] !== q) { this.hudQ[id] = q; this.el[id].style.setProperty(prop, (q / 200).toFixed(3)); } };
       ring('bSp', '--g', p.gauge / 100);
       ring('bSk', '--p', p.cd.skill / p.skillCd);
       ring('bRoll', '--p', p.cd.roll / 1.0);
       ring('bSwap', '--p', game.swapCd / 1.2);
       const near = game.state === 'play' && !!game.nearDowned(p);
-      if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
+      if (near !== this.revShown) { this.el.bRev.classList.toggle('hide', !near); this.revShown = near; }
       // stamina for running: the ring around the dash button, and a small wheel beside the character while it is not full
       const st = Math.max(0, Math.min(1, (p.stamina ?? STAMINA.max) / STAMINA.max)), sq = Math.round(st * 50), tired = !!p.tired, low = !tired && st < 0.35;
-      if (sq !== this.stQ || tired !== this.stTired) { const bd = $('bDash'), w = $('stamW'); bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));
+      if (sq !== this.stQ || tired !== this.stTired) { const bd = this.el.bDash, w = this.el.stamW; bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));
         bd.classList.toggle('tired', tired); bd.classList.toggle('low', low); w.classList.toggle('tired', tired); w.classList.toggle('low', low); this.stQ = sq; this.stTired = tired; }
       this.stFull = st >= 1 && !tired ? (this.stFull || 0) + dt : 0;
       const showW = game.state === 'play' && p.active && this.stFull < 0.8;
-      if (showW !== this.stShown) { $('stamW').classList.toggle('hide', !showW && this.stFull > 1.2); $('stamW').classList.toggle('fade', !showW); this.stShown = showW; }
+      if (showW !== this.stShown) { this.el.stamW.classList.toggle('hide', !showW && this.stFull > 1.2); this.el.stamW.classList.toggle('fade', !showW); this.stShown = showW; }
       if (showW) { this.v3.set(p.pos.x, p.heightY * 0.55, p.pos.z).project(cam); const pos = Math.round((this.v3.x * 0.5 + 0.5) * innerWidth + 30) + ',' + Math.round((-this.v3.y * 0.5 + 0.5) * innerHeight);
-        if (pos !== this.stPos) { this.stPos = pos; $('stamW').style.transform = `translate(${pos.replace(',', 'px,')}px)`; } }
+        if (pos !== this.stPos) { this.stPos = pos; this.el.stamW.style.transform = `translate(${pos.replace(',', 'px,')}px)`; } }
       // the skill: seconds left while it cools, then a pop and a ring the moment it is ready again
       const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
-      if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
+      if (sec !== this.skSec) { const b = this.el.bSk; this.el.skSec.textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
     }
     const left = Math.max(0, (game.mission ? game.mission.def.time : TIME_LIMIT) - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
-    if (ts !== this.lastTime) { $('timeTx').textContent = ts; this.lastTime = ts; $('timeTx').style.color = left < 60 ? '#ff8a7a' : ''; }
+    if (ts !== this.lastTime) { this.el.timeTx.textContent = ts; this.lastTime = ts; this.el.timeTx.style.color = left < 60 ? '#ff8a7a' : ''; }
     const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
-    const bn = game.boss ? game.boss.def.name : ''; if (!game.mission && bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; document.querySelector('#bossbar .bn').textContent = bn; }
-    if (wv !== this.lastWave) { $('waveTx').textContent = wv; this.lastWave = wv; }
+    const bn = game.boss ? game.boss.def.name : ''; if (!game.mission && bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; this.el.bossName.textContent = bn; }
+    if (wv !== this.lastWave) { this.el.waveTx.textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
     if (game.mission) { // the mission's own bar: what to keep safe, or how many lanterns are lit
-      const mb = game.mission.bar(); if (this.lastBoss < 0) { $('bossbar').classList.remove('hide'); $('bossbar').classList.add('mission'); }
-      if (mb.name !== this.lastBossName) { this.lastBossName = mb.name; document.querySelector('#bossbar .bn').textContent = mb.name; }
-      const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = ''; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
-      const bk = Math.round((mb.sub || 0) * 200); if (bk !== this.bossBkQ) { this.bossBkQ = bk; $('bossBk').style.width = (bk / 2) + '%'; }
+      const mb = game.mission.bar(); if (this.lastBoss < 0) { this.el.bossbar.classList.remove('hide'); this.el.bossbar.classList.add('mission'); }
+      if (mb.name !== this.lastBossName) { this.lastBossName = mb.name; this.el.bossName.textContent = mb.name; }
+      const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { this.el.bossPc.textContent = ''; this.el.bossHp.style.width = bw + '%'; this.lastBoss = bw; }
+      const bk = Math.round((mb.sub || 0) * 200); if (bk !== this.bossBkQ) { this.bossBkQ = bk; this.el.bossBk.style.width = (bk / 2) + '%'; }
     } else if (b) {
-      if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
-      const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = Math.ceil(b.hp / b.maxHp * 100) + '%'; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
-      const bk = Math.round((b.breakStun > 0 ? 1 : b.breakVal / b.breakMax) * 200); if (bk !== this.bossBkQ) { this.bossBkQ = bk; $('bossBk').style.width = (bk / 2) + '%'; }
+      if (this.lastBoss < 0) this.el.bossbar.classList.remove('hide');
+      const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { this.el.bossPc.textContent = Math.ceil(b.hp / b.maxHp * 100) + '%'; this.el.bossHp.style.width = bw + '%'; this.lastBoss = bw; }
+      const bk = Math.round((b.breakStun > 0 ? 1 : b.breakVal / b.breakMax) * 200); if (bk !== this.bossBkQ) { this.bossBkQ = bk; this.el.bossBk.style.width = (bk / 2) + '%'; }
       const sp = b.spGauge || 0, spQ = Math.round(sp * 2);
-      if (b.kind !== this.bossSpKind) { this.bossSpKind = b.kind; $('bossSpWrap').style.display = b.kind === 'akebo' ? '' : 'none'; }
-      if (spQ !== this.bossSpQ) { this.bossSpQ = spQ; $('bossSp').style.width = (spQ / 2) + '%'; $('bossSpWrap').classList.toggle('full', sp >= 95); }
-    } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null; }
+      if (b.kind !== this.bossSpKind) { this.bossSpKind = b.kind; this.el.bossSpWrap.style.display = b.kind === 'akebo' ? '' : 'none'; }
+      if (spQ !== this.bossSpQ) { this.bossSpQ = spQ; this.el.bossSp.style.width = (spQ / 2) + '%'; this.el.bossSpWrap.classList.toggle('full', sp >= 95); }
+    } else if (this.lastBoss !== -1) { this.el.bossbar.classList.add('hide'); this.lastBoss = -1; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null; }
     // an arrow at the screen edge toward the mission's goal when it is out of sight
-    const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = $('objArrow');
+    const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = this.el.objArrow;
     if (fp) {
       this.v3.set(fp.x, 1.5, fp.z).project(cam); let x = this.v3.x, y = this.v3.y; const behind = this.v3.z > 1; if (behind) { x = -x; y = -y; }
       const out = behind || Math.abs(x) > 0.86 || Math.abs(y) > 0.8;
@@ -692,9 +694,9 @@ class UI {
       if (op !== n.op) { n.op = op; n.el.style.opacity = op; }
     }
     // banner / cutin / hurt timers
-    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').classList.remove('on'); }
-    if (this.cutT > 0) { this.cutT -= dt; if (this.cutT <= 0) $('cutin').classList.remove('on'); }
-    if (this.hurtT > 0) { this.hurtT -= dt; if (this.hurtT <= 0) $('hurt').classList.remove('on'); }
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.el.banner.classList.remove('on'); }
+    if (this.cutT > 0) { this.cutT -= dt; if (this.cutT <= 0) this.el.cutin.classList.remove('on'); }
+    if (this.hurtT > 0) { this.hurtT -= dt; if (this.hurtT <= 0) this.el.hurt.classList.remove('on'); }
   }
   place(el, x, y, z, cam) {
     this.v3.set(x, y, z).project(cam);
