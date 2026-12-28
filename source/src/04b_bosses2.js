@@ -15,9 +15,9 @@ Object.assign(BOSSES, {
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ、橙は横へ避ける。最強の相手。',
     moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
-    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'sunbeams', 'checker'],
-      2: ['sunring', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
-      3: ['sunring', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring', 'combo'] } },
+    patterns: { 1: ['spinbeam', 'dawnpillars', 'sunbeams', 'checker'],
+      2: ['spinbeam', 'reverse', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
+      3: ['spinbeam', 'reverse', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -192,6 +192,20 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       } else g.banner('太陽を壊した！', 'big');
       if (g.breakOrb === orb) g.breakOrb = null;
     }]]);
+  }
+  if (p === 'spinbeam') { // four beams turn around the god: run in a circle with them
+    a.anim.setLoop('windup'); g.banner('回る光線！ 一緒に回れ', 'warn'); const ev = [], base = rnd() * TAU;
+    for (let step = 0; step < 6; step++) ev.push([step * 0.75, () => {
+      a.tele = [0, 1, 2, 3].map(k => g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: base + k * TAU / 4 + step * 0.42, len: 19, w: 2.0, delay: 0.62, hurts: 0, layer: k, color: 0xffc83a,
+        onFire: tl => g.teleHit(tl, a, 0.95, { knock: 7 }) }));
+      g.sfx('enemyShot');
+    }]);
+    a.act(null, 6 * 0.75 + 0.6, ev.concat([[6 * 0.75 + 0.3, () => { a.anim.setLoop(null); a.tele = null; }]]));
+  }
+  if (p === 'reverse') { // purple light flips everyone's controls for a while
+    a.anim.play('pray'); g.banner('紫の光！ 操作が逆になる', 'warn'); g.sfx('roar');
+    g.reverseT = 6; g.world.fx.ring(a.pos, 0xb46aff, 1, 18, 1.0); g.shake(0.4);
+    a.act(null, 1.4, []);
   }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];

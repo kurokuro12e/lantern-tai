@@ -350,6 +350,7 @@ class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     for (const a of this.actors) a.update(dt);
     this.separate();
+    if (this.reverseT > 0) this.reverseT -= dt;
     // white light: moving burns
     if (this.state === 'play' && this.freezeT > 0) {
       this.freezeT -= dt;
