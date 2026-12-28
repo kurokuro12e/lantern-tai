@@ -396,3 +396,4 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 
 .clr{display:flex;gap:4px;justify-content:center;margin-top:3px}.clr i{font-style:normal;font-size:11px;padding:1px 6px;border:1px solid var(--line,#665);border-radius:99px;opacity:.45}.clr i.on{opacity:1;color:#ffe9a8;border-color:#c9a24a;background:rgba(201,162,74,.18)}.clr i.on.hard{color:#ffb0a0;border-color:#c2543a;background:rgba(194,84,58,.2)}
 .clr i.on.oni{color:#e8b0ff;border-color:#9a4ac2;background:rgba(154,74,194,.22)}.seg button:disabled{opacity:.45}
+.clr i b{font-size:14px;margin-left:2px}.mv .clr{justify-content:flex-start;display:inline-flex}
