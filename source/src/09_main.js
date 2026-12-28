@@ -73,7 +73,8 @@ class App {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance', stencil: false });
     // lighter by default on phones: a lower pixel ratio, then adjusted to how fast this device really draws
-    this.prMax = Math.min(dpr, innerWidth * innerHeight > 900000 ? 1.0 : 1.25); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
+    // phones: pixel ratio 1.0 is plenty in portrait and much lighter
+    this.prMax = Math.min(dpr, 1.0); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
     this.slowWin = 0; this.fastWin = 0; this.menuSkip = 0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
@@ -305,7 +306,7 @@ class App {
     if (dy < 3) { if (v && v.enabled) this.camera.clearViewOffset(); } else if (!v || !v.enabled || v.offsetY !== dy || v.fullWidth !== w || v.fullHeight !== h) this.camera.setViewOffset(w, h, 0, dy, w, h);
   }
   adaptQuality(dt) {
-    if (this.mode !== 'play' && this.mode !== 'mirror') { this.frameTimes = []; return; }
+    if (this.mode === 'result') { this.frameTimes = []; return; } // adapt on title/select too, not only in battle
     this.frameTimes.push(dt);
     if (this.frameTimes.length < 60) return;
     const sorted = this.frameTimes.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1]; this.frameTimes = [];
@@ -316,7 +317,7 @@ class App {
   applyQuality() {
     this.renderer.setPixelRatio(this.pr); this.onResize();
     // at the lowest setting the outlines on characters are dropped as well
-    if (this.pr <= 0.71) store.set('lowdev', true); else if (this.pr >= this.prMax) store.set('lowdev', false);
+    store.set('lowdev', false); // never lock the painted bodies away: a slow moment must not revert the characters
     const lite = this.pr <= 0.75; if (lite !== this.lite) { this.lite = lite; for (const a of this.game.actors) if (a.model.outline) a.model.outline.visible = !lite; }
   }
 }
@@ -347,20 +348,21 @@ function loadBossBody(kind) {
 }
 async function loadBodies(app) {
   // a phone that had to drop to the lowest picture quality last time keeps the lighter procedural bodies
-  if (!GLB_KINDS.length || store.get('lowdev', false)) return 0;
+  if (!GLB_KINDS.length) return 0; // painted bodies always load (one by one below, to stay light)
   const { GLTFLoader, MeshoptDecoder } = GLTF_VENDOR;
   try { await MeshoptDecoder.ready; } catch (e) { return 0; }
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const getBuf = glbBuf;
   let n = 0;
   // painted characters made from the user's pictures: keep their uv and texture (general for every textured file)
-  await Promise.all(Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file) && !TEX_LATER.has(kind)).map(async ([kind, file]) => {
+  for (const [kind, file] of Object.entries(TEX_KINDS).filter(([kind, file]) => MODELS[kind] && GLB_KINDS.includes(file) && !TEX_LATER.has(kind))) {
     try {
       const body = bodyFromGLTF({ THREE }, await loader.parseAsync(await getBuf(file), ''));
-      if (!body.map || !body.map.image) return; // the picture could not be opened here: keep the procedural body
+      if (!body.map || !body.map.image) continue; // the picture could not be opened here: keep the procedural body
       TEX_BODIES[kind] = body; n++;
+      if (app) app.refreshModels(); // show each painted body as soon as it is ready
     } catch (e) { /* keep the procedural body */ }
-  }));
+  }
   await Promise.all(GLB_KINDS.filter(k => MODELS[k]).map(async k => {
     try {
       const gltf = await loader.parseAsync(await getBuf(k), '');
