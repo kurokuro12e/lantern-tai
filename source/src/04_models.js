@@ -225,7 +225,7 @@ const ENEMIES = {
   hitotsume: { name: 'ヒトツガサ', hp: 760, atk: 80, spd: 3.0, radius: 0.5, range: 9, windup: 0.8, cd: 2.6, gauge: 6, ranged: true },
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
-  kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
+  kurayami: { name: 'クラヤミ大王', hp: 57000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
   raigou: { name: '雷鼓将ライゴウ', hp: 88000, atk: 230, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   yasha: { name: '朱鬼丸シュキマル', hp: 118000, atk: 300, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };

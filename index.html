@@ -8673,7 +8673,7 @@ const ENEMIES = {
   hitotsume: { name: 'ヒトツガサ', hp: 760, atk: 80, spd: 3.0, radius: 0.5, range: 9, windup: 0.8, cd: 2.6, gauge: 6, ranged: true },
   dossun: { name: 'ドンガラ', hp: 4300, atk: 150, spd: 2.8, radius: 1.0, range: 3.0, windup: 1.1, cd: 3.0, gauge: 20, armor: true },
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
-  kurayami: { name: 'クラヤミ大王', hp: 62000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
+  kurayami: { name: 'クラヤミ大王', hp: 57000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
   raigou: { name: '雷鼓将ライゴウ', hp: 88000, atk: 230, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   yasha: { name: '朱鬼丸シュキマル', hp: 118000, atk: 300, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };
@@ -9646,8 +9646,8 @@ function titleSpots(def, n, portrait) {
 
 // ===== actors: heroes, ghosts, boss =====
 let ACTOR_ID = 0;
-// running: about 3 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
-const STAMINA = { max: 100, drain: 32, regen: 30, delay: 0.45, ready: 33 };
+// running: about 2.6 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
+const STAMINA = { max: 100, drain: 38, regen: 30, delay: 0.45, ready: 33 }; // Dec 28: drain 32 → 38 (about 3.1 s → 2.6 s of running)
 class Actor {
   constructor(game, kind, team, x, z) {
     this.id = ++ACTOR_ID; this.game = game; this.kind = kind; this.team = team;
@@ -10203,7 +10203,9 @@ class HeroAI {
     // choose target
     if (this.decide <= 0 || !this.target || !this.target.active) {
       this.decide = 0.8 + rnd() * 0.6;
-      if (role === 'tank') this.target = boss || foes.reduce((b, f) => (f.target && f.target !== a && f.target.isHero ? (b && dist(b.pos, a.pos) < dist(f.pos, a.pos) ? b : f) : b), null) || nearestFoe(a);
+      const mt = g.mission && g.mission.aiTarget(a, foes); // a mission's most urgent ghost (the one blowing out lanterns, or going for what we guard)
+      if (mt) this.target = mt;
+      else if (role === 'tank') this.target = boss || foes.reduce((b, f) => (f.target && f.target !== a && f.target.isHero ? (b && dist(b.pos, a.pos) < dist(f.pos, a.pos) ? b : f) : b), null) || nearestFoe(a);
       else if (role === 'ranged') this.target = boss && foes.length < 3 ? boss : foes.reduce((b, f) => !b || f.hp < b.hp ? f : b, null);
       else this.target = boss && foes.length <= 3 ? boss : nearestFoe(a);
     }
@@ -10608,6 +10610,8 @@ const WAVES = [
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
 const TIME_LIMIT = 420;
+// how fast the special gauge fills (out of 100): per hit (x the hit's size against the hero's attack), per share of max HP taken or healed, per ghost beaten
+const GAUGE = { hit: 0.36, hurt: 26, heal: 17, kill: 0.7, share: 0.17, swap: 3 }; // Dec 28: about 2x slower than before (hit 0.75, hurt 45, heal 30, kill 1, share 0.3, swap 4)
 
 class Game {
   constructor(opts = {}) {
@@ -10633,7 +10637,7 @@ class Game {
     if (p) { p.isPlayer = false; p.ai = new HeroAI(p); p.input.attack = false; p.slot = -1; }
     h.isPlayer = true; h.ai = null; h.input.mx = h.input.mz = 0; h.input.attack = false; h.slot = slot;
     this.players[slot] = h; this.swapCds[slot] = 1.2;
-    h.gauge = Math.min(100, h.gauge + 4); h.invuln = Math.max(h.invuln, 0.3);
+    this.addGauge(h, GAUGE.swap, 'swap'); h.invuln = Math.max(h.invuln, 0.3);
     this.world.fx.ring(h.pos, new THREE.Color(h.def.color).getHex(), 0.4, 2.4, 0.4); this.world.fx.rise(h.pos, 0xffffff, 8, 0.5, 0.6);
     this.sfx('revive'); if (slot === 0) this.ui && this.ui.onSwap(h);
     return true;
@@ -10651,6 +10655,8 @@ class Game {
     if (a === this.players[0] && !this.netLog) this.hitstop(0.35);
     this.ui && this.ui.cutIn(a); this.rec('c', a.id);
   }
+  // the special-move gauge: every gain goes through here, so its pace is set in one place (GAUGE) and can be measured
+  addGauge(h, v, why) { if (!h || !h.isHero || !(v > 0)) return; const before = h.gauge; h.gauge = Math.min(100, h.gauge + v); if (this.gaugeLog) { this.gaugeLog[why] = (this.gaugeLog[why] || 0) + (h.gauge - before); if (before < 100 && h.gauge >= 100) this.gaugeLog.fills = (this.gaugeLog.fills || 0) + 1; } }
   later(delay, evs) { for (const [t, fn] of evs) this.timers.push({ t: delay + t, fn }); }
 
   clear() {
@@ -10788,9 +10794,9 @@ class Game {
     t.stats.taken += real;
     if (src) {
       src.stats.dmg += amt;
-      if (src.isHero) src.gauge = Math.min(100, src.gauge + (amt / src.atk) * 0.75 * (o.gaugeMul || 1) * src.mods.gauge);
+      if (src.isHero) this.addGauge(src, (amt / src.atk) * GAUGE.hit * (o.gaugeMul || 1) * src.mods.gauge, 'hit');
     }
-    if (t.isHero) t.gauge = Math.min(100, t.gauge + (amt / t.maxHp) * 45);
+    if (t.isHero) this.addGauge(t, (amt / t.maxHp) * GAUGE.hurt, 'hurt');
     // feedback
     const hp = new THREE.Vector3(t.pos.x, t.heightY * 0.6, t.pos.z);
     this.world.fx.burst(hp, t.isHero ? 0xff5a5a : (crit ? 0xffe14a : 0xffffff), crit ? 10 : 6, 4, 2, 0.35);
@@ -10828,7 +10834,7 @@ class Game {
     if (src && src.mods && !quiet) amt *= src.mods.heal;
     const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + amt);
     const real = t.hp - before;
-    if (src) { src.stats.heal += real; if (src.isHero && src !== t) src.gauge = Math.min(100, src.gauge + real / t.maxHp * 30); }
+    if (src) { src.stats.heal += real; if (src.isHero && src !== t) this.addGauge(src, real / t.maxHp * GAUGE.heal, 'heal'); }
     if (!quiet && real > 1) { this.ui && this.ui.dmgNumber(t.pos.x, t.heightY + 0.2, t.pos.z, Math.round(real), 'heal'); this.rec('d', r1(t.pos.x), r1(t.heightY + 0.2), r1(t.pos.z), Math.round(real), 'heal'); this.world.fx.rise(t.pos, 0x8dffb5, 5, 0.5, 0.8); }
   }
   lowestAlly(a, range) {
@@ -10847,9 +10853,9 @@ class Game {
     t.alive = false; t.hp = 0; t.removeT = 1.6; t.cancelAction(); t.stun = 0; t.anim.setLoop(null); t.anim.play('down');
     this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
     this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
-    if (src && src.isHero) src.gauge = Math.min(100, src.gauge + t.def.gauge);
+    if (src && src.isHero) this.addGauge(src, t.def.gauge * GAUGE.kill, 'kill');
     if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) this.loot.cloth++; }
-    for (const h of this.heroes) if (h.active && h !== src) h.gauge = Math.min(100, h.gauge + t.def.gauge * 0.3);
+    for (const h of this.heroes) if (h.active && h !== src) this.addGauge(h, t.def.gauge * GAUGE.share, 'share');
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
       for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
@@ -11275,7 +11281,7 @@ class Mission {
     return null;
   }
   hitObj(o, amt, src) {
-    if (this.id === 'akari') { if (o.lit) { o.lit = false; o.active = false; o.prog = 0; this.g.banner('灯りが吹き消された！', 'warn'); this.g.sfx('down'); } return; }
+    if (this.id === 'akari') { if (!o.lit) return; o.fl = (o.fl || 2) - 1; if (o.fl > 0) { this.g.banner('灯りがゆれている！ ヤブレ灯をたおそう', 'small'); return; } o.lit = false; o.active = false; o.prog = 0; this.g.banner('灯りが吹き消された！', 'warn'); this.g.sfx('down'); return; } // a lit flame takes two puffs to go out
     if (!o.active || this.g.state !== 'play') return;
     o.hp = Math.max(0, o.hp - amt); this.hurtT = 0.15;
     this.g.ui && this.g.ui.dmgNumber(o.pos.x, 2.2, o.pos.z, Math.round(amt), 'hurt');
@@ -11305,6 +11311,12 @@ class Mission {
     if (this.id === 'akari') { const p = this.g.player, dark = this.lamps.filter(l => !l.lit); if (!dark.length || !p) return null; return dark.reduce((b, l) => dist(l.pos, p.pos) < dist(b.pos, p.pos) ? l : b).pos; }
     return this.obj && this.obj.active ? this.obj.pos : null;
   }
+  // ---- who an AI ally should hit first, if anyone ----
+  aiTarget(h, foes) {
+    if (this.id === 'akari') { const y = foes.filter(f => f.kind === 'yabure' && f.target && f.target.isObj && !f.target.idle); if (y.length) return y.reduce((b, f) => dist(f.pos, h.pos) < dist(b.pos, h.pos) ? f : b); }
+    if (this.id !== 'akari' && this.obj && this.obj.active) { const r = foes.filter(f => f.target === this.obj && dist(f.pos, this.obj.pos) < 6); if (r.length && dist(h.pos, this.obj.pos) < 12) return r.reduce((b, f) => dist(f.pos, h.pos) < dist(b.pos, h.pos) ? f : b); }
+    return null;
+  }
   // ---- the bar under the timer ----
   bar() {
     if (this.id === 'akari') { const n = this.lamps.filter(l => l.lit).length; return { name: `灯り ${n} / 5`, frac: n / 5 }; }
@@ -11324,7 +11336,7 @@ class Mission {
     if (alive > 9 + ramp * 4) return 1.5;
     if (this.id === 'toro') { this.spawn('kemurin', 3 + Math.round(ramp * 2)); if (t > 30) this.spawn(rnd() < 0.5 ? 'hitotsume' : 'yabure', 2); if (t > 80 && rnd() < 0.5) this.spawn('dossun', 1, true); return 11 - ramp * 3; }
     if (this.id === 'akari') { // fresh ghosts go back to haunt the dark lanterns; the torn lanterns hunt the lit ones
-      const dark = this.lamps.filter(l => !l.lit); this.spawn('yabure', 1 + (t > 45 ? 1 : 0), false);
+      const dark = this.lamps.filter(l => !l.lit); if (this.g.actors.filter(a => a.kind === 'yabure' && a.alive).length < 2 + (t > 90 ? 1 : 0)) this.spawn('yabure', 1, false);
       for (let k = 0; k < 1 + Math.round(ramp); k++) { const l = dark.length ? dark[Math.floor(rnd() * dark.length)] : this.lamps[0]; const e = this.g.spawnEnemy(rnd() < 0.3 ? 'hitotsume' : 'kemurin', clamp(l.pos.x * 1.5, -17, 17), clamp(l.pos.z * 1.5, -17, 17)); e.raider = false; e.home = l; }
       return 12 - ramp * 3; }
     this.spawn('kemurin', 3 + Math.round(ramp * 2), true); if (t > 15) this.spawn(rnd() < 0.5 ? 'hitotsume' : 'yabure', 2); if (t > 60 && rnd() < 0.45) this.spawn('dossun', 1, false); return 9 - ramp * 3;
@@ -11341,9 +11353,9 @@ class Mission {
       if (this.id !== 'toro' && this.t >= this.def.time) this.fail('時間切れ…');
       if (this.id === 'akari') {
         for (const l of this.lamps) if (!l.lit) {
-          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 2.8);
+          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 3.0);
           l.haunted = haunted;
-          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 3.5 * (1 + (hs - 1) * 0.35)); if (l.prog >= 1) { l.lit = true; l.active = true; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
+          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 4.2 * (1 + (hs - 1) * 0.3)); if (l.prog >= 1) { l.lit = true; l.active = true; l.fl = 2; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
           else l.prog = Math.max(0, l.prog - dt * 0.25);
         }
         if (this.lamps.every(l => l.lit)) this.win('町に灯りがもどった！');
@@ -11751,7 +11763,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'f0f70d6fe5', BUILD_AT = 1798425523386; // filled in by build.mjs
+const BUILD = '4033a6e530', BUILD_AT = 1798425631251; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;

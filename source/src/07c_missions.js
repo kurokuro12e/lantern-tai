@@ -78,7 +78,7 @@ class Mission {
     return null;
   }
   hitObj(o, amt, src) {
-    if (this.id === 'akari') { if (o.lit) { o.lit = false; o.active = false; o.prog = 0; this.g.banner('灯りが吹き消された！', 'warn'); this.g.sfx('down'); } return; }
+    if (this.id === 'akari') { if (!o.lit) return; o.fl = (o.fl || 2) - 1; if (o.fl > 0) { this.g.banner('灯りがゆれている！ ヤブレ灯をたおそう', 'small'); return; } o.lit = false; o.active = false; o.prog = 0; this.g.banner('灯りが吹き消された！', 'warn'); this.g.sfx('down'); return; } // a lit flame takes two puffs to go out
     if (!o.active || this.g.state !== 'play') return;
     o.hp = Math.max(0, o.hp - amt); this.hurtT = 0.15;
     this.g.ui && this.g.ui.dmgNumber(o.pos.x, 2.2, o.pos.z, Math.round(amt), 'hurt');
@@ -108,6 +108,12 @@ class Mission {
     if (this.id === 'akari') { const p = this.g.player, dark = this.lamps.filter(l => !l.lit); if (!dark.length || !p) return null; return dark.reduce((b, l) => dist(l.pos, p.pos) < dist(b.pos, p.pos) ? l : b).pos; }
     return this.obj && this.obj.active ? this.obj.pos : null;
   }
+  // ---- who an AI ally should hit first, if anyone ----
+  aiTarget(h, foes) {
+    if (this.id === 'akari') { const y = foes.filter(f => f.kind === 'yabure' && f.target && f.target.isObj && !f.target.idle); if (y.length) return y.reduce((b, f) => dist(f.pos, h.pos) < dist(b.pos, h.pos) ? f : b); }
+    if (this.id !== 'akari' && this.obj && this.obj.active) { const r = foes.filter(f => f.target === this.obj && dist(f.pos, this.obj.pos) < 6); if (r.length && dist(h.pos, this.obj.pos) < 12) return r.reduce((b, f) => dist(f.pos, h.pos) < dist(b.pos, h.pos) ? f : b); }
+    return null;
+  }
   // ---- the bar under the timer ----
   bar() {
     if (this.id === 'akari') { const n = this.lamps.filter(l => l.lit).length; return { name: `灯り ${n} / 5`, frac: n / 5 }; }
@@ -127,7 +133,7 @@ class Mission {
     if (alive > 9 + ramp * 4) return 1.5;
     if (this.id === 'toro') { this.spawn('kemurin', 3 + Math.round(ramp * 2)); if (t > 30) this.spawn(rnd() < 0.5 ? 'hitotsume' : 'yabure', 2); if (t > 80 && rnd() < 0.5) this.spawn('dossun', 1, true); return 11 - ramp * 3; }
     if (this.id === 'akari') { // fresh ghosts go back to haunt the dark lanterns; the torn lanterns hunt the lit ones
-      const dark = this.lamps.filter(l => !l.lit); this.spawn('yabure', 1 + (t > 45 ? 1 : 0), false);
+      const dark = this.lamps.filter(l => !l.lit); if (this.g.actors.filter(a => a.kind === 'yabure' && a.alive).length < 2 + (t > 90 ? 1 : 0)) this.spawn('yabure', 1, false);
       for (let k = 0; k < 1 + Math.round(ramp); k++) { const l = dark.length ? dark[Math.floor(rnd() * dark.length)] : this.lamps[0]; const e = this.g.spawnEnemy(rnd() < 0.3 ? 'hitotsume' : 'kemurin', clamp(l.pos.x * 1.5, -17, 17), clamp(l.pos.z * 1.5, -17, 17)); e.raider = false; e.home = l; }
       return 12 - ramp * 3; }
     this.spawn('kemurin', 3 + Math.round(ramp * 2), true); if (t > 15) this.spawn(rnd() < 0.5 ? 'hitotsume' : 'yabure', 2); if (t > 60 && rnd() < 0.45) this.spawn('dossun', 1, false); return 9 - ramp * 3;
@@ -144,9 +150,9 @@ class Mission {
       if (this.id !== 'toro' && this.t >= this.def.time) this.fail('時間切れ…');
       if (this.id === 'akari') {
         for (const l of this.lamps) if (!l.lit) {
-          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 2.8);
+          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 3.0);
           l.haunted = haunted;
-          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 3.5 * (1 + (hs - 1) * 0.35)); if (l.prog >= 1) { l.lit = true; l.active = true; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
+          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 4.2 * (1 + (hs - 1) * 0.3)); if (l.prog >= 1) { l.lit = true; l.active = true; l.fl = 2; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
           else l.prog = Math.max(0, l.prog - dt * 0.25);
         }
         if (this.lamps.every(l => l.lit)) this.win('町に灯りがもどった！');

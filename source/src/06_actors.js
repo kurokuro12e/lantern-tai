@@ -1,7 +1,7 @@
 // ===== actors: heroes, ghosts, boss =====
 let ACTOR_ID = 0;
-// running: about 3 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
-const STAMINA = { max: 100, drain: 32, regen: 30, delay: 0.45, ready: 33 };
+// running: about 2.6 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
+const STAMINA = { max: 100, drain: 38, regen: 30, delay: 0.45, ready: 33 }; // Dec 28: drain 32 → 38 (about 3.1 s → 2.6 s of running)
 class Actor {
   constructor(game, kind, team, x, z) {
     this.id = ++ACTOR_ID; this.game = game; this.kind = kind; this.team = team;
@@ -557,7 +557,9 @@ class HeroAI {
     // choose target
     if (this.decide <= 0 || !this.target || !this.target.active) {
       this.decide = 0.8 + rnd() * 0.6;
-      if (role === 'tank') this.target = boss || foes.reduce((b, f) => (f.target && f.target !== a && f.target.isHero ? (b && dist(b.pos, a.pos) < dist(f.pos, a.pos) ? b : f) : b), null) || nearestFoe(a);
+      const mt = g.mission && g.mission.aiTarget(a, foes); // a mission's most urgent ghost (the one blowing out lanterns, or going for what we guard)
+      if (mt) this.target = mt;
+      else if (role === 'tank') this.target = boss || foes.reduce((b, f) => (f.target && f.target !== a && f.target.isHero ? (b && dist(b.pos, a.pos) < dist(f.pos, a.pos) ? b : f) : b), null) || nearestFoe(a);
       else if (role === 'ranged') this.target = boss && foes.length < 3 ? boss : foes.reduce((b, f) => !b || f.hp < b.hp ? f : b, null);
       else this.target = boss && foes.length <= 3 ? boss : nearestFoe(a);
     }

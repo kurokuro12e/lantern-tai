@@ -7,6 +7,8 @@ const WAVES = [
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
 const TIME_LIMIT = 420;
+// how fast the special gauge fills (out of 100): per hit (x the hit's size against the hero's attack), per share of max HP taken or healed, per ghost beaten
+const GAUGE = { hit: 0.36, hurt: 26, heal: 17, kill: 0.7, share: 0.17, swap: 3 }; // Dec 28: about 2x slower than before (hit 0.75, hurt 45, heal 30, kill 1, share 0.3, swap 4)
 
 class Game {
   constructor(opts = {}) {
@@ -32,7 +34,7 @@ class Game {
     if (p) { p.isPlayer = false; p.ai = new HeroAI(p); p.input.attack = false; p.slot = -1; }
     h.isPlayer = true; h.ai = null; h.input.mx = h.input.mz = 0; h.input.attack = false; h.slot = slot;
     this.players[slot] = h; this.swapCds[slot] = 1.2;
-    h.gauge = Math.min(100, h.gauge + 4); h.invuln = Math.max(h.invuln, 0.3);
+    this.addGauge(h, GAUGE.swap, 'swap'); h.invuln = Math.max(h.invuln, 0.3);
     this.world.fx.ring(h.pos, new THREE.Color(h.def.color).getHex(), 0.4, 2.4, 0.4); this.world.fx.rise(h.pos, 0xffffff, 8, 0.5, 0.6);
     this.sfx('revive'); if (slot === 0) this.ui && this.ui.onSwap(h);
     return true;
@@ -50,6 +52,8 @@ class Game {
     if (a === this.players[0] && !this.netLog) this.hitstop(0.35);
     this.ui && this.ui.cutIn(a); this.rec('c', a.id);
   }
+  // the special-move gauge: every gain goes through here, so its pace is set in one place (GAUGE) and can be measured
+  addGauge(h, v, why) { if (!h || !h.isHero || !(v > 0)) return; const before = h.gauge; h.gauge = Math.min(100, h.gauge + v); if (this.gaugeLog) { this.gaugeLog[why] = (this.gaugeLog[why] || 0) + (h.gauge - before); if (before < 100 && h.gauge >= 100) this.gaugeLog.fills = (this.gaugeLog.fills || 0) + 1; } }
   later(delay, evs) { for (const [t, fn] of evs) this.timers.push({ t: delay + t, fn }); }
 
   clear() {
@@ -187,9 +191,9 @@ class Game {
     t.stats.taken += real;
     if (src) {
       src.stats.dmg += amt;
-      if (src.isHero) src.gauge = Math.min(100, src.gauge + (amt / src.atk) * 0.75 * (o.gaugeMul || 1) * src.mods.gauge);
+      if (src.isHero) this.addGauge(src, (amt / src.atk) * GAUGE.hit * (o.gaugeMul || 1) * src.mods.gauge, 'hit');
     }
-    if (t.isHero) t.gauge = Math.min(100, t.gauge + (amt / t.maxHp) * 45);
+    if (t.isHero) this.addGauge(t, (amt / t.maxHp) * GAUGE.hurt, 'hurt');
     // feedback
     const hp = new THREE.Vector3(t.pos.x, t.heightY * 0.6, t.pos.z);
     this.world.fx.burst(hp, t.isHero ? 0xff5a5a : (crit ? 0xffe14a : 0xffffff), crit ? 10 : 6, 4, 2, 0.35);
@@ -227,7 +231,7 @@ class Game {
     if (src && src.mods && !quiet) amt *= src.mods.heal;
     const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + amt);
     const real = t.hp - before;
-    if (src) { src.stats.heal += real; if (src.isHero && src !== t) src.gauge = Math.min(100, src.gauge + real / t.maxHp * 30); }
+    if (src) { src.stats.heal += real; if (src.isHero && src !== t) this.addGauge(src, real / t.maxHp * GAUGE.heal, 'heal'); }
     if (!quiet && real > 1) { this.ui && this.ui.dmgNumber(t.pos.x, t.heightY + 0.2, t.pos.z, Math.round(real), 'heal'); this.rec('d', r1(t.pos.x), r1(t.heightY + 0.2), r1(t.pos.z), Math.round(real), 'heal'); this.world.fx.rise(t.pos, 0x8dffb5, 5, 0.5, 0.8); }
   }
   lowestAlly(a, range) {
@@ -246,9 +250,9 @@ class Game {
     t.alive = false; t.hp = 0; t.removeT = 1.6; t.cancelAction(); t.stun = 0; t.anim.setLoop(null); t.anim.play('down');
     this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
     this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
-    if (src && src.isHero) src.gauge = Math.min(100, src.gauge + t.def.gauge);
+    if (src && src.isHero) this.addGauge(src, t.def.gauge * GAUGE.kill, 'kill');
     if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) this.loot.cloth++; }
-    for (const h of this.heroes) if (h.active && h !== src) h.gauge = Math.min(100, h.gauge + t.def.gauge * 0.3);
+    for (const h of this.heroes) if (h.active && h !== src) this.addGauge(h, t.def.gauge * GAUGE.share, 'share');
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
       for (const e of this.actors) if (e.team === 1 && e.active) { e.hp = 0; this.kill(e, null); }
