@@ -40,7 +40,9 @@ class World {
     if (!STAGES[name]) name = 'town';
     if (name === this.stage) return;
     this.stage = name;
-    if (this.arena) { this.scene.remove(this.arena); this.arena.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    if (this.arena) { this.scene.remove(this.arena); this.arena.traverse(o => { // give everything back, pictures too (the shared soft-light picture stays)
+      if (o.geometry && !o.isSprite) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose();
+      if (o.material) { if (o.material.map && o.material.map !== GLOW_TEX) o.material.map.dispose(); o.material.dispose(); } }); }
     this.arena = new THREE.Group(); this.scene.add(this.arena);
     this.lanterns = []; this.flicker = null;
     const st = STAGES[name];
@@ -48,7 +50,10 @@ class World {
     this.hemi.color.setHex(st.hemi[0]); this.hemi.groundColor.setHex(st.hemi[1]); this.hemi.intensity = st.hemi[2];
     this.sun.color.setHex(st.sun[0]); this.sun.intensity = st.sun[1]; this.warm.color.setHex(st.warm[0]); this.warm.intensity = st.warm[1];
     this.baseSun = st.sun[1];
-    if (name === 'town') this.buildArena(); else if (name === 'peak') this.buildPeak(); else this.buildKeep();
+    this.sun.position.fromArray(st.sunPos || [-12, 22, 10]); this.warm.position.fromArray(st.warmPos || [10, 6, -12]);
+    this.title = null;
+    if (name.startsWith('title_')) { const d = TITLES[name.slice(6)]; this.title = d.build(this, this.arena); this.title.def = d; } // title screen scenes (05c_title.js)
+    else if (name === 'town') this.buildArena(); else if (name === 'peak') this.buildPeak(); else this.buildKeep();
     this.mergeStatic(this.arena);
   }
   buildArena() {
@@ -239,6 +244,7 @@ class World {
     for (let i = 0; i < n; i++) { const a = rnd() * TAU, e = 0.25 + rnd() * 1.1, r = 90; sp.push(Math.cos(e) * Math.sin(a) * r, Math.sin(e) * r, Math.cos(e) * Math.cos(a) * r); }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); this.arena.add(new THREE.Points(sg, new THREE.PointsMaterial({ color, size: 0.45, fog: false }))); }
   update(dt, t) {
+    if (this.title) this.title.anim(t);
     this.lanterns.forEach((l, i) => l.material.opacity = 0.6 + Math.sin(t * 3 + i * 1.7) * 0.08 + Math.sin(t * 7.3 + i) * 0.04);
     // distant lightning on the summit, flickering firelight in the keep
     if (this.flicker === 'thunder') { this.boltT = (this.boltT || 3) - dt; if (this.boltT <= 0) { this.boltT = 2.5 + Math.random() * 4; this.flash = 0.25; }

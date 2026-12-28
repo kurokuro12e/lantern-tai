@@ -148,22 +148,18 @@ class App {
   }
   // ---------- menu scenes ----------
   menuScene() {
-    const g = this.game; g.clear(); g.state = 'menu'; g.boss = null; g.world.setStage('town');
+    const g = this.game; g.clear(); g.state = 'menu'; g.boss = null; if (!this.titleBg) this.titleBg = nextTitle(store.get('titlebg', null)); g.world.setStage('title_' + this.titleBg);
     g.gear = this.ui.gearFor();
-    // the troupe you play with stands up front, large; the others wait a step behind
-    const front = (this.party && this.party.length ? this.party : DEFAULT_PARTY).filter(k => HEROES[k]).slice(0, 4), back = HERO_ORDER.filter(k => !front.includes(k));
-    front.forEach((k, i) => { const off = i - (front.length - 1) / 2;
-      const a = new Actor(g, k, 0, off * 1.55, 4.2 - Math.abs(off) * 0.45); a.facing = -off * 0.16; a.isPlayer = false; a.menuFront = true; g.actors.push(a); g.heroes.push(a); });
-    back.forEach((k, i) => { const off = i - (back.length - 1) / 2;
-      const a = new Actor(g, k, 0, off * 2.1, 0.6 - Math.abs(off) * 0.3); a.facing = -off * 0.1; a.isPlayer = false; g.actors.push(a); g.heroes.push(a); });
-    // a few ghosts lurking in the back for the title screen
-    const ghosts = [['kemurin', -5, -5], ['hitotsume', 4.5, -6], ['kemurin', 7, -3]];
-    for (const [k, x, z] of ghosts) { const e = new Actor(g, k, 1, x, z); e.facing = angTo(e.pos, { x: 0, z: 3 }); g.actors.push(e); }
+    // the troupe you play with stands in the scene; menuCam puts them in their places for the way the phone is held
+    const TD = g.world.title.def, front = (this.party && this.party.length ? this.party : DEFAULT_PARTY).filter(k => HEROES[k]).slice(0, 4), spots = titleSpots(TD, front.length, true);
+    front.forEach((k, i) => { const a = new Actor(g, k, 0, spots[i][0], spots[i][2]); a.isPlayer = false; a.menuFront = true; a.ringMesh.visible = false; g.actors.push(a); g.heroes.push(a); });
+    g.world.title.was = null;
     g.player = null;
   }
   toTitle() {
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'title'; this.paused = false; Sound.pauseMusic(false); Sound.music('calm');
+    this.titleBg = nextTitle(this.titleBg || store.get('titlebg', null)); store.set('titlebg', this.titleBg); // another scene every time the title opens
     this.menuScene(); this.ui.show('title'); this.pwa.check();
     $('boot').classList.add('hide');
   }
@@ -262,6 +258,7 @@ class App {
     if (this.menuSkip === 0) { this.renderer.render(g.world.scene, this.camera); if (menu) { this.pv.frame(this.pvAcc); this.pvAcc = 0; } }
   }
   followCam(dt) {
+    if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
     const g = this.game, p = g.player || g.heroes[0]; if (!p) return;
     const portrait = this.portrait, C = this.CAM[portrait ? 'portrait' : 'landscape'];
     let back = C.back, up = C.up;
@@ -277,23 +274,34 @@ class App {
   menuCam(dt) {
     const t = this.menuT;
     let target, pos;
-    if (this.mode === 'select' || (this.lobbyFocus && !$('online').classList.contains('hide'))) {
-      // the chosen character is shown in its own framed preview; the town stays behind as a backdrop
+    if (this.mode === 'select' || this.lobbyShown()) {
+      // the chosen character is shown in its own framed preview; the title scene stays behind as a backdrop
       for (const o of this.game.actors) o.model.group.visible = o.team !== 0;
       target = new THREE.Vector3(0, 1.6, -4);
       const a = Math.sin(t * 0.12) * 0.3;
       pos = new THREE.Vector3(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
-      // title: close on the troupe, which greets now and then; in portrait they stand between the logo and the buttons
-      target = new THREE.Vector3(this.portrait ? 0 : 2.6, this.portrait ? 0.35 : 1.0, this.portrait ? 3.2 : 2.6); // landscape: the buttons sit right, the troupe left of centre
-      const a = Math.sin(t * 0.15) * 0.22;
-      pos = new THREE.Vector3(Math.sin(a) * 5 + (this.portrait ? 0 : 2.6), this.portrait ? 3.3 : 2.5, 3.2 + Math.cos(a) * (this.portrait ? 9.5 : 7.5));
+      // title: each scene has its own camera; the troupe greets now and then and stands between the logo and the buttons
+      const TT = this.game.world.title, [p0, l0] = TT ? TT.def.cam[this.portrait ? 'p' : 'l'] : [[0, 3, 13], [0, 1.4, 4]], sw = Math.sin(t * 0.15) * (TT ? TT.def.sway : 0);
+      const ox = this.portrait ? 0 : Math.min(0, Math.tan(0.419) * this.camera.aspect * 7 - 3.3 - p0[0]); // on squarer screens the camera moves toward the troupe
+      if (TT) this.titleLayout(TT);
+      pos = new THREE.Vector3(p0[0] + ox + sw, p0[1] + Math.sin(t * 0.11) * 0.08, p0[2]); target = new THREE.Vector3(l0[0] + ox + sw * 0.25, l0[1], l0[2]);
       if (this.mode === 'title') { this.greetT = (this.greetT || 0) - dt; if (this.greetT <= 0) { this.greetT = 2.4 + Math.random() * 1.6; const fr = this.game.heroes.filter(h => h.menuFront); const h = fr[Math.floor(Math.random() * fr.length)]; if (h && !h.anim.action) h.anim.play('victory'); } }
     }
-    const k = 1 - Math.exp(-dt * 3);
+    if ((this.mode !== 'title' || this.lobbyShown()) && this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
+    const k = this.camCut ? 1 : 1 - Math.exp(-dt * 3); this.camCut = false;
     this.camPos.lerp(pos, k); this.camLook.lerp(target, k);
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+  }
+  lobbyShown() { return !!this.lobbyFocus && !$('online').classList.contains('hide'); }
+  // places for the troupe, and on short screens (where the buttons start higher) the picture slides up so the troupe stays above them
+  titleLayout(TT) {
+    if (TT.was !== this.portrait) { TT.was = this.portrait; TT.layout(this.portrait); const hs = this.game.heroes, S = titleSpots(TT.def, hs.length, this.portrait); hs.forEach((h, i) => { const [x, , z] = S[i]; h.pos.x = x; h.pos.z = z; h.facing = this.portrait ? -x * 0.1 : 0.22 - x * 0.05; }); this.camCut = true; }
+    if (!this.portrait) { if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset(); return; }
+    const w = innerWidth, h = innerHeight, b = $('goSelect').getBoundingClientRect(); if (!b.height) return;
+    const dy = Math.round(clamp(h * 0.695 - b.top, 0, h * 0.2)), v = this.camera.view;
+    if (dy < 3) { if (v && v.enabled) this.camera.clearViewOffset(); } else if (!v || !v.enabled || v.offsetY !== dy || v.fullWidth !== w || v.fullHeight !== h) this.camera.setViewOffset(w, h, 0, dy, w, h);
   }
   adaptQuality(dt) {
     if (this.mode !== 'play' && this.mode !== 'mirror') { this.frameTimes = []; return; }

@@ -146,6 +146,7 @@ class Actor {
     const s = this.game.world.scene;
     s.remove(this.model.group); s.remove(this.shadowMesh); if (this.ringMesh) s.remove(this.ringMesh);
     if (!this.model.mesh.geometry.userData.shared) this.model.mesh.geometry.dispose(); this.model.mat.dispose(); this.model.outline.material.dispose();
+    if (this.model.mesh.skeleton) this.model.mesh.skeleton.dispose(); // the bones' small picture on the graphics side
   }
 }
 

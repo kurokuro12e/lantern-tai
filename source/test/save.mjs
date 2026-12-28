@@ -10,7 +10,7 @@ function boot() {
   const w = dom.window; for (const k in stored) w.localStorage.setItem(k, stored[k]);
   Object.assign(global, { window: w, document: w.document, localStorage: w.localStorage, getComputedStyle: w.getComputedStyle, innerWidth: 390, innerHeight: 664, addEventListener: w.addEventListener.bind(w) });
   let raf = null; global.requestAnimationFrame = cb => { raf = cb; };
-  w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (t, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (typeof k === 'string' ? (() => {}) : undefined), set: () => true }); };
+  w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (t, k) => k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : (typeof k === 'string' ? (() => {}) : undefined), set: () => true }); };
   const THREE = Object.assign({}, THREE_REAL);
   THREE.WebGLRenderer = class { constructor() { this.domElement = w.document.createElement('canvas'); } setPixelRatio() {} setSize() {} render() {} };
   THREE.CanvasTexture = class extends THREE_REAL.Texture {};

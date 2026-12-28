@@ -8,7 +8,7 @@ global.window = w; global.document = w.document; global.localStorage = w.localSt
 global.innerWidth = +(process.env.W||844); global.innerHeight = +(process.env.H||390); global.addEventListener = w.addEventListener.bind(w); 
 let rafCb = null; global.requestAnimationFrame = cb => { rafCb = cb; };
 // canvas 2d stub for textures
-w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (t, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (typeof k === 'string' ? (() => {}) : undefined), set: () => true }); };
+w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (t, k) => k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : (typeof k === 'string' ? (() => {}) : undefined), set: () => true }); };
 const THREE = Object.assign({}, THREE_REAL);
 THREE.WebGLRenderer = class { constructor() { this.domElement = w.document.createElement('canvas'); } setPixelRatio() {} setSize() {} render() {} };
 THREE.CanvasTexture = class extends THREE_REAL.Texture {};

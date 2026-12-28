@@ -453,6 +453,11 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 #stamW{position:fixed;left:0;top:0;z-index:8;pointer-events:none;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;transition:opacity .3s;
 background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8,.55) 0);-webkit-mask:radial-gradient(circle,transparent 46%,#000 50%);mask:radial-gradient(circle,transparent 46%,#000 50%);filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 #stamW.low{--sc:#ffc94a}#stamW.tired{--sc:#ff6a4a}#stamW.fade{opacity:0}
+/* the painted title scenes are brighter: a soft shade behind the logo keeps it readable */
+#title{background:linear-gradient(180deg,rgba(10,8,28,.62),rgba(10,8,28,.42) 17%,rgba(10,8,28,0) 30%,rgba(10,8,28,0) 58%,rgba(10,8,28,.72))}
+.logo p{opacity:1;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.75)}
+@media (max-width:384px) and (orientation:portrait){ .crests:not(.six){gap:3px;flex-wrap:nowrap}.crests:not(.six) .crest{width:58px;font-size:9.5px} }
+@media (orientation:landscape){ #title{background:radial-gradient(ellipse 52% 62% at 8% 12%,rgba(10,8,28,.72),rgba(10,8,28,0)),linear-gradient(180deg,rgba(10,8,28,0) 55%,rgba(10,8,28,.6))} }
 @media (prefers-reduced-motion:reduce){.seal,#bSp.ready .ico,#bSp.ready .flame,.ab.rdy,#banner.on{animation:none}}
 </style>
 </head>
