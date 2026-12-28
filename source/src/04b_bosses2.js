@@ -86,6 +86,14 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: 0xffc83a }); g.sfx('enemyShot'); }]);
     a.act(null, rounds * 1.15 + 0.8, ev);
   }
+  if (p === 'dawnjudge') { // the boss special: the whole arena in light; only a just dodge avoids it
+    a.anim.setLoop('windup'); g.banner('必殺技「暁の審判」\nジャスト回避！', 'warn'); g.sfx('roar'); const w = 2.4 * sp; a.tele = [];
+    a.tele.push(g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0xffd76a, just: true,
+      onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.4, { knock: 10, just: true });
+        g.world.fx.ring(a.pos, 0xffd76a, 2, 18, 0.9); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffe9a8, 16, 4, 1.0);
+        g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 70, 18, 4, 1.2, true); g.shake(0.8); g.sfx('stomp'); } }));
+    a.act(null, w + 1.0, [[w + 0.6, () => a.tele = null]]);
+  }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];
     for (let x = -15; x <= 15; x += 3.4) { if (Math.abs(x - gap) < 3.6) continue;

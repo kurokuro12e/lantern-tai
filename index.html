@@ -260,6 +260,7 @@ input::placeholder{color:#9c8c74;font-weight:500;letter-spacing:0}
 #bossbar .bt i{display:block;height:100%;border-radius:6px;background:linear-gradient(#ff8a68,#d8351c);transition:width .2s}
 #bossbar .bt::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(33.3% - 1px),#0b0712 0 calc(33.3% + 1px),transparent 0 calc(66.6% - 1px),#0b0712 0 calc(66.6% + 1px),transparent 0)}
 #bossbar .bk{height:4px;margin-top:4px;border-radius:2px;background:rgba(6,3,10,.7);overflow:hidden}#bossbar .bk i{display:block;height:100%;background:linear-gradient(90deg,#ffb03c,#ffe9a8)}
+#bossbar .bsp{height:6px;margin-top:4px;border-radius:3px;background:rgba(6,3,10,.7);overflow:hidden}#bossbar .bsp i{display:block;height:100%;background:linear-gradient(90deg,#ff8a2a,#ffd76a)}#bossbar .bsp.full i{animation:spflash .4s infinite alternate}@keyframes spflash{from{filter:brightness(1)}to{filter:brightness(1.9)}}
 #bossbar.mission .bt{box-shadow:0 0 0 1px var(--line)}#bossbar.mission .bt::after{display:none}#bossbar.mission .bt i{background:linear-gradient(#ffe39a,#eaa03c)}#bossbar.mission .bk i{background:var(--hp)}
 /* controls: same places and sizes as before */
 #ctl{position:fixed;inset:0;z-index:9;touch-action:none}
@@ -450,7 +451,7 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 <div id="hud" class="hide">
   <div id="party"></div>
   <div id="wavebox"><div class="w" id="waveTx">WAVE 1</div><div class="tm" id="timeTx">7:00</div></div>
-  <div id="bossbar" class="hide"><div class="bh"><div class="bn">クラヤミ大王</div><div class="bp" id="bossPc"></div></div><div class="bt"><i id="bossHp"></i></div><div class="bk"><i id="bossBk"></i></div></div>
+  <div id="bossbar" class="hide"><div class="bh"><div class="bn">クラヤミ大王</div><div class="bp" id="bossPc"></div></div><div class="bt"><i id="bossHp"></i></div><div class="bk"><i id="bossBk"></i></div><div class="bsp" id="bossSpWrap"><i id="bossSp"></i></div></div>
   <div id="netStat" class="hide"></div><div id="topr"><button class="ic" id="pauseBtn" aria-label="一時停止"><span class="pz"><i></i><i></i></span></button></div>
 </div>
 <button id="stampBtn" class="ghost hide">スタンプ</button><div id="stamps" class="hide"></div>
@@ -11092,6 +11093,14 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: 0xffc83a }); g.sfx('enemyShot'); }]);
     a.act(null, rounds * 1.15 + 0.8, ev);
   }
+  if (p === 'dawnjudge') { // the boss special: the whole arena in light; only a just dodge avoids it
+    a.anim.setLoop('windup'); g.banner('必殺技「暁の審判」\nジャスト回避！', 'warn'); g.sfx('roar'); const w = 2.4 * sp; a.tele = [];
+    a.tele.push(g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0xffd76a, just: true,
+      onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.4, { knock: 10, just: true });
+        g.world.fx.ring(a.pos, 0xffd76a, 2, 18, 0.9); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffe9a8, 16, 4, 1.0);
+        g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 70, 18, 4, 1.2, true); g.shake(0.8); g.sfx('stomp'); } }));
+    a.act(null, w + 1.0, [[w + 0.6, () => a.tele = null]]);
+  }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];
     for (let x = -15; x <= 15; x += 3.4) { if (Math.abs(x - gap) < 3.6) continue;
@@ -12034,7 +12043,7 @@ class Actor {
   update(dt) {
     const g = this.game;
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] -= dt;
-    if (this.invuln > 0) this.invuln -= dt;
+    if (this.invuln > 0) this.invuln -= dt; if (this.justT > 0) this.justT -= dt;
     if (this.drT > 0) { this.drT -= dt; if (this.drT <= 0) this.dr = 0; }
     if (this.shieldT > 0) { this.shieldT -= dt; if (this.shieldT <= 0) this.shield = 0; }
     if (this.taunt > 0) this.taunt -= dt;
@@ -12161,7 +12170,7 @@ const HeroKit = {
   roll(a) {
     let mx = a.input.mx, mz = a.input.mz; const l = Math.hypot(mx, mz);
     let ang = l > 0.2 ? Math.atan2(mx, mz) : a.facing;
-    a.facing = ang; a.cd.roll = 1.0; a.invuln = 0.4;
+    a.facing = ang; a.cd.roll = 1.0; a.invuln = 0.4; a.justT = 0.24; // the just-dodge window: roll right as the blow lands
     a.vx = Math.sin(ang) * 12; a.vz = Math.cos(ang) * 12; a.dashing = true;
     a.act('roll', 0.4, [[0.3, () => { a.dashing = false; }]], { state: 'roll' });
     a.game.sfx('roll'); a.game.world.fx.burst(a.pos.clone().setY(0.2), 0xbfb6e0, 6, 2, 0.5, 0.4);
@@ -12509,7 +12518,8 @@ class HeroAI {
         ax = fz * side; az = -fx * side;
       }
       const l = Math.hypot(ax, az) || 1; inp.mx = ax / l; inp.mz = az / l;
-      if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
+      if (a.cd.roll <= 0 && danger.just && danger.remaining < 0.3) inp.roll = true; // only a just dodge avoids this
+      else if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
       return;
     }
     const foes = g.actors.filter(o => o.team !== 0 && o.active);
@@ -12663,10 +12673,11 @@ const BOSS_PATTERNS = {
 };
 class BossAI extends EnemyAI {
   constructor(a) { super(a); this.patternCd = 2.0; this.phase = 1; this.summons = [0.8, 0.45]; this.last = []; this.tauntT = 0; a.breakVal = 0; a.breakT = 0; a.breakStun = 0; a.cd.atk = 1.5;
-    this.meta = BOSSES[a.kind] || BOSSES.kurayami; this.fxc = this.meta.fx; this.name = a.def.name; }
+    this.meta = BOSSES[a.kind] || BOSSES.kurayami; this.fxc = this.meta.fx; this.name = a.def.name; this.spGauge = 0; }
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.patternCd -= dt; if (this.tauntT > 0) this.tauntT -= dt;
+    if (a.kind === 'akebo' && a.alive) { this.spGauge = Math.min(100, this.spGauge + dt * (this.phase === 3 ? 2.0 : 1.35)); a.spGauge = this.spGauge; }
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
@@ -12686,6 +12697,7 @@ class BossAI extends EnemyAI {
     inp.mx = inp.mz = 0;
     if (a.lock > 0 || !a.target) return;
     const t = a.target, d = dist(t.pos, a.pos);
+    if (a.kind === 'akebo' && this.spGauge >= 100 && a.lock <= 0) { this.spGauge = 0; a.spGauge = 0; this.run('dawnjudge'); return; }
     if (this.patternCd <= 0) { this.pattern(); return; }
     if (d < 5.5 && a.cd.atk <= 0) { this.claw(t); return; }
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
@@ -13155,7 +13167,13 @@ class Game {
   teleHit(tl, a, mult, o = {}) {
     for (const h of this.actors) {
       if (h.team === a.team || !h.active) continue;
-      if (tl.contains(h)) this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
+      if (!tl.contains(h)) continue;
+      if (o.just) { // only a just dodge (rolling right as it lands) avoids this
+        if (h.justT > 0) { this.floatText(h, 'ジャスト回避！', 'buff'); this.addGauge(h, 12, 'just'); continue; }
+        const keep = h.invuln; h.invuln = 0;
+        this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
+        h.invuln = Math.max(h.invuln, keep);
+      } else this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
     }
     if (this.mission) this.mission.teleHit(tl, a, mult);
   }
@@ -13428,7 +13446,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     const row = [a.id, KINDS.indexOf(a.kind), q10(a.pos.x), q10(a.pos.z), Math.round(a.facing * 100), Math.round(a.hp), a.maxHp, fl,
       a.anim.action ? ANIM_NAMES.indexOf(a.anim.aname) : -1, a.anim.seq || 0, a.anim.loopName ? ANIM_NAMES.indexOf(a.anim.loopName) : -1];
     if (a.isHero) row.push(Math.round(a.gauge), Math.round(a.revive * 100));
-    if (a.def.boss) row.push(Math.round((a.breakStun > 0 ? 1 : a.breakVal / a.breakMax) * 100));
+    if (a.def.boss) row.push(Math.round((a.breakStun > 0 ? 1 : a.breakVal / a.breakMax) * 100), Math.round(a.spGauge || 0));
     s.a.push(row);
   }
   if (me) s.mc = [q10(Math.max(0, me.cd.skill)), q10(me.skillCd), q10(Math.max(0, me.cd.roll)), q10(Math.max(0, this.swapCds[1] || 0)), Math.round(me.stamina ?? STAMINA.max) * (me.tired ? -1 : 1)];
@@ -13485,7 +13503,7 @@ class MirrorGame extends Game {
       a.alive = !!(fl & 1); a.downed = !!(fl & 2); a.stun = fl & 4 ? 1 : 0; a.taunt = fl & 8 ? 1 : 0; a.breakStun = fl & 16 ? 1 : 0; a.enraged = !!(fl & 32);
       a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0;
       if (a.isHero) { a.gauge = gauge || 0; a.revive = (rev || 0) / 100; }
-      if (a.def.boss) { a.breakVal = (row[11] || 0) / 100; }
+      if (a.def.boss) { a.breakVal = (row[11] || 0) / 100; a.spGauge = row[12] || 0; }
       if (sq !== a.lastSeq) { a.lastSeq = sq; if (an >= 0) a.anim.play(ANIM_NAMES[an]); }
       const ln = lp >= 0 ? ANIM_NAMES[lp] : null; if (ln !== (a.anim.loopName || null)) a.anim.setLoop(ln);
       if (!a.alive && a.removeT < 0) a.removeT = 99;
@@ -14247,7 +14265,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'c06dcb00e0', BUILD_AT = 1798442807095; // filled in by build.mjs
+const BUILD = '7ac5961045', BUILD_AT = 1798442894702; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15005,6 +15023,8 @@ class UI {
       if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
       const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = Math.ceil(b.hp / b.maxHp * 100) + '%'; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
       $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
+      const sp = b.spGauge || 0; $('bossSpWrap').style.display = b.kind === 'akebo' ? '' : 'none';
+      $('bossSp').style.width = sp.toFixed(1) + '%'; $('bossSpWrap').classList.toggle('full', sp >= 95);
     } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
     // an arrow at the screen edge toward the mission's goal when it is out of sight
     const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = $('objArrow');

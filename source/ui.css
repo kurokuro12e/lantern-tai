@@ -241,6 +241,7 @@ input::placeholder{color:#9c8c74;font-weight:500;letter-spacing:0}
 #bossbar .bt i{display:block;height:100%;border-radius:6px;background:linear-gradient(#ff8a68,#d8351c);transition:width .2s}
 #bossbar .bt::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(33.3% - 1px),#0b0712 0 calc(33.3% + 1px),transparent 0 calc(66.6% - 1px),#0b0712 0 calc(66.6% + 1px),transparent 0)}
 #bossbar .bk{height:4px;margin-top:4px;border-radius:2px;background:rgba(6,3,10,.7);overflow:hidden}#bossbar .bk i{display:block;height:100%;background:linear-gradient(90deg,#ffb03c,#ffe9a8)}
+#bossbar .bsp{height:6px;margin-top:4px;border-radius:3px;background:rgba(6,3,10,.7);overflow:hidden}#bossbar .bsp i{display:block;height:100%;background:linear-gradient(90deg,#ff8a2a,#ffd76a)}#bossbar .bsp.full i{animation:spflash .4s infinite alternate}@keyframes spflash{from{filter:brightness(1)}to{filter:brightness(1.9)}}
 #bossbar.mission .bt{box-shadow:0 0 0 1px var(--line)}#bossbar.mission .bt::after{display:none}#bossbar.mission .bt i{background:linear-gradient(#ffe39a,#eaa03c)}#bossbar.mission .bk i{background:var(--hp)}
 /* controls: same places and sizes as before */
 #ctl{position:fixed;inset:0;z-index:9;touch-action:none}

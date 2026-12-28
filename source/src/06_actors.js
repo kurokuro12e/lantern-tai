@@ -54,7 +54,7 @@ class Actor {
   update(dt) {
     const g = this.game;
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] -= dt;
-    if (this.invuln > 0) this.invuln -= dt;
+    if (this.invuln > 0) this.invuln -= dt; if (this.justT > 0) this.justT -= dt;
     if (this.drT > 0) { this.drT -= dt; if (this.drT <= 0) this.dr = 0; }
     if (this.shieldT > 0) { this.shieldT -= dt; if (this.shieldT <= 0) this.shield = 0; }
     if (this.taunt > 0) this.taunt -= dt;
@@ -181,7 +181,7 @@ const HeroKit = {
   roll(a) {
     let mx = a.input.mx, mz = a.input.mz; const l = Math.hypot(mx, mz);
     let ang = l > 0.2 ? Math.atan2(mx, mz) : a.facing;
-    a.facing = ang; a.cd.roll = 1.0; a.invuln = 0.4;
+    a.facing = ang; a.cd.roll = 1.0; a.invuln = 0.4; a.justT = 0.24; // the just-dodge window: roll right as the blow lands
     a.vx = Math.sin(ang) * 12; a.vz = Math.cos(ang) * 12; a.dashing = true;
     a.act('roll', 0.4, [[0.3, () => { a.dashing = false; }]], { state: 'roll' });
     a.game.sfx('roll'); a.game.world.fx.burst(a.pos.clone().setY(0.2), 0xbfb6e0, 6, 2, 0.5, 0.4);
@@ -529,7 +529,8 @@ class HeroAI {
         ax = fz * side; az = -fx * side;
       }
       const l = Math.hypot(ax, az) || 1; inp.mx = ax / l; inp.mz = az / l;
-      if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
+      if (a.cd.roll <= 0 && danger.just && danger.remaining < 0.3) inp.roll = true; // only a just dodge avoids this
+      else if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
       return;
     }
     const foes = g.actors.filter(o => o.team !== 0 && o.active);
@@ -683,10 +684,11 @@ const BOSS_PATTERNS = {
 };
 class BossAI extends EnemyAI {
   constructor(a) { super(a); this.patternCd = 2.0; this.phase = 1; this.summons = [0.8, 0.45]; this.last = []; this.tauntT = 0; a.breakVal = 0; a.breakT = 0; a.breakStun = 0; a.cd.atk = 1.5;
-    this.meta = BOSSES[a.kind] || BOSSES.kurayami; this.fxc = this.meta.fx; this.name = a.def.name; }
+    this.meta = BOSSES[a.kind] || BOSSES.kurayami; this.fxc = this.meta.fx; this.name = a.def.name; this.spGauge = 0; }
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.patternCd -= dt; if (this.tauntT > 0) this.tauntT -= dt;
+    if (a.kind === 'akebo' && a.alive) { this.spGauge = Math.min(100, this.spGauge + dt * (this.phase === 3 ? 2.0 : 1.35)); a.spGauge = this.spGauge; }
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
@@ -706,6 +708,7 @@ class BossAI extends EnemyAI {
     inp.mx = inp.mz = 0;
     if (a.lock > 0 || !a.target) return;
     const t = a.target, d = dist(t.pos, a.pos);
+    if (a.kind === 'akebo' && this.spGauge >= 100 && a.lock <= 0) { this.spGauge = 0; a.spGauge = 0; this.run('dawnjudge'); return; }
     if (this.patternCd <= 0) { this.pattern(); return; }
     if (d < 5.5 && a.cd.atk <= 0) { this.claw(t); return; }
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }

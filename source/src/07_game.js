@@ -187,7 +187,13 @@ class Game {
   teleHit(tl, a, mult, o = {}) {
     for (const h of this.actors) {
       if (h.team === a.team || !h.active) continue;
-      if (tl.contains(h)) this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
+      if (!tl.contains(h)) continue;
+      if (o.just) { // only a just dodge (rolling right as it lands) avoids this
+        if (h.justT > 0) { this.floatText(h, 'ジャスト回避！', 'buff'); this.addGauge(h, 12, 'just'); continue; }
+        const keep = h.invuln; h.invuln = 0;
+        this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
+        h.invuln = Math.max(h.invuln, keep);
+      } else this.damage(h, a.atk * mult, a, Object.assign({ from: { x: tl.x, z: tl.z } }, o));
     }
     if (this.mission) this.mission.teleHit(tl, a, mult);
   }

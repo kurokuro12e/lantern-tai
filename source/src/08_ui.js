@@ -660,6 +660,8 @@ class UI {
       if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
       const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = Math.ceil(b.hp / b.maxHp * 100) + '%'; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
       $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
+      const sp = b.spGauge || 0; $('bossSpWrap').style.display = b.kind === 'akebo' ? '' : 'none';
+      $('bossSp').style.width = sp.toFixed(1) + '%'; $('bossSpWrap').classList.toggle('full', sp >= 95);
     } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
     // an arrow at the screen edge toward the mission's goal when it is out of sight
     const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = $('objArrow');
