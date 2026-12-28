@@ -6,6 +6,8 @@
  *   bgm.start('normal');        // ふだんの戦闘曲（くり返し）
  *   bgm.toBoss();               // 次の小節から、つなぎ → ボス戦の曲へ
  *   bgm.start('boss');          // ボス戦の曲を頭から。場面の id も指定できる
+ *   bgm.toWin();                // 勝った瞬間。次の拍で戦闘曲を切り、勝利の曲へ（そのあとくり返し）
+ *   bgm.start('win');           // 勝利の曲を頭から
  *   bgm.setVolume(0.5); bgm.stop(0.6); bgm.dispose();
  *
  * Every note and every sound is written here: no samples, no quoted melody.
@@ -165,6 +167,7 @@
   const TUTTI = {      // strings below, a men's choir inside
     D: ['D2', 'A2', 'D3', 'A3', 'D4'], Dm: ['D2', 'A2', 'D3', 'A3', 'F4'], C: ['C2', 'G2', 'C3', 'G3', 'E4'], Am: ['A1', 'A2', 'E3', 'A3', 'C4'], Bb: ['Bb1', 'F2', 'Bb2', 'F3', 'D4'], G: ['G1', 'D3', 'G3', 'Bb3', 'D4'],
     A: ['A1', 'A2', 'D3', 'A3', 'D4'], Eb: ['Eb2', 'Bb2', 'Eb3', 'Bb3', 'G4'], F: ['F2', 'C3', 'F3', 'C4', 'A4'],
+    DM: ['D2', 'A2', 'D3', 'A3', 'F#4'], GM: ['G1', 'D3', 'G3', 'B3', 'D4'], AM: ['A1', 'A2', 'E3', 'A3', 'C#4'], Bm: ['B1', 'F#2', 'B2', 'F#3', 'D4'], Em: ['E2', 'B2', 'E3', 'B3', 'G4'], 'F#m': ['F#2', 'C#3', 'F#3', 'C#4', 'A4'],
   };
   const tutti = (sr, c) => { const n = TUTTI[c].map(midi); return sum(ensemble(sr, n.map((m, i) => ({ m, a: i ? .8 : .9 })), { secs: 2, loop: 1, voices: 6, cents: 13, vib: 9, src: BOWED }), ensemble(sr, n.slice(1, 4).map(m => ({ m, a: 1 })), { secs: 2, loop: 1, voices: 6, cents: 16, vib: 22, src: OH, seed: 9 }), .85); };
   const violins = (sr, m) => ensemble(sr, [{ m, a: 1 }, { m: m - 12, a: .8 }], { secs: 2, loop: 1, voices: 6, cents: 14, vib: 17, src: BOWED });
@@ -178,6 +181,9 @@
   }
   function riser(sr, rnd) { const n = Math.floor(BAR * sr), d = new Float32Array(n); let a = 0, b = 0; for (let i = 0; i < n; i++) { const u = i / n, k = .04 + .5 * u * u; a += k * (rnd() - a); b += .03 * (a - b); d[i] = (a - b) * Math.pow(u, 2.6); } return finish(d, sr, .8); }
   KIT.dora = dora; KIT.riser = riser;
+  // 手拍子（八人ほど）と小鼓。Added last: the sounds above keep their seeds.
+  KIT.clap = (sr, r) => { const d = new Float32Array(Math.floor(.32 * sr)); for (let i = 0; i < 9; i++) { const at = i ? .011 + .011 * r() : .004, f = 1250 + 420 * r(); addBurst(d, sr, r, { f, q: 1.5, a: .7 + .3 * r(), t: .055 + .02 * r(), at }); addBurst(d, sr, r, { f: f * 2.1, q: 1, a: .35, t: .02, at }); } return finish(d, sr, .9, 1.4); };
+  KIT.tsuzumi = (sr, r) => modal(sr, r, .7, [[322, 1, .55], [648, .35, .3], [905, .2, .18], [1290, .12, .1]].map(([f, a, t]) => ({ f, a, t, drop: -.28, dropT: .045 })), [{ f: 900, q: 1, a: .7, t: .02 }, { f: 2600, q: .8, a: .4, t: .01 }]);
 
   // ---------------------------------------------------------------- 楽譜
   // "A4:3" = note and length in 16ths, "-:4" = rest. Marks after the length:
@@ -503,13 +509,103 @@
   };
   const BRIDGE = SECTIONS[BOSS_SECTIONS];
 
+  // ================================================================ 勝利の曲
+  // D, bright five-note scale. A short fanfare at the fight's own tempo, a round of ceremonial clapping, then an easy festival bounce that repeats under the result screen.
+  const W_FAN = { hit: .95, wind: .95, chord: .9, vln: .9 }, W_LOOP = { hit: 1.12, shami: 1.36, biwa: 1.05, koto: 1, pad: 1.45, bass: 1.08, wind: 1.1, chord: .85, horn: .85 };
+  const W_BPM = 126, W_STEP = 60 / W_BPM / 4, WIN = SECTIONS.length, WARP = [0, 4 / 3, 8 / 3, 10 / 3];
+  Object.assign(PCS, { DM: [2, 6, 9], GM: [7, 11, 2], AM: [9, 1, 4], Bm: [11, 2, 6], Em: [4, 7, 11], 'F#m': [6, 9, 1] });
+  const WV = { DM: ['A3', 'D4', 'F#4'], Bm: ['B3', 'D4', 'F#4'], GM: ['B3', 'D4', 'G4'], AM: ['A3', 'C#4', 'E4'], Em: ['B3', 'E4', 'G4'], 'F#m': ['A3', 'C#4', 'F#4'] };
+  const WR = { DM: 'D2', Bm: 'B1', GM: 'G2', AM: 'A1', Em: 'E2', 'F#m': 'F#2' };
+  // second voice: nearest chord note at least a third below; at(step) gives the chord
+  const below = (notes, at) => notes.map(n => { const pc = PCS[at(n.s)]; let m = n.n - 3; while (!pc.includes(m % 12)) m--; return Object.assign({}, n, { n: m }); });
+  const CLAP = [{ clap: '9.9.9...9.9.9...' }, { clap: '9.9.9...9.......' }];      // three, three, three and one
+
+  section('w_fan', '勝ちどき', 6, x => {      // enters on the last beat of bar 1; the big stroke is five beats later
+    x.drums(0, { dai: '............9...', dora: '............9...', hyoshigi: '............9...', chu: '.............678', shime: '.............789' });
+    x.run('koto', 12, 'A4 D5 E5 A5', 0, 1, 1.7); x.chord(0, 'D', 0, 1, 4, .01, 12); x.add('horn', 12, { n: midi('D3'), len: 3, v: .9 }); x.bass(0, 'D', '............X...');
+    const tune = line('D5:3! E5:3= A5:2! B5:2 A5:2= B5:4! | D6:10!v A5:2 B5:2= D6:2= | E6:4!v D6:2= B5:2= D6:4! B5:2= A5:2= | D6:14!v -:2', 4), at = s => ['GM', 'AM', 'DM', 'DM', 'GM', 'AM', 'DM', 'DM'][s >> 3];
+    x.wind('fue', tune, 1, 1.1); x.wind('shaku', line('D5:3! E5:3= A5:2! B5:2 A5:2= B5:4! | D6:10!v A5:2 B5:2= D6:2= | E6:4!v D6:2= B5:2= D6:4! B5:2= A5:2= | D6:14!v -:2', 4, -12), 1, .9);
+    x.strings(tune, 1, 1); x.strings(below(tune, at), 1, .75);
+    tune.forEach(n => { for (let i = 0; i < Math.min(n.len, 8); i++) x.add('shami', 16 + n.s + i, { n: n.n - 12, v: i === 0 ? 1.2 : i % 2 ? .5 : .75, len: 1 }); });
+    x.chord(1, 'GM', 0, 1, 8, .02); x.chord(1, 'AM', 0, 1.1, 8, .02, 8); x.chord(2, 'DM', 0, 1.3, 16, .01); x.chord(3, 'GM', 0, 1.05, 8, .02); x.chord(3, 'AM', 0, 1.15, 8, .02, 8); x.chord(4, 'DM', 0, 1.15, 14, .01);
+    [[1, 0, 'G2', 3], [1, 3, 'G2', 3], [1, 6, 'G2', 2], [1, 8, 'A2', 4], [1, 12, 'A2', 4], [2, 0, 'D3', 10], [2, 10, 'D3', 2], [2, 12, 'D3', 4], [3, 0, 'G2', 6], [3, 6, 'G2', 2], [3, 8, 'A2', 4], [3, 12, 'A2', 4], [4, 0, 'D3', 14]].forEach(([b, s, n, len]) => x.add('horn', b * 16 + s, { n: midi(n), len, v: s ? .85 : 1 }));
+    [['GM', 'AM'], ['DM', 'DM'], ['GM', 'AM'], ['DM', 'DM']].forEach(([p, q], i) => [p, q].forEach((c, h) => { if (i === 3 && h) return; for (let s = 0; s < 8; s += i === 3 ? 8 : 2) x.add('bass', (i + 1) * 16 + h * 8 + s, { n: midi(WR[c]), len: i === 3 ? 8 : 2, v: .95 }); }));
+    x.drums(1, { dai: '9..9..9.9...9...', chu: '7.77.77.9.8.9999', shime: '8448448484888999' }); x.drums(2, { dai: '9.........9.9...', dora: '9...............', kaneOpen: '9...............', odaiko: '......8...8.8.8.', chu: '......77.7.7.777', shime: '9...4.774.7.7.77' });
+    x.drums(3, { dai: '9.....9.9...9.9.', chu: '7.7.7.7.9.9.9999', shime: '8448448484888999', kane: '7.4.7.4.7.4.7.7.' }); x.drums(4, { dai: '9.......9.......', dora: '8...............', kaneOpen: '9...............' }); x.drums(5, { dai: '9.......9.......', kaneOpen: '........7.......', tsuzumi: '..............7.', shime: '............4.57' });
+    x.drums(4, CLAP[0]); x.drums(5, CLAP[1]); [0, 8, 16, 24].forEach(s => x.add('biwa', 64 + s, { n: midi('D3'), len: 2, v: .9 }));
+    [['D4', 'A4', 'D5', 'F#5']].forEach(c => c.forEach((n, i) => { x.add('koto', 32 + i, { n: midi(n), v: 1.7, len: 8 }); x.add('koto', 64 + i, { n: midi(n), v: 1.6, len: 8 }); x.add('koto', 88, { n: midi(n), v: 1.2, len: 8 }); })); x.run('koto', 92, 'D5 E5 F#5 A5', 0, .6, 1.1);
+  });
+
+  const W_A = `
+    A5:2 B5:2= A5:4 F#5:2 A5:2= E5:4 | D5:2 E5:2= F#5:4 A5:6=v -:2 |
+    B5:2 D6:2= B5:4 A5:2 B5:2= F#5:4 | E5:2 F#5:2= A5:4 E5:6=v -:2 |
+    A5:2 B5:2= A5:4 F#5:2 A5:2= E5:4 | D5:2 E5:2= F#5:4 B5:6=!v -:2 |
+    D6:4! B5:2 A5:2= B5:2 A5:2= F#5:4= | E5:4 F#5:2 E5:2= D5:6=v -:2`;
+  const W_C = `
+    B5:6! A5:2= B5:4 D6:4= | E6:6!v D6:2= B5:4= A5:4= |
+    A5:6! F#5:2= A5:4 B5:4= | B5:2 A5:2= F#5:8=v -:4 |
+    B5:6! A5:2= B5:4 D6:4= | E6:4! F#6:4= E6:4= D6:4= |
+    B5:2 D6:2= B5:4 A5:2 B5:2= F#5:4 | E5:4! F#5:2 A5:2= B5:4! A5:4=`;
+  const WC_A = [['DM', 'DM'], ['Bm', 'Bm'], ['GM', 'DM'], ['AM', 'AM'], ['DM', 'DM'], ['Bm', 'Bm'], ['GM', 'Bm'], ['AM', 'DM']];
+  const WC_C = [['GM', 'GM'], ['AM', 'AM'], ['F#m', 'F#m'], ['Bm', 'Bm'], ['GM', 'GM'], ['AM', 'AM'], ['GM', 'Bm'], ['Em', 'AM']];
+  const WG = {
+    a: { odaiko: '7.......5.......', chu: '....4.......4.5.', shime: '6..34.4.6..34.44', kane: '6...4.4.7...4.4.' },
+    a2: { odaiko: '8.....4.6.......', chu: '....5..45...5.5.', shime: '7..45.4.7..45.45', kane: '7..34.4.7..34.4.', clap: '....5.......5...' },
+    b: { rim: '....5.......5..3', shime: '4.....3.4...3.3.', odaiko: '6...............' },
+    c: { odaiko: '9.....5.8.....5.', chu: '..4.6..5..4.6.56', shime: '7.456.457.456.45', kane: '7.4.7.4.7.4.7.44', clap: '....7.......7...' },
+    fill: { odaiko: '8.......7...7.7.', chu: '6..66.6.7..77.77', shime: '6..56.6.7..77.78', kane: '7...4.4.7...7.7.' },
+  };
+  function wBand(x, b, [p, q], o) {
+    [p, q].forEach((c, h) => {
+      const v = WV[c], s = b * 16 + h * 8, r = midi(WR[c]);
+      x.add('bass', s, { n: r, len: 4, v: .85 }); x.add('bass', s + 6, { n: r < 36 ? r + 12 : r, len: 2, v: .55 });
+      if (o.shami) [[0, 0, .6], [3, 1, .45], [4, 2, 1], [6, 1, .6]].forEach(([d, i, g0]) => x.add('shami', s + d, { n: midi(v[i]), v: g0 * o.shami, len: 1 }));
+      if (o.koto) (h ^ b & 1 ? [3, 2, 1, 0] : [0, 1, 2, 3]).forEach((i, j) => x.add('koto', s + j * 2, { n: midi(v[i % 3]) + (i === 3 ? 24 : 12), v: (j % 2 ? .6 : 1) * o.koto, len: 2 }));
+      if (o.str && (h === 0 || p !== q)) for (const n of v) x.add('pad', s, { p: 'str', n: midi(n), len: p === q ? 16 : 8, v: o.str, swell: .12 });
+      if (o.chord && (h === 0 || p !== q)) x.chord(b, c, 0, o.chord, p === q ? 16 : 8, .06, h * 8);
+    });
+    if (o.drums) x.drums(b, o.drums, o.hit || 1);
+  }
+  section('w_a', '祭りばやし', 8, x => {
+    x.wind('fue', line(W_A, 8), 0, 1.15); WC_A.forEach((c, b) => wBand(x, b, c, { shami: .8, str: .4, drums: b === 7 ? WG.fill : WG.a })); x.add('hit', 0, { d: 'kaneOpen', v: .7 });
+    [[28, 'A4 B4 D5 F#5'], [60, 'E5 F#5 A5 B5'], [92, 'B4 D5 F#5 B5'], [122, 'D5 F#5 A5 B5 D6 E6']].forEach(([s, n]) => x.run('koto', s, n, 0, .75, 1.05)); [1, 3, 5].forEach(b => x.add('hit', b * 16 + 14, { d: 'tsuzumi', v: .8 }));
+  });
+  section('w_a2', '祭りばやし・二', 8, x => {
+    x.wind('fue', line(W_A, 8), 0, 1.15); x.wind('shaku', line(W_A, 8, -12), 0, .6); WC_A.forEach((c, b) => wBand(x, b, c, { shami: .8, koto: 1, str: .55, drums: b === 7 ? WG.fill : WG.a2 })); x.add('hit', 0, { d: 'kaneOpen', v: .7 });
+  });
+  section('w_b', '三味線と琴', 8, x => {      // shamisen asks, shakuhachi and koto answer; the drums step back
+    const L = ['B4^ . B4 . D5^ . B4 A4 F#4^ . A4 . B4^ . . .', 'E5^ . E5 . G5^ . E5 D5 B4^ . D5 . E5^ . . .', 'D5^ . D5 . E5^ . D5 B4 A4^ . B4 . D5^ . . .', 'E4^ . G4 . A4^ . B4 . D5^ . B4 . A4^ . G4 .'];
+    L.forEach((c, i) => { x.play('shami', cells(c), i * 2, 1.35); x.play('biwa', cells(c, -12).filter(n => n.v === 1), i * 2, .75); });
+    x.wind('shaku', line('-:16 | F#5:4! E5:2= D5:2= B4:6=v -:2 | -:16 | A4:4 B4:2 D5:2= E5:6=v -:2 | -:16 | F#5:4! A5:2 F#5:2= E5:4= D5:4= | -:16 | -:16', 8), 0, .95);
+    [[20, 'B4 D5 F#5 B5'], [28, 'B5 A5 F#5 D5'], [52, 'A4 C#5 E5 A5'], [60, 'A5 E5 C#5 A4'], [84, 'D5 F#5 A5 D6'], [92, 'D6 A5 F#5 D5']].forEach(([s, n]) => x.run('koto', s, n, 0, .8, 1.2));
+    x.play('shami', cells('A4^ . . A4 A4^ . B4 . D5^ . E5 . A5^ . A5 .'), 7, 1.35);
+    [['Bm', 'Bm'], ['Bm', 'Bm'], ['Em', 'Em'], ['AM', 'AM'], ['GM', 'GM'], ['DM', 'DM'], ['Em', 'Em'], ['AM', 'AM']].forEach((c, b) => wBand(x, b, c, { str: .5, drums: b === 7 ? { odaiko: '7...7...8...8.8.', chu: '5..55.5.6..67.78', shime: '5..55.6.7..78.89' } : WG.b })); [0, 2, 4].forEach(b => x.add('hit', b * 16 + 14, { d: 'tsuzumi', v: .9 }));
+  });
+  section('w_c', '晴れ舞台', 8, x => {        // everyone in, high over the rising chords
+    const t = line(W_C, 8); x.wind('fue', t, 0, 1.15); x.wind('shaku', line(W_C, 8, -12), 0, .7); x.strings(t, 0, .6); x.strings(below(t, s => WC_C[s >> 4][(s >> 3) & 1]), 0, .5);
+    WC_C.forEach((c, b) => { wBand(x, b, c, { shami: .8, koto: 1.05, chord: .5, drums: b === 7 ? WG.fill : WG.c }); x.add('horn', b * 16, { n: midi(WR[c[0]]) + (midi(WR[c[0]]) < 38 ? 12 : 0), len: 12, v: .6 }); }); x.add('hit', 0, { d: 'kaneOpen', v: .9 }); boom(x, 0, .5);
+  });
+  section('w_tag', '手締め', 4, x => {        // the fanfare's figure in the easy tempo, then the claps, and round again
+    const src = 'D5:4! E5:2 A5:2= B5:2 A5:2= B5:4! | D6:12!v -:4', t = line(src, 2); x.wind('fue', t, 0, 1.15); x.wind('shaku', line(src, 2, -12), 0, .8); x.strings(t, 0, .7);
+    t.forEach(n => x.add('shami', n.s, { n: n.n - 12, v: 1.3, len: 1 })); wBand(x, 0, ['GM', 'AM'], { chord: .7, koto: 1 }); x.chord(1, 'DM', 0, .8, 12, .02); x.add('bass', 16, { n: midi('D2'), len: 8, v: .95 }); x.add('horn', 0, { n: midi('G2'), len: 8, v: .7 }); x.add('horn', 8, { n: midi('A2'), len: 8, v: .75 }); x.add('horn', 16, { n: midi('D3'), len: 12, v: .8 });
+    x.drums(0, { odaiko: '9...7.7.7.7.9...', chu: '7...6.6.6.6.7.77', shime: '7..46.6.6.6.7.77' }); x.drums(1, { dai: '8...............', kaneOpen: '8...............', chu: '........5..56.67', shime: '........5..56.67' });
+    x.drums(2, CLAP[0]); x.drums(3, CLAP[1]); x.drums(2, { odaiko: '8.......8.......' }); x.drums(3, { odaiko: '8.......9.......', kaneOpen: '........6.......', shime: '...........34.56', tsuzumi: '............8...' });
+    [32, 40, 48, 56].forEach((s, i) => { x.add('biwa', s, { n: midi('D3'), len: 2, v: .8 }); ['D4', 'A4', 'D5'].forEach(n => x.add('koto', s, { n: midi(n), v: i === 3 ? 1.3 : .8, len: 8 })); }); x.run('koto', 60, 'D5 E5 F#5 A5', 0, .6, 1.1);
+  });
+  // levels, and the bounce: each beat is a triplet, its last sixteenth a short pick-up
+  const warp = s => { const f = Math.floor(s); return Math.floor(f / 4) * 4 + WARP[f % 4]; };
+  SECTIONS.slice(WIN).forEach((sec, i) => { const lift = i ? W_LOOP : W_FAN, up = sec.id === 'w_a' ? 1.12 : 1; for (const e of sec.events) { e.v *= (lift[e.k] || 1) * up; if (e.k === 'bass') e.v = Math.min(1, e.v); if (i) { e.st = W_STEP; e.late = (warp(e.s) - e.s) * W_STEP; if (e.len) e.wl = warp(e.s + e.len) - warp(e.s); } } });
+  const FAN = SECTIONS[WIN], W_LEN = SECTIONS.slice(WIN + 1).reduce((a, s) => a + s.bars, 0);
+  SONGS.win = { first: FAN.bar, loop: SECTIONS[WIN + 1].bar, end: SECTIONS[WIN + 1].bar + W_LEN, sections: SECTIONS.slice(WIN).map(pub) };
+  const W_BAR = W_STEP * 16, W_ACCENT = 5 * 4 * STEP;      // from the first stroke of the fanfare to its big one
+
   // ---------------------------------------------------------------- 演奏
   // Level of each part (linear). Measured on the rendered mix, see README.
   const DRUM_OUT = .52;
   const MIX = { shami: .92, koto: .4, biwa: .95, drums: 1.25, sho: .2, str: .2, bass: .36, sub: .22, shaku: .31, fue: .17, chord: .58, vln: .5, cel: .58, horn: .72 };
   const PAN = { shami: -.34, koto: .45, biwa: -.15, sho: .1, str: 0, bass: 0, shaku: .06, fue: -.12 };
   const SEND = { shami: .16, koto: .26, biwa: .22, drums: .14, sho: .4, str: .25, bass: 0, shaku: .34, fue: .5, chord: .28, vln: .34, cel: .2, horn: .3 };
-  const DRUM = { dai: [1.35, 0], odaiko: [1, 0], chu: [.62, -.42], chuHi: [.5, .46], shime: [.42, .16], rim: [.34, -.4], kane: [.17, .42], kaneOpen: [.24, .42], hyoshigi: [.5, 0], tsuke: [.5, .2], orin: [.22, -.1], dora: [.42, .12], riser: [.3, 0] };
+  const DRUM = { dai: [1.35, 0], odaiko: [1, 0], chu: [.62, -.42], chuHi: [.5, .46], shime: [.42, .16], rim: [.34, -.4], kane: [.17, .42], kaneOpen: [.24, .42], hyoshigi: [.5, 0], tsuke: [.5, .2], orin: [.22, -.1], dora: [.42, .12], riser: [.3, 0], clap: [.62, .08], tsuzumi: [.42, -.28] };
 
   function create(Tone, opt = {}) {
     const nodes = [], own = n => (nodes.push(n), n), live = new Set();
@@ -517,16 +613,16 @@
     const T = () => (opt.transport || Tone.Transport);
     let bank = null, making = null, built = null, ids = [], playing = false, song = 'boss', began = { t: 0, bar: 0 }, disposed = false, level = opt.volume == null ? .8 : opt.volume;
 
-    const used = {}, extra = {}; SECTIONS.forEach((s, i) => { const to = i < BOSS_SECTIONS ? used : extra; for (const e of s.events) if (e.n != null && e.k !== 'wind' && e.k !== 'bass' && e.k !== 'chord') { const k = e.k === 'pad' ? e.p : e.k; (to[k] = to[k] || new Set()).add(e.n); } });
+    const used = {}, extra = {}, more = {}; SECTIONS.forEach((s, i) => { const to = i < BOSS_SECTIONS ? used : i < WIN ? extra : more; for (const e of s.events) if (e.n != null && e.k !== 'wind' && e.k !== 'bass' && e.k !== 'chord') { const k = e.k === 'pad' ? e.p : e.k; (to[k] = to[k] || new Set()).add(e.n); } });
     async function make(progress) {
       const ctx = Tone.getContext().rawContext, sr = ctx.sampleRate, half = 22050, jobs = [], b = {};
       const put = (key, rate, fn) => jobs.push(() => { const d = [].concat(fn(rate)), buf = ctx.createBuffer(d.length, d[0].length, rate); d.forEach((x, c) => buf.copyToChannel ? buf.copyToChannel(x, c) : buf.getChannelData(c).set(x)); b[key] = new Tone.ToneAudioBuffer(buf); });
       // one sound for every two semitones at most: the neighbour is played a little faster
       const grid = (kind, gap, rate, fn) => { let last = -99; [...(used[kind] || [])].sort((p, q) => p - q).forEach(n => { if (n - last >= gap) { last = n; put(kind + n, rate, r => fn(r, n, rng(n * 131 + 7))); } b.map = b.map || {}; b.map[kind + n] = [kind + last, Math.pow(2, (n - last) / 12)]; }); b.map = b.map || {}; const have = [...new Set(Object.keys(b.map || {}).filter(k => k.startsWith(kind)).map(k => +b.map[k][0].slice(kind.length)))];
-        [...(extra[kind] || [])].sort((p, q) => p - q).forEach(n => { if (b.map[kind + n]) return; let m = have.find(h => n - h >= 0 && n - h < gap); if (m == null) { m = n; have.push(n); put(kind + n, rate, r => fn(r, n, rng(n * 131 + 7))); } b.map[kind + n] = [kind + m, Math.pow(2, (n - m) / 12)]; }); };
+        for (const set of [extra, more]) [...(set[kind] || [])].sort((p, q) => p - q).forEach(n => { if (b.map[kind + n]) return; let m = have.find(h => n - h >= 0 && n - h < gap); if (m == null) { m = n; have.push(n); put(kind + n, rate, r => fn(r, n, rng(n * 131 + 7))); } b.map[kind + n] = [kind + m, Math.pow(2, (n - m) / 12)]; }); };
       grid('shami', 1, sr, shamisen); grid('biwa', 2, sr, (r, n, rnd) => shamisen(r, n, rnd)); grid('koto', 2, sr, koto); grid('sho', 3, half, sho); grid('str', 3, half, strings); grid('vln', 2, half, violins); grid('cel', 2, half, cellos); grid('horn', 2, half, horns);
       for (const c in TUTTI) put('chord' + c, half, q => tutti(q, c));
-      Object.keys(KIT).forEach((k, i) => { put(k, sr, r => KIT[k](r, rng(i * 71 + 3))); if (/^(chu|shime|kane|odaiko|dai)$/.test(k)) put(k + '#2', sr, r => KIT[k](r, rng(i * 71 + 40))); });
+      Object.keys(KIT).forEach((k, i) => { put(k, sr, r => KIT[k](r, rng(i * 71 + 3))); if (/^(chu|shime|kane|odaiko|dai|clap)$/.test(k)) put(k + '#2', sr, r => KIT[k](r, rng(i * 71 + 40))); });
       put('ir', sr, r => new Float32Array(8));
       let t0 = Date.now();
       for (let i = 0; i < jobs.length; i++) { jobs[i](); if (Date.now() - t0 > 24) { progress && progress((i + 1) / jobs.length); await new Promise(r => setTimeout(r, 0)); t0 = Date.now(); } }
@@ -566,7 +662,7 @@
       return { amp: amp.gain, body, edge, edgeG: edgeG.gain, airG: airG.gain, air, noise, vib, vibG: vibG.gain, high, all: [body, edge, noise, vib], params: [amp.gain, edgeG.gain, airG.gain, vibG.gain, body.frequency, edge.frequency, air.frequency] };
     }
     function blow(w, e, t) {
-      const f = hz(e.n), L = e.len * STEP, fx = e.fx || '', hard = fx.includes('!'), tied = fx.includes('=') && e.prev != null, slide = fx.includes('/');
+      const f = hz(e.n), L = len(e), fx = e.fx || '', hard = fx.includes('!'), tied = fx.includes('=') && e.prev != null, slide = fx.includes('/');
       const v = e.v * (hard ? 1.08 : .94), end = t + L * (fx.includes("'") ? .5 : 1), off = Math.max(t + .05, end - (e.len <= 2 ? .012 : .035));
       const fq = [[w.body.frequency, 1], [w.edge.frequency, 1], [w.air.frequency, w.high ? 1.5 : 2]];
       const at = tied ? .035 : hard ? .022 : .045;
@@ -597,7 +693,7 @@
       s.t0 = t; live.add(s); s.onended = () => { live.delete(s); if (context.isOffline) return; s.dispose(); if (g) g.dispose(); };   // offline, the graph is rendered after the clock has run
       s.start(t, 0, undefined, env ? 1 : gain); if (env) s.stop(t + env.hold + .02); return s;
     }
-    const jit = () => Math.random() * .005;
+    const jit = () => Math.random() * .005, len = e => (e.wl || e.len) * (e.st || STEP);
     function perform(e, t) {
       const b = built;
       if (e.k === 'hit') {
@@ -605,10 +701,10 @@
         const alt = bank[e.d + '#2'] && (b.last[e.d] = !b.last[e.d]) ? '#2' : '';
         shot(e.d + alt, b.dr[e.d], t + (e.v < .6 ? jit() : 0), DRUM[e.d][0] * Math.pow(e.v, 1.35), 1 + (Math.random() - .5) * .016);
       } else if (e.k === 'wind') blow(b.wind[e.who], e, t);
-      else if (e.k === 'bass') { b.bass.triggerAttackRelease(hz(e.n), e.len * STEP * .9, t, e.v); b.sub.triggerAttackRelease(hz(e.n < 31 ? e.n + 12 : e.n), e.len * STEP * .85, t, e.v); }
-      else if (e.k === 'pad') { const [key, r] = bank.map[e.p + e.n], L = e.len * STEP; shot(key, b.ch[e.p], t, e.v, r, { loop: true, hold: L + .06, in: Math.min(e.swell, L * .6), out: e.p === 'vln' ? .07 : Math.min(.5, L * .3) }); }
-      else if (e.k === 'chord') { const L = e.len * STEP; shot('chord' + e.c, b.ch.chord, t, e.v, Math.pow(2, e.tr / 12), { loop: true, hold: L + .07, in: Math.min(e.swell, L * .7), out: Math.min(.12, L * .3) }); }
-      else if (e.k === 'horn') { const [key, r] = bank.map['horn' + e.n]; shot(key, b.ch.horn, t, Math.pow(e.v, 1.2), r, { hold: Math.min(1.6 / r, e.len * STEP + .03), in: 0, out: .07 }); }
+      else if (e.k === 'bass') { b.bass.triggerAttackRelease(hz(e.n), len(e) * .9, t, e.v); b.sub.triggerAttackRelease(hz(e.n < 31 ? e.n + 12 : e.n), len(e) * .85, t, e.v); }
+      else if (e.k === 'pad') { const [key, r] = bank.map[e.p + e.n], L = len(e); shot(key, b.ch[e.p], t, e.v, r, { loop: true, hold: L + .06, in: Math.min(e.swell, L * .6), out: e.p === 'vln' ? .07 : Math.min(.5, L * .3) }); }
+      else if (e.k === 'chord') { const L = len(e); shot('chord' + e.c, b.ch.chord, t, e.v, Math.pow(2, e.tr / 12), { loop: true, hold: L + .07, in: Math.min(e.swell, L * .7), out: Math.min(.12, L * .3) }); }
+      else if (e.k === 'horn') { const [key, r] = bank.map['horn' + e.n]; shot(key, b.ch.horn, t, Math.pow(e.v, 1.2), r, { hold: Math.min(1.6 / r, len(e) + .03), in: 0, out: .07 }); }
       else {
         const [key, r] = bank.map[e.k + e.n], v = Math.pow(e.v, 1.2), env = e.k === 'koto' && e.len < 8 ? { hold: 1.1, in: 0, out: .35 } : null;
         const s = shot(key, b.ch[e.k], t + (e.v < .7 ? jit() : 0), v, r * (1 + (Math.random() - .5) * .0016), env);
@@ -623,25 +719,37 @@
       if (!bank) throw new Error('call ready() first');
       if (disposed) return; if (playing) halt(); if (!built) build();
       const tr = T(), sec = SECTIONS.find(s => s.id === (SONGS[where] ? SONGS[where].sections[0].id : where)) || SECTIONS[0];
-      tr.stop(); tr.bpm.value = BPM; tr.swing = 0;
+      tr.stop(); tr.bpm.value = sec.bar > FAN.bar ? W_BPM : BPM; tr.swing = 0;
       // events that share a step are sent together: one timer per step
       const steps = new Map(); for (const s of SECTIONS) for (const e of s.events) (steps.get(e.s) || steps.set(e.s, []).get(e.s)).push(e);
-      ids = [...steps].map(([s, list]) => tr.schedule(t => { if (playing) for (const e of list) perform(e, t + (e.late || 0)); }, `${s} * 16n`.replace(/^(\d+) \* 16n$/, (_, n) => `0:0:${n}`)));
+      ids = [...steps].map(([s, list]) => tr.schedule(t => { if (s === FAN.bar * 16 + 12) { loopTo(SONGS.win.loop, SONGS.win.end); cut(t); } if (playing) for (const e of list) perform(e, t + (e.late || 0)); }, `${s} * 16n`.replace(/^(\d+) \* 16n$/, (_, n) => `0:0:${n}`)));
       // the hand-over: bridge -> bar 0 of the boss, then the boss repeats as usual
-      ids.push(tr.schedule(() => loopTo(0, BRIDGE.bar + BRIDGE.bars), `${BRIDGE.bar}:0:1`), tr.schedule(() => loopTo(SONGS.boss.loop, SONGS.boss.end), '1:0:0'));
-      song = sec.bar >= SONGS.normal.first ? 'normal' : 'boss'; if (sec === BRIDGE) loopTo(0, BRIDGE.bar + BRIDGE.bars); else loopTo(SONGS[song].loop, SONGS[song].end); tr.loop = opt.loop !== false;
+      ids.push(tr.schedule(() => song === 'boss' && loopTo(0, BRIDGE.bar + BRIDGE.bars), `${BRIDGE.bar}:0:1`), tr.schedule(() => song === 'boss' && loopTo(SONGS.boss.loop, SONGS.boss.end), '1:0:0'));
+      // after the fanfare the festival part runs at its own tempo
+      ids.push(tr.schedule(t => tr.bpm.setValueAtTime(W_BPM, t), `${SONGS.win.loop}:0:0`));
+      song = sec.bar >= FAN.bar ? 'win' : sec.bar >= SONGS.normal.first ? 'normal' : 'boss'; if (sec === BRIDGE) loopTo(0, BRIDGE.bar + BRIDGE.bars); else loopTo(SONGS[song].loop, SONGS[song].end); tr.loop = opt.loop !== false;
       const t = at == null ? Tone.now() + .08 : at;
       built.out.gain.cancelScheduledValues(t); built.out.gain.setValueAtTime(level, t);
       for (const w of Object.values(built.wind)) if (!w.on) { w.all.forEach(o => o.start(t)); w.on = true; }
-      playing = true; began = { t, bar: sec.bar }; tr.start(t, `${sec.bar}:0:0`);
+      playing = true; began = { t, bar: sec.bar }; tr.start(t, sec === FAN ? `${sec.bar}:3:0` : `${sec.bar}:0:0`);
     }
-    const loopTo = (a, b) => T().setLoopPoints(`${a}:0:0`, `${b}:0:0`);
+    let turn = 1e9;   // the bar where the repeat turns back
+    const loopTo = (a, b) => { turn = b; T().setLoopPoints(`${a}:0:0`, `${b}:0:0`); };
     // from the ordinary fight into the boss: finish the bar, two bars of bridge, then the boss from its first stroke
     function toBoss() {
-      if (!playing || song === 'boss') return false; const tr = T(), ahead = Tone.now() + .05;
+      if (!playing || song !== 'normal') return false; const tr = T(), ahead = Tone.now() + .05;
       const bar = ahead < began.t + .1 ? began.bar + Math.max(0, ahead - began.t) / BAR : tr.getTicksAtTime(ahead) / tr.PPQ / 4;
       const next = Math.max(SONGS.normal.first + 1, Math.min(SONGS.normal.end, Math.ceil(bar + .02))); song = 'boss'; loopTo(BRIDGE.bar, next); return (next - bar) * BAR;
     }
+    // the moment of victory: the fight is cut on its next beat by the first stroke of the fanfare. Returns the seconds until the fanfare's big stroke
+    function toWin() {
+      if (!playing || song === 'win') return false; const tr = T(), ahead = Tone.now() + .05;
+      const beat = ahead < began.t + .1 ? began.bar * 4 + Math.max(0, ahead - began.t) / STEP / 4 : tr.getTicksAtTime(ahead) / tr.PPQ;
+      const next = Math.min(turn * 4, Math.ceil(beat + .1)); song = 'win';
+      tr.setLoopPoints(`${FAN.bar}:3:0`, `${Math.floor(next / 4)}:${next % 4}:0`); return ahead - Tone.now() + Math.max(0, next - beat) * 4 * STEP + W_ACCENT;
+    }
+    // everything that began before t dies away under the stroke at t; the hall keeps ringing
+    function cut(t) { for (const s of [...live]) if (s.t0 < t - .001) { try { s.fadeOut = .14; s.stop(t); } catch (e) { /* already over */ } } for (const w of Object.values(built.wind)) { w.params.forEach(p => p.cancelScheduledValues(t)); w.amp.setTargetAtTime(0, t, .02); w.airG.setTargetAtTime(0, t, .02); } built.duck.cancelScheduledValues(t); }
     function hush(t) { for (const s of [...live]) { try { s.stop(Math.max(t, s.t0 + .002)); } catch (e) { /* already over */ } } for (const w of Object.values(built.wind)) { w.params.forEach(p => p.cancelScheduledValues(t)); w.amp.setTargetAtTime(0, t, .01); w.airG.setTargetAtTime(0, t, .01); } built.duck.cancelScheduledValues(t); built.duck.setTargetAtTime(1, t, .02); built.bass.triggerRelease(t); built.sub.triggerRelease(t); }
     function halt() { playing = false; const tr = T(); tr.stop(); ids.forEach(i => tr.clear(i)); ids = []; const t = Tone.now(), g0 = built.out.gain; g0.cancelScheduledValues(t); g0.setValueAtTime(level, t); g0.linearRampToValueAtTime(0, t + .03); hush(t + .03); }
     function stop(fade = .4) {
@@ -649,14 +757,14 @@
       const tr = T(); tr.stop(t); ids.forEach(i => tr.clear(i)); ids = []; hush(t + fade);
     }
     return {
-      ready, start, stop, toBoss,
+      ready, start, stop, toBoss, toWin,
       setVolume(v) { level = Math.max(0, Math.min(1, v)); if (built && playing) built.out.gain.rampTo(level, .05); },
       get playing() { return playing; }, get song() { return song; }, get voices() { return live.size; },
       /** seconds into the piece and the section being played */
-      position() { const tr = T(), bar = Math.max(0, tr.getTicksAtTime(Tone.immediate()) / tr.PPQ / 4), i = SECTIONS.findIndex(s => bar < s.bar + s.bars); return { seconds: bar * BAR, bar, section: SECTIONS[i < 0 ? 0 : i].id }; },
+      position() { const tr = T(), bar = Math.max(0, tr.getTicksAtTime(Tone.immediate()) / tr.PPQ / 4), i = SECTIONS.findIndex(s => bar < s.bar + s.bars); return { seconds: bar < SONGS.win.loop ? bar * BAR : SONGS.win.loop * BAR + (bar - SONGS.win.loop) * W_BAR, bar, section: SECTIONS[i < 0 ? 0 : i].id }; },
       dispose() { if (playing) halt(); disposed = true; nodes.forEach(n => n.dispose()); nodes.length = 0; built = null; if (bank) Object.values(bank).forEach(x => x.dispose && x.dispose()); bank = null; },
     };
   }
 
-  root.BattleBGM = { create, BPM, BAR, LOOP_BAR, TOTAL, sections: SONGS.boss.sections, songs: SONGS, bridge: pub(BRIDGE), _score: SECTIONS, _synth: { tutti, violins, cellos, horns, shamisen, koto, KIT, sho, strings, rng } };
+  root.BattleBGM = { create, BPM, BAR, LOOP_BAR, TOTAL, W_BPM, W_BAR, W_ACCENT, sections: SONGS.boss.sections, songs: SONGS, bridge: pub(BRIDGE), _score: SECTIONS, _synth: { tutti, violins, cellos, horns, shamisen, koto, KIT, sho, strings, rng } };
 })(typeof window !== 'undefined' ? window : globalThis);

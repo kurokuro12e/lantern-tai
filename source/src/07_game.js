@@ -137,8 +137,7 @@ class Game {
     const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
     this.result = { xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
-    this.sfx(win ? 'win' : 'lose');
-    Sound.music('calm');
+    if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound
     this.ui && this.ui.showResult(this.result);
   }
 

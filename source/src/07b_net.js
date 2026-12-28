@@ -152,7 +152,7 @@ class MirrorGame extends Game {
     if (s.st === 1 && s.r && this.state === 'play') {
       this.state = 'result'; this.result = s.r;
       for (const h of this.heroes) if (!h.downed) h.anim.setLoop(s.r.win ? 'victory' : null);
-      Sound.play(s.r.win ? 'win' : 'lose'); Sound.music('calm');
+      if (s.r.win) Sound.music('win'); else { Sound.play('lose'); Sound.music('calm'); }
       this.ui && this.ui.showResult(s.r, true);
     }
   }
@@ -162,7 +162,7 @@ class MirrorGame extends Game {
       if (typeof v === 'number') fx.burst(new THREE.Vector3(x, y - 0.4, z), k === 'hurt' ? 0xff5a5a : k === 'heal' ? 0x8dffb5 : k === 'crit' ? 0xffe14a : 0xffffff, 5, 4, 2, 0.35); }
     if (t === 'n') ui && ui.banner(String(e[2]).slice(0, 60), e[3]);
     if (t === 'c') { const a = [...this.byId.values()].find(x => x.netId === e[2]); if (a && ui) ui.cutIn(a); if (a) fx.ring(a.pos, new THREE.Color(a.def.color).getHex(), 0.5, 4, 0.5); }
-    if (t === 's') Sound.play(String(e[2]));
+    if (t === 's' && e[2] !== 'win') Sound.play(String(e[2])); // an older host still sends the win sound; the victory music takes its place
     if (t === 'k') this.shakeV = Math.max(this.shakeV, (e[2] | 0) / 10);
     if (t === 'r') fx.ring({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10, e[8] / 10);
     if (t === 'l') fx.slash({ x: e[2] / 10, z: e[3] / 10 }, e[4] / 100, e[5], e[6] / 10, false, e[7] / 10);

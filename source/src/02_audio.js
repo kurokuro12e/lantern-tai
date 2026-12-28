@@ -1,7 +1,7 @@
 // ===== audio: everything synthesized, original =====
 const Sound = (() => {
   let ctx = null, master = null, sfxBus = null, musicBus = null, bgmBus = null, muted = false;
-  // the two battle tracks (original score, played live with Tone.js on the game's own audio context)
+  // the two battle tracks and the victory music (original score, played live with Tone.js on the game's own audio context)
   let bgm = null, bgmState = 'none', bgmSong = null, want = 'calm', bgmPaused = false;
   const BGM_LEVEL = 0.8, TONE_URL = 'https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js';
   let noiseBuf = null, musicTimer = null, musicStep = 0, musicMode = 'calm', nextNoteTime = 0;
@@ -53,6 +53,11 @@ const Sound = (() => {
         else if (song !== bgmSong || force === 'restart') bgm.start(song);
         bgmSong = song; bgm.setVolume(bgmPaused ? 0 : BGM_LEVEL);
       } catch (e) { /* keep quiet rather than break the game */ }
+    } else if (want === 'win') { // the moment of victory: the fight is cut on its next beat by the fanfare, and the festival part goes on under the result screen
+      if (!live) { if (!force) play('win'); oldMusic('calm'); return; } // the live music has not loaded: the short tune, then the menu music
+      if (bgmSong === 'win') return;
+      oldMusic('off');
+      try { if (force) bgm.start('w_a'); else if (!bgmSong || bgm.toWin() === false) bgm.start('win'); bgmSong = 'win'; bgm.setVolume(bgmPaused ? 0 : BGM_LEVEL); } catch (e) { bgmSong = null; } // force: it finished loading under the result screen, too late for the fanfare
     } else {
       if (live && bgmSong) { try { bgm.stop(0.6); } catch (e) {} bgmSong = null; }
       oldMusic(want);
@@ -104,7 +109,7 @@ const Sound = (() => {
       nextNoteTime += len; musicStep++;
     }
   }
-  // mode: 'calm' (menus), 'battle' (waves), 'boss', 'off'; restart: start the battle track from its beginning
+  // mode: 'calm' (menus), 'battle' (waves), 'boss', 'win' (victory and its result screen), 'off'; restart: start the battle track from its beginning
   function music(mode, restart) {
     want = mode; if (!ctx) return;
     if (restart && bgmSong && (mode === 'battle' || mode === 'boss')) { apply('restart'); return; }
