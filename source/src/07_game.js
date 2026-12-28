@@ -117,7 +117,7 @@ class Game {
     const w = waves[this.waveIdx];
     this.banner(w.title + '\n' + w.sub, w.boss ? 'boss' : 'big');
     this.sfx(w.boss ? 'roar' : 'wave');
-    if (w.boss) { Sound.music('boss'); }
+    if (w.boss) { Sound.music(this.bossKind === 'akebo' ? 'final' : 'boss'); }
     // revive downed heroes between waves
     for (const h of this.heroes) if (h.downed) this.reviveHero(h, 0.35, null);
     for (const s of w.spawns) this.pending.push({ kind: s[0], n: s[1], t: s[2] || 0.6 });

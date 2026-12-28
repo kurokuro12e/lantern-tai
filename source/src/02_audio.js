@@ -43,6 +43,10 @@ const Sound = (() => {
   function apply(force) {
     if (!ctx) return;
     const live = bgmState === 'ready' && bgm;
+    if (want === 'final') { // the dawn god's own track (provisional): fast, heavy, despairing
+      if (live && bgmSong) { try { bgm.stop(0.4); } catch (e) {} bgmSong = null; }
+      oldMusic('final'); return;
+    }
     if (want === 'battle' || want === 'boss') {
       if (!live) { oldMusic(want === 'boss' ? 'boss' : 'calm'); return; }
       oldMusic('off');
@@ -85,7 +89,19 @@ const Sound = (() => {
   const LEAD_CALM = [69, -1, 72, 74, -1, 72, 69, -1, 67, -1, 69, -1, 64, -1, -1, -1];
   const LEAD_BOSS = [69, 72, 76, 72, 74, 72, 69, 67, 69, 72, 77, 76, 74, 72, 71, 69];
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const FINAL_PROG = [[40,[52,55,59]],[36,[48,52,55]],[43,[55,59,62]],[38,[50,54,57]],[40,[52,55,59]],[36,[48,52,55]],[45,[57,60,64]],[47,[59,63,66]]];
+  const FINAL_MEL = [76,0,79,78,76,0,74,71,72,0,76,79,78,0,0,0,76,0,79,83,81,79,78,76,74,76,78,79,76,0,0,0,88,0,86,83,81,0,79,78,76,79,81,83,86,0,0,0,83,81,79,78,76,74,71,74,76,0,76,0,0,0,0,0];
+  function scheduleFinal(step, t) {
+    const bar = Math.floor(step / 16) % 8, s = step % 16, [root, notes] = FINAL_PROG[bar], at = t - ctx.currentTime;
+    tone('sawtooth', mtof(notes[s % 3] + 12), mtof(notes[s % 3] + 12), 0.09, 0.045, at, musicBus); // driving string ostinato
+    if (s % 2 === 0) tone('triangle', mtof(root - 12), mtof(root - 12), 0.16, 0.34, at, musicBus);
+    if (s === 0) for (const n of notes) tone('sine', mtof(n + 12), mtof(n + 12), 1.1, 0.07, at, musicBus); // choir pad
+    if (s % 4 === 0) { const mel = FINAL_MEL[(Math.floor(step / 16) % 16) * 4 + s / 4]; if (mel) { tone('sawtooth', mtof(mel), mtof(mel), 0.3, 0.11, at, musicBus); tone('sine', mtof(mel + 12), mtof(mel + 12), 0.4, 0.04, at, musicBus); } }
+    if (s % 4 === 0 || s === 14) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.18); g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + 0.22); }
+    return 60 / 190 / 4;
+  }
   function scheduleNote(step, t) {
+    if (musicMode === 'final') return scheduleFinal(step, t);
     const bpm = musicMode === 'boss' ? 148 : 118;
     const bar = Math.floor(step / 16) % BASS.length, s = step % 16;
     const root = BASS[bar];

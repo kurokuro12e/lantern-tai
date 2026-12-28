@@ -77,7 +77,7 @@ class MirrorGame extends Game {
     if (this.mission && s.ms) this.mission.apply(s.ms);
     this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
     // the friend's phone follows the host: battle music from the start, the boss track when the boss is out
-    if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music('boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
+    if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music(s.bk === 'akebo' ? 'final' : 'boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
     // what each hero has equipped, so weapons look the same on both phones
     if (Array.isArray(s.pt) && Array.isArray(s.gv)) { this.gear = {}; s.pt.forEach((ki, i) => { const k = KINDS[ki]; if (k && typeof s.gv[i] === 'string') this.gear[k] = s.gv[i].split(',').filter(id => GEAR[id]).slice(0, 2); }); }
     if (typeof s.sg === 'string' && STAGES[s.sg]) this.world.setStage(s.sg);
