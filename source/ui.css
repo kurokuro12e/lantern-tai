@@ -192,7 +192,7 @@ input::placeholder{color:#9c8c74;font-weight:500;letter-spacing:0}
 .setrow{display:grid;grid-template-columns:9.6em minmax(0,1fr) 3.2em;gap:8px;align-items:center;min-height:42px;font-weight:700;font-size:13px}
 .setrow .seg{grid-column:2/4}.setrow b{text-align:right;font-size:13px}.setrow input[type=range]{width:100%;height:30px;accent-color:var(--lamp);touch-action:auto}#ctlPos.dim{display:none}#ctlHelp{font-size:12.5px;margin:4px 0 2px!important}body:has(#ctl.demo) #title{visibility:hidden}
 #ctlDemo{position:fixed;left:18px;max-width:9.5em;line-height:1.4;bottom:calc(188px + var(--sab));z-index:33;font:700 13px var(--body);color:var(--cream);text-shadow:0 1px 4px #000;pointer-events:none}
-#ctlSet{z-index:32;background:rgba(7,4,12,.35);align-items:start}#ctl.demo{z-index:33;pointer-events:auto}
+#ctlSet{z-index:34;background:rgba(7,4,12,.35);align-items:start;pointer-events:none}#ctlSet .box{pointer-events:auto}#ctl.demo{z-index:33;pointer-events:auto}
 /* room */
 #online.lobby .box{display:flex;flex-direction:column;width:min(900px,100%);overflow:hidden;padding:14px 14px 0}#online.lobby .box>h2,#online.lobby .box>.btns{display:none}
 #onLobby{min-height:0;overflow:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:9px}#onLobby>*{flex:none}
