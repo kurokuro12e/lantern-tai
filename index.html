@@ -11177,7 +11177,8 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       ev.push([k * 1.5, () => { a.pos.x = clamp(x, -14, 14); a.pos.z = k % 2 ? 15 : -15; a.faceTo({ x: a.pos.x, z: -a.pos.z }); a.anim.setLoop('windup');
         a.tele = [g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: a.facing, len: 32, w: 4.6, delay: 0.85 * sp, hurts: 0, layer: k, color: [0x0066ff, 0xffcc00, 0xff0044][k] || 0xff0044, alpha: 0.5,
           onFire: tl => { g.teleHit(tl, a, 1.35, { knock: 13 }); g.shake(0.55); g.sfx('heavy'); } })]; }]);
-      ev.push([k * 1.5 + 0.85 * sp, () => { a.anim.setLoop(null); a.anim.play('charge'); a.vx = Math.sin(a.facing) * 30; a.vz = Math.cos(a.facing) * 30; a.tele = null; }]);
+      ev.push([k * 1.5 + 0.85 * sp, () => { a.anim.setLoop(null); a.anim.play('charge'); a.dashing = true; a.vx = Math.sin(a.facing) * 34; a.vz = Math.cos(a.facing) * 34; a.tele = null; g.shake(0.35); g.sfx('roar'); }]);
+      ev.push([k * 1.5 + 0.85 * sp + 0.95, () => { a.dashing = false; a.vx *= 0.15; a.vz *= 0.15; }]);
     });
     a.act(null, 3 * 1.5 + 0.6, ev);
   }
@@ -14515,7 +14516,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '9a733f19ec', BUILD_AT = 1798458194363; // filled in by build.mjs
+const BUILD = '8d80a29965', BUILD_AT = 1798458217705; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
