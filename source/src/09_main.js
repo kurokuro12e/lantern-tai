@@ -91,6 +91,7 @@ class App {
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
     this.friends = new Friends(this);
+    this.pwa = new HomeApp(this);
     this.onResize(); addEventListener('resize', () => this.onResize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.paused && !this.online.active) this.pause(true); });
     this.last = performance.now();
@@ -106,7 +107,7 @@ class App {
     this.ui.markAcct(); this.ui.markBoss();
     this.toTitle();
     const invited = STANDALONE && /[?&]room=\d{4}/.test(location.search);
-    if (!invited) this.ui.openAcct();
+    if (!invited) { if (this.pwa.wantsMove()) this.pwa.openMove(); else this.ui.openAcct(); }
     // listen for friends' invites while the game is open; a friend link (?friend=CODE) adds that friend
     if (this.friends.available()) {
       this.friends.listen();
@@ -163,7 +164,7 @@ class App {
   toTitle() {
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'title'; this.paused = false; Sound.pauseMusic(false); Sound.music('calm');
-    this.menuScene(); this.ui.show('title');
+    this.menuScene(); this.ui.show('title'); this.pwa.check();
     $('boot').classList.add('hide');
   }
   toSelect() {
@@ -316,7 +317,7 @@ class App {
 // a .glb by name: embedded in the one-file page, or fetched next to it
 const glbBuf = async k => {
   if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-  const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
+  const r = await fetch('models/' + k + '.glb' + (GLB_VER[k] ? '?v=' + GLB_VER[k] : '')); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
 };
 let texLoader = null; const texPending = {};
 async function getTexLoader() {
@@ -391,7 +392,7 @@ try {
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});
-  setTimeout(() => loadBodies(app), 50);
+  setTimeout(() => loadBodies(app).then(() => app.pwa.keepFiles()), 50);
 } catch (err) {
   const b = document.getElementById('boot');
   b.classList.remove('hide');

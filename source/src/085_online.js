@@ -146,7 +146,7 @@ class Online {
   shareLink() {
     const url = this.inviteUrl();
     const done = t => { $('onShareMsg').textContent = t; };
-    if (navigator.share) navigator.share({ title: 'ランタン隊', text: 'ランタン隊でいっしょに遊ぼう', url }).then(() => done('送りました'), () => {});
+    if (navigator.share) navigator.share({ title: 'ランタン隊', text: `ランタン隊でいっしょに遊ぼう（ルームコード ${this.code}）`, url }).then(() => done('送りました'), () => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => done('リンクをコピーしました'), () => done(url));
     else done(url);
   }

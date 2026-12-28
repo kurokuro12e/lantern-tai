@@ -8,6 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ランタン隊">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;dispatchEvent(new Event('lantern-bip'))})</script>
 <style>
 :root{color-scheme:dark;--night:#141a33;--washi:#efe4c9;--washi2:#e4d5b2;--ink:#1c1712;--shu:#c8361e;--shu2:#8e2412;--gold:#d9b44a;--wood:#5e3a20;--wood2:#4a2c17;--cream:#f6ead0;
 --brush:"Yuji Syuku","Zen Antique",serif;--body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
@@ -103,6 +111,9 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .acctbtn{position:absolute;right:calc(12px + var(--sar));top:calc(10px + var(--sat));display:flex;align-items:center;gap:6px;padding:4px 12px 3px;border-radius:2px;
 background:var(--washi) var(--paper);color:var(--ink);border:2px solid #2a1c12;box-shadow:0 3px 0 #2a1c12;z-index:2}
 .acctbtn span{font:700 11px var(--body);opacity:.7}.acctbtn b{font:400 18px var(--brush);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acctbtn small{font:700 11px var(--body);color:var(--shu2)}
+.crests.six .crest{width:62px}
+@media (max-width:430px) and (orientation:portrait){.crests.six{gap:2px}.crests.six .crest{width:min(57px,calc((100vw - 40px)/6))}.crests.six .crest i{width:42px;height:42px;font-size:19px}}
+.updbtn{right:auto;left:calc(12px + var(--sal))}.updbtn b{font-size:15px}
 .acctlist{display:grid;gap:6px}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:stretch}
 .arow .apick{text-align:left;padding:6px 10px;border:2px solid rgba(28,23,18,.5);border-radius:2px;color:var(--ink);background:rgba(255,255,255,.25)}
@@ -458,11 +469,12 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
 
 <div id="title" class="screen hide">
   <button class="acctbtn" id="acctBtn"><span>記録</span><b id="acctName0">プレイヤー1</b><small>きりかえ</small></button>
+  <button class="acctbtn updbtn hide" id="updBtn"><b>新しい版があります</b><small>更新</small></button>
   <div class="logo"><div><h1>ランタン隊</h1><p>夜の町、あやかし退治</p></div><span class="seal">夜廻り</span></div>
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
-    <div class="crests"><button class="crest" id="friendBtn"><i>友</i>フレンド</button><button class="crest" id="craftBtn"><i>工</i>工房</button><button class="crest" id="howBtn"><i>？</i>あそびかた</button><button class="crest" id="ctlBtn"><i>操</i>操作設定</button><button class="crest" id="fsBtn"><i>全</i>全画面</button></div>
+    <div class="crests"><button class="crest" id="friendBtn"><i>友</i>フレンド</button><button class="crest" id="craftBtn"><i>工</i>工房</button><button class="crest" id="howBtn"><i>？</i>あそびかた</button><button class="crest" id="ctlBtn"><i>操</i>操作設定</button><button class="crest" id="fsBtn"><i>全</i>全画面</button><button class="crest hide" id="appBtn"><i>置</i>アプリ化</button></div>
     <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
   </div>
 </div>
@@ -607,6 +619,34 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
   <div class="bkrow"><button class="ghost" id="acctExport">記録を書き出す</button><button class="ghost" id="acctImportOpen">コードから読みこむ</button></div>
   <div id="acctBk" class="hide"><p class="note" id="acctBkNote" style="text-align:left;margin:6px 0 4px"></p><textarea id="acctCode" rows="3" spellcheck="false" aria-label="記録コード"></textarea>
     <div class="bkrow"><button class="ghost" id="acctCopy">コピー</button><button class="ghost hide" id="acctImport">読みこむ</button></div></div>
+</div></div>
+
+<div id="appGet" class="modal hide"><div class="box">
+  <h2>ホーム画面に置く</h2>
+  <div id="agIos" class="hide">
+    <div class="how">
+      <span class="k">1</span><div><button class="ghost" id="agCopy">記録をコピー</button><p class="note" id="agMsg" style="text-align:left;margin:4px 0 0">レベルや装備をアプリに持っていくための準備です。</p></div>
+      <span class="k">2</span><p>Safariの共有ボタン（四角に上向きの矢印）から「ホーム画面に追加」を選び、「追加」を押します。共有ボタンが見えないときは「…」の中にあります。</p>
+      <span class="k">3</span><p>ホーム画面にできた「ランタン隊」を開き、「記録を貼りつける」を押します。</p>
+    </div>
+    <textarea id="agCode" class="hide" rows="3" readonly aria-label="引き継ぎ用の記録"></textarea>
+    <p class="note" style="text-align:left;margin-top:10px">「ホーム画面に追加」が見つからないときは、Safariのマークか「ブラウザで開く」を押して、Safariで開き直してください。コピーした記録はそのまま使えます。</p>
+    <p class="note" style="text-align:left">アプリの記録は、Safariとは別に保存されます。移したあとは、アプリのほうで遊んでください。ここの記録は消えずに残ります。</p>
+  </div>
+  <div id="agOther" class="hide">
+    <div class="how"><span class="k">1</span><p id="agOtherTx"></p><span class="k">2</span><p>ホーム画面にできた「ランタン隊」から開きます。同じブラウザで遊んでいた記録は、そのまま使えます。</p></div>
+    <div class="btns hide" id="agInstRow"><button class="big" id="agInst">追加する</button></div>
+  </div>
+  <div class="btns"><button class="ghost" id="agClose">とじる</button></div>
+</div></div>
+
+<div id="move" class="modal hide"><div class="box" style="text-align:center">
+  <h2>前の記録を引き継ぐ</h2>
+  <p class="note" style="text-align:left">いつものページで「アプリ化」の「記録をコピー」を押してあれば、ここで貼りつけるだけです。</p>
+  <div class="btns"><button class="big" id="mvPaste">記録を貼りつける</button></div>
+  <p class="note" id="mvMsg">「ペースト」と出たら、それも押してください。</p>
+  <div id="mvHand" class="hide"><textarea id="mvCode" rows="3" spellcheck="false" aria-label="コピーした記録"></textarea><div class="bkrow"><button class="ghost" id="mvRead">読みこむ</button></div></div>
+  <div class="btns"><button class="ghost" id="mvSkip">はじめから遊ぶ</button></div>
 </div></div>
 
 <div id="bossSel" class="modal hide"><div class="box wide">
@@ -6537,7 +6577,7 @@ var MeshoptDecoder = (function() {
 
 return { GLTFLoader, MeshoptDecoder };
 })();
-const GLB_KINDS = ["donbee","fox","hisame","kappa","lantern","oni","tengu"];
+const GLB_KINDS = ["donbee","fox","hisame","kappa","lantern","oni","tengu"], GLB_VER = {"donbee":"23713fbdf0","fox":"8235caacba","hisame":"aa1a54d867","kappa":"bda6f03d40","lantern":"eb41b0b10a","oni":"7f5a78e581","tengu":"73886f12eb"};
 // ===== util =====
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -11166,7 +11206,7 @@ class Online {
   shareLink() {
     const url = this.inviteUrl();
     const done = t => { $('onShareMsg').textContent = t; };
-    if (navigator.share) navigator.share({ title: 'ランタン隊', text: 'ランタン隊でいっしょに遊ぼう', url }).then(() => done('送りました'), () => {});
+    if (navigator.share) navigator.share({ title: 'ランタン隊', text: `ランタン隊でいっしょに遊ぼう（ルームコード ${this.code}）`, url }).then(() => done('送りました'), () => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => done('リンクをコピーしました'), () => done(url));
     else done(url);
   }
@@ -11377,12 +11417,111 @@ class Friends {
   }
 }
 
+// ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
+// Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
+const BUILD = 'e2905129c4', BUILD_AT = 1798424740990; // filled in by build.mjs
+class HomeApp {
+  constructor(app) {
+    this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
+    if (!this.on) return;
+    this.bind(); this.worker();
+    $('appBtn').classList.toggle('hide', HomeApp.installed()); $('appBtn').parentNode.classList.toggle('six', !HomeApp.installed() && !$('fsBtn').classList.contains('hide'));
+    // an app opened from the home screen can stay in memory for days, so it looks for an update whenever it comes back
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.hiddenAt = Date.now(); return; }
+      this.fit(); this.check(Date.now() - this.hiddenAt > 20000); });
+    for (const ev of ['orientationchange', 'pageshow']) addEventListener(ev, () => this.fit());
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.fit(true));
+    this.w = innerWidth; this.h = innerHeight; addEventListener('resize', () => { this.w = innerWidth; this.h = innerHeight; });
+  }
+  static installed() {
+    if (!STANDALONE) return false; if (navigator.standalone === true) return true;
+    const mm = q => !!(window.matchMedia && window.matchMedia(q).matches);
+    return mm('(display-mode: standalone)') || (mm('(display-mode: fullscreen)') && !document.fullscreenElement);
+  }
+  // iPhone and iPad (an iPad calls itself a Mac)
+  static ios() { const n = navigator; return /iPhone|iPad|iPod/.test(n.userAgent || '') || (/Macintosh/.test(n.userAgent || '') && n.maxTouchPoints > 1); }
+  // some iPhones report the old size for a moment after a turn or a return: look again and tell the game if it changed
+  fit(once) { const go = () => { if (innerWidth !== this.w || innerHeight !== this.h) dispatchEvent(new Event('resize')); }; go(); if (!once) for (const t of [120, 500, 1200]) setTimeout(go, t); }
+
+  // ---------- adding it to the home screen ----------
+  bind() {
+    const tap = (id, fn) => $(id).addEventListener('click', e => { Sound.resume(); Sound.play('ui'); fn(e); });
+    tap('appBtn', () => this.openGet());
+    tap('agClose', () => $('appGet').classList.add('hide'));
+    tap('agCopy', () => this.copy());
+    tap('agInst', () => { const b = window.__bip; if (!b) return; window.__bip = null; b.prompt(); b.userChoice.then(c => { if (c && c.outcome === 'accepted') $('appGet').classList.add('hide'); this.other(); }, () => this.other()); });
+    addEventListener('lantern-bip', () => this.other());
+    tap('mvPaste', () => this.paste());
+    tap('mvRead', () => this.take($('mvCode').value));
+    tap('mvSkip', () => { store.set('moved', 'skip'); $('move').classList.add('hide'); this.app.ui.openAcct(); });
+    tap('updBtn', () => this.update());
+  }
+  openGet() {
+    const ios = HomeApp.ios(); $('agIos').classList.toggle('hide', !ios); $('agOther').classList.toggle('hide', ios);
+    $('agCode').classList.add('hide'); if (!ios) this.other(); $('appGet').classList.remove('hide');
+  }
+  other() { const can = !!window.__bip; $('agInstRow').classList.toggle('hide', !can);
+    $('agOtherTx').textContent = can ? '下の「追加する」を押します。' : 'ブラウザのメニュー（︙）から「ホーム画面に追加」または「アプリをインストール」を選びます。'; }
+  copy() {
+    const say = t => { $('agMsg').textContent = t; };
+    if (!Accounts.list().some(a => Accounts.hasProgress(a.id))) { say('この画面には、まだレベルや装備の記録がありません。いつも遊んでいる画面で開いて、そこで押してください。はじめて遊ぶときは、2へ進んでください。'); return; }
+    const c = Accounts.exportAll(), n = Accounts.list().filter(a => Accounts.hasProgress(a.id)).length;
+    const hand = () => { const t = $('agCode'); t.value = c; t.classList.remove('hide'); t.focus(); t.setSelectionRange(0, c.length); say('自動でコピーできませんでした。下の文字を長押しして、全部選んでコピーしてください。'); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { hand(); return; }
+    navigator.clipboard.writeText(c).then(() => say(`${n > 1 ? n + '人分の' : ''}記録をコピーしました。アプリに貼りつけるまで、ほかのものをコピーしないでください。`), hand);
+  }
+
+  // ---------- the first start of the app: bring the records over ----------
+  wantsMove() { return this.on && HomeApp.installed() && HomeApp.ios() && !store.get('moved', null) && !Accounts.list().some(a => Accounts.hasProgress(a.id)); }
+  openMove() { $('mvHand').classList.add('hide'); $('move').classList.remove('hide'); }
+  paste() {
+    const hand = t => { $('mvMsg').textContent = t; $('mvHand').classList.remove('hide'); };
+    if (!navigator.clipboard || !navigator.clipboard.readText) { hand('下のわくを長押しして「ペースト」を選び、「読みこむ」を押してください。'); return; }
+    navigator.clipboard.readText().then(t => this.take(t), () => hand('貼りつけできませんでした。もう一度押すか、下のわくを長押しして「ペースト」を選び、「読みこむ」を押してください。'));
+  }
+  take(text) {
+    const r = /LTN(ALL)?1:/.test(text || '') ? Accounts.importCode(text) : { err: 'コピーした記録が見つかりませんでした。いつものページで「アプリ化」の「記録をコピー」を押してから、もう一度押してください。' }; if (r.err) { $('mvMsg').textContent = r.err; $('mvHand').classList.remove('hide'); return; }
+    this.moved(); $('move').classList.add('hide'); this.app.ui.openAcct(); $('acctMsg').textContent = '記録を引き継ぎました。名前をタップすると、続きから遊べます。';
+  }
+  moved() { store.set('moved', 1); const ui = this.app.ui; ui.cs = Object.assign({}, ui.cs, store.get('ctl', {})); ui.applyCtl(); this.app.setMuted(!!store.get('muted', false)); this.app.loadAccount(); }
+
+  // ---------- updates and kept files ----------
+  worker() {
+    const sw = navigator.serviceWorker; if (!sw || !/^https?:$/.test(location.protocol)) return;
+    sw.register('sw.js', { updateViaCache: 'none' }).then(r => { this.reg = r; }, () => {});
+  }
+  // the first visit reads its files before the worker is in charge: name them, so the second visit finds them kept
+  keepFiles() {
+    const sw = navigator.serviceWorker; if (!this.on || !sw || !sw.ready || !window.performance || !performance.getEntriesByType) return;
+    sw.ready.then(r => { const send = () => { const l = performance.getEntriesByType('resource').map(e => e.name); r.active && r.active.postMessage({ keep: [...new Set(l)] }); }; send(); setTimeout(send, 15000); }, () => {});
+  }
+  idle() {
+    if (this.app.mode !== 'title' || this.app.online.named) return false;
+    for (const m of document.querySelectorAll('.modal:not(.hide)')) if (m.id !== 'acct' || this.app.ui.acctEdit || $('acctNew').value || !$('acctBk').classList.contains('hide')) return false;
+    return true;
+  }
+  // is there a newer version on the server? With auto, a page resting on the title screen simply opens it
+  check(auto) {
+    if (!this.on || !BUILD || this.checking) return; if (!auto && Date.now() - this.lastCheck < 60000) { this.mark(); return; }
+    this.checking = true; this.lastCheck = Date.now();
+    fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(o => {
+      if (o && typeof o.v === 'string' && o.v !== BUILD && o.t > BUILD_AT) { this.newer = o.v; let tried = null; try { tried = sessionStorage.getItem('lantern_upd'); } catch (e) {}
+        if (auto && this.idle() && tried !== o.v) { this.update(); return; } }
+      this.mark();
+    }).catch(() => {}).then(() => { this.checking = false; });
+  }
+  mark() { $('updBtn').classList.toggle('hide', !this.newer); }
+  // open the page again without a room code in the address, so an old room is not entered a second time
+  update() { try { sessionStorage.setItem('lantern_upd', this.newer || ''); } catch (e) {} this.reg && this.reg.update().catch(() => {}); if (location.search || location.hash) location.replace(location.pathname); else location.reload(); }
+}
+
 // ===== browser UI: HUD, touch controls, menus =====
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
 const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission'];
 const SAVE_VER = 3;
+const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
   const o = Object.assign({}, a);
@@ -11433,11 +11572,9 @@ const Accounts = {
   // a text code with everything in one record, to keep somewhere safe or move to another phone
   exportCode(id) { const a = this.list().find(x => x.id === id); const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, name: a ? a.name : '', data: this.read(id) });
     return 'LTN1:' + btoa(unescape(encodeURIComponent(json))); },
-  importCode(code) {
-    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
-    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
-    if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
-    const d = {}; // keep only known, well-formed parts
+  // keep only known, well-formed parts of a record that came from a code
+  clean(src) {
+    const o = { data: src && typeof src === 'object' ? src : {} }, d = {};
     if (o.data.xp && typeof o.data.xp === 'object') { d.xp = {}; for (const k of HERO_ORDER) if (+o.data.xp[k] > 0) d.xp[k] = Math.min(1e6, +o.data.xp[k] | 0); }
     if (o.data.mats && typeof o.data.mats === 'object') { d.mats = {}; for (const k of MAT_ORDER) if (+o.data.mats[k] > 0) d.mats[k] = Math.min(9999, +o.data.mats[k] | 0); }
     if (Array.isArray(o.data.items)) d.items = o.data.items.filter(id => GEAR[id]);
@@ -11446,6 +11583,46 @@ const Accounts = {
     if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
     if (BOSSES[o.data.boss]) d.boss = o.data.boss;
     if (Array.isArray(o.data.friends)) d.friends = o.data.friends.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)).slice(0, 30).map(f => ({ code: f.code, name: cleanName(f.name) || 'フレンド' }));
+    return d;
+  },
+  // everything on this phone in one code (every record under its own name, friend codes and settings), to move into the
+  // home-screen app: an iPhone keeps that app's storage apart from Safari's
+  hasProgress(id) { const o = this.read(id), any = v => !!v && Object.values(v).some(x => x > 0); return any(o.xp) || any(o.mats) || !!(o.items && o.items.length) || !!(o.friends && o.friends.length); },
+  exportAll() {
+    const set = {}; for (const k of MOVE_SET) { const v = store.get(k, undefined); if (v !== undefined) set[k] = v; }
+    const l = this.list().filter(a => this.hasProgress(a.id) || a.id === store.acct);
+    const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, all: l.map(a => ({ name: a.name, data: this.read(a.id) })), cur: l.findIndex(a => a.id === store.acct), set });
+    return 'LTNALL1:' + btoa(unescape(encodeURIComponent(json)));
+  },
+  // adds the records of a move code. Nothing already here is changed, except that a phone with no progress at all
+  // gives up its one empty starting record and takes over the settings
+  importAll(code) {
+    const m = /LTNALL1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: '記録が見つかりませんでした。いつものページで「記録をコピー」を押してから、もう一度ためしてください。' };
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: '記録を読めませんでした。いつものページで「記録をコピー」を押し直してください。' }; }
+    if (!o || o.app !== 'lantern' || !Array.isArray(o.all) || !o.all.length) return { err: 'ランタン隊の記録ではありません。' };
+    const old = this.list(), fresh = !old.some(a => this.hasProgress(a.id)), blank = fresh ? old.filter(a => a.name === 'プレイヤー' + a.id) : [];
+    const all = o.all.slice(0, 8); if (old.length - blank.length + all.length > 8) return { err: '記録は8つまでです。使わない記録を消してから、もう一度読みこんでください。' };
+    const names = old.filter(a => !blank.includes(a)).map(a => a.name);
+    const ids = all.map(r => { const src = r && r.data || {}, d = this.clean(src);
+      if (/^[A-Z2-9]{6}$/.test(src.fcode || '') && fresh) d.fcode = src.fcode; // the same person goes on: friends keep finding them
+      if (MISSIONS[src.mission]) d.mission = src.mission;
+      let name = cleanName(r && r.name) || 'プレイヤー'; if (names.includes(name)) name = name.slice(0, 7) + '(写)';
+      const id = this.create(name); this.write(id, d); return id; });
+    // check what was written before the empty starting record is let go
+    if (!ids.every((id, i) => JSON.stringify(this.read(id).xp || {}) === JSON.stringify(this.clean(all[i] && all[i].data).xp || {}))) return { err: '記録を保存できませんでした。スマホの空き容量を確かめてください。' };
+    if (fresh) { for (const a of blank) this.remove(a.id);
+      this.use(ids[Number.isInteger(o.cur) && ids[o.cur] !== undefined ? o.cur : 0]);
+      if (o.set && typeof o.set === 'object') { if (typeof o.set.muted === 'boolean') store.set('muted', o.set.muted); if (o.set.howto) store.set('howto', 1);
+        const c = o.set.ctl, n = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+        if (c && (c.mode === 'float' || c.mode === 'fixed') && n(c.size, 0.7, 1.5) && n(c.x, 60, 260) && n(c.y, 80, 300) && n(c.btn, 0.75, 1.3)) store.set('ctl', { mode: c.mode, size: c.size, x: c.x, y: c.y, btn: c.btn }); } }
+    return { ids, fresh };
+  },
+  importCode(code) {
+    if (/LTNALL1:/.test(String(code || ''))) return this.importAll(code);
+    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
+    if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
+    const d = this.clean(o.data);
     if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
     const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
@@ -11690,7 +11867,7 @@ class UI {
     tap('acctImportOpen', () => { $('acctBk').classList.remove('hide'); $('acctImport').classList.remove('hide'); $('acctCopy').classList.add('hide'); $('acctCode').value = '';
       $('acctBkNote').textContent = '書き出した記録コードを貼って「読みこむ」を押すと、新しい名前の記録として追加されます。'; $('acctCode').focus(); });
     tap('acctImport', () => { const r = Accounts.importCode($('acctCode').value); if (r.err) { $('acctBkNote').textContent = r.err; return; }
-      $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
+      if (r.fresh) A.pwa.moved(); $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
     tap('acctMake', () => { const v = $('acctNew').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください（10文字まで）。'; return; }
       if (Accounts.list().length >= 8) { $('acctMsg').textContent = '記録は8つまでです。使わない記録を消してください。'; return; }
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
@@ -11716,7 +11893,7 @@ class UI {
     tap('change', () => { if (A.online.active && A.online.role === 'host') A.online.backToLobby(); else A.toSelect(); });
     tap('muteBtn', () => A.setMuted(!Sound.muted));
     const fs = $('fsBtn');
-    if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) fs.classList.add('hide');
+    if ((!document.fullscreenEnabled && !document.webkitFullscreenEnabled) || HomeApp.installed()) fs.classList.add('hide');
     fs.addEventListener('click', () => {
       const el = document.documentElement;
       try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); r && r.catch && r.catch(() => {}); } catch (e) {}
@@ -12089,6 +12266,7 @@ class App {
     this.menuT = 0; this.frameTimes = []; this.lowQ = 0;
     this.online = new Online(this);
     this.friends = new Friends(this);
+    this.pwa = new HomeApp(this);
     this.onResize(); addEventListener('resize', () => this.onResize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.paused && !this.online.active) this.pause(true); });
     this.last = performance.now();
@@ -12104,7 +12282,7 @@ class App {
     this.ui.markAcct(); this.ui.markBoss();
     this.toTitle();
     const invited = STANDALONE && /[?&]room=\d{4}/.test(location.search);
-    if (!invited) this.ui.openAcct();
+    if (!invited) { if (this.pwa.wantsMove()) this.pwa.openMove(); else this.ui.openAcct(); }
     // listen for friends' invites while the game is open; a friend link (?friend=CODE) adds that friend
     if (this.friends.available()) {
       this.friends.listen();
@@ -12161,7 +12339,7 @@ class App {
   toTitle() {
     if (this.game !== this.local) { this.mirror && this.mirror.reset(); this.game = this.local; }
     this.mode = 'title'; this.paused = false; Sound.pauseMusic(false); Sound.music('calm');
-    this.menuScene(); this.ui.show('title');
+    this.menuScene(); this.ui.show('title'); this.pwa.check();
     $('boot').classList.add('hide');
   }
   toSelect() {
@@ -12314,7 +12492,7 @@ class App {
 // a .glb by name: embedded in the one-file page, or fetched next to it
 const glbBuf = async k => {
   if (window.__GLB && window.__GLB[k]) { const b = atob(window.__GLB[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-  const r = await fetch('models/' + k + '.glb'); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
+  const r = await fetch('models/' + k + '.glb' + (GLB_VER[k] ? '?v=' + GLB_VER[k] : '')); if (!r.ok) throw new Error('missing ' + k); return r.arrayBuffer();
 };
 let texLoader = null; const texPending = {};
 async function getTexLoader() {
@@ -12389,7 +12567,7 @@ try {
   const h = window.claude?.hot;
   let booted = false; const go = d => { if (booted) return; booted = true; app.restore(d || {}); };
   if (h && h.ready) { h.ready(go); setTimeout(() => go(h.data ?? {}), 2500); } else go(h?.data ?? {});
-  setTimeout(() => loadBodies(app), 50);
+  setTimeout(() => loadBodies(app).then(() => app.pwa.keepFiles()), 50);
 } catch (err) {
   const b = document.getElementById('boot');
   b.classList.remove('hide');

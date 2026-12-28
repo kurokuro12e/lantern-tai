@@ -1,0 +1,20 @@
+{
+  "id": "/lantern-tai/",
+  "name": "ランタン隊",
+  "short_name": "ランタン隊",
+  "description": "夜の町、あやかし退治。四人一組で町を守る協力アクション。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#141a33",
+  "theme_color": "#141a33",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

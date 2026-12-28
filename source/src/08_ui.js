@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 // so several people can share one phone; each phone in two-player keeps its own.
 const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission'];
 const SAVE_VER = 3;
+const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
   const o = Object.assign({}, a);
@@ -54,11 +55,9 @@ const Accounts = {
   // a text code with everything in one record, to keep somewhere safe or move to another phone
   exportCode(id) { const a = this.list().find(x => x.id === id); const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, name: a ? a.name : '', data: this.read(id) });
     return 'LTN1:' + btoa(unescape(encodeURIComponent(json))); },
-  importCode(code) {
-    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
-    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
-    if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
-    const d = {}; // keep only known, well-formed parts
+  // keep only known, well-formed parts of a record that came from a code
+  clean(src) {
+    const o = { data: src && typeof src === 'object' ? src : {} }, d = {};
     if (o.data.xp && typeof o.data.xp === 'object') { d.xp = {}; for (const k of HERO_ORDER) if (+o.data.xp[k] > 0) d.xp[k] = Math.min(1e6, +o.data.xp[k] | 0); }
     if (o.data.mats && typeof o.data.mats === 'object') { d.mats = {}; for (const k of MAT_ORDER) if (+o.data.mats[k] > 0) d.mats[k] = Math.min(9999, +o.data.mats[k] | 0); }
     if (Array.isArray(o.data.items)) d.items = o.data.items.filter(id => GEAR[id]);
@@ -67,6 +66,46 @@ const Accounts = {
     if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
     if (BOSSES[o.data.boss]) d.boss = o.data.boss;
     if (Array.isArray(o.data.friends)) d.friends = o.data.friends.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)).slice(0, 30).map(f => ({ code: f.code, name: cleanName(f.name) || 'フレンド' }));
+    return d;
+  },
+  // everything on this phone in one code (every record under its own name, friend codes and settings), to move into the
+  // home-screen app: an iPhone keeps that app's storage apart from Safari's
+  hasProgress(id) { const o = this.read(id), any = v => !!v && Object.values(v).some(x => x > 0); return any(o.xp) || any(o.mats) || !!(o.items && o.items.length) || !!(o.friends && o.friends.length); },
+  exportAll() {
+    const set = {}; for (const k of MOVE_SET) { const v = store.get(k, undefined); if (v !== undefined) set[k] = v; }
+    const l = this.list().filter(a => this.hasProgress(a.id) || a.id === store.acct);
+    const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, all: l.map(a => ({ name: a.name, data: this.read(a.id) })), cur: l.findIndex(a => a.id === store.acct), set });
+    return 'LTNALL1:' + btoa(unescape(encodeURIComponent(json)));
+  },
+  // adds the records of a move code. Nothing already here is changed, except that a phone with no progress at all
+  // gives up its one empty starting record and takes over the settings
+  importAll(code) {
+    const m = /LTNALL1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: '記録が見つかりませんでした。いつものページで「記録をコピー」を押してから、もう一度ためしてください。' };
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: '記録を読めませんでした。いつものページで「記録をコピー」を押し直してください。' }; }
+    if (!o || o.app !== 'lantern' || !Array.isArray(o.all) || !o.all.length) return { err: 'ランタン隊の記録ではありません。' };
+    const old = this.list(), fresh = !old.some(a => this.hasProgress(a.id)), blank = fresh ? old.filter(a => a.name === 'プレイヤー' + a.id) : [];
+    const all = o.all.slice(0, 8); if (old.length - blank.length + all.length > 8) return { err: '記録は8つまでです。使わない記録を消してから、もう一度読みこんでください。' };
+    const names = old.filter(a => !blank.includes(a)).map(a => a.name);
+    const ids = all.map(r => { const src = r && r.data || {}, d = this.clean(src);
+      if (/^[A-Z2-9]{6}$/.test(src.fcode || '') && fresh) d.fcode = src.fcode; // the same person goes on: friends keep finding them
+      if (MISSIONS[src.mission]) d.mission = src.mission;
+      let name = cleanName(r && r.name) || 'プレイヤー'; if (names.includes(name)) name = name.slice(0, 7) + '(写)';
+      const id = this.create(name); this.write(id, d); return id; });
+    // check what was written before the empty starting record is let go
+    if (!ids.every((id, i) => JSON.stringify(this.read(id).xp || {}) === JSON.stringify(this.clean(all[i] && all[i].data).xp || {}))) return { err: '記録を保存できませんでした。スマホの空き容量を確かめてください。' };
+    if (fresh) { for (const a of blank) this.remove(a.id);
+      this.use(ids[Number.isInteger(o.cur) && ids[o.cur] !== undefined ? o.cur : 0]);
+      if (o.set && typeof o.set === 'object') { if (typeof o.set.muted === 'boolean') store.set('muted', o.set.muted); if (o.set.howto) store.set('howto', 1);
+        const c = o.set.ctl, n = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+        if (c && (c.mode === 'float' || c.mode === 'fixed') && n(c.size, 0.7, 1.5) && n(c.x, 60, 260) && n(c.y, 80, 300) && n(c.btn, 0.75, 1.3)) store.set('ctl', { mode: c.mode, size: c.size, x: c.x, y: c.y, btn: c.btn }); } }
+    return { ids, fresh };
+  },
+  importCode(code) {
+    if (/LTNALL1:/.test(String(code || ''))) return this.importAll(code);
+    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
+    if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
+    const d = this.clean(o.data);
     if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
     const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
@@ -311,7 +350,7 @@ class UI {
     tap('acctImportOpen', () => { $('acctBk').classList.remove('hide'); $('acctImport').classList.remove('hide'); $('acctCopy').classList.add('hide'); $('acctCode').value = '';
       $('acctBkNote').textContent = '書き出した記録コードを貼って「読みこむ」を押すと、新しい名前の記録として追加されます。'; $('acctCode').focus(); });
     tap('acctImport', () => { const r = Accounts.importCode($('acctCode').value); if (r.err) { $('acctBkNote').textContent = r.err; return; }
-      $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
+      if (r.fresh) A.pwa.moved(); $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
     tap('acctMake', () => { const v = $('acctNew').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください（10文字まで）。'; return; }
       if (Accounts.list().length >= 8) { $('acctMsg').textContent = '記録は8つまでです。使わない記録を消してください。'; return; }
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
@@ -337,7 +376,7 @@ class UI {
     tap('change', () => { if (A.online.active && A.online.role === 'host') A.online.backToLobby(); else A.toSelect(); });
     tap('muteBtn', () => A.setMuted(!Sound.muted));
     const fs = $('fsBtn');
-    if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) fs.classList.add('hide');
+    if ((!document.fullscreenEnabled && !document.webkitFullscreenEnabled) || HomeApp.installed()) fs.classList.add('hide');
     fs.addEventListener('click', () => {
       const el = document.documentElement;
       try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); r && r.catch && r.catch(() => {}); } catch (e) {}

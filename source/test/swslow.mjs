@@ -1,0 +1,8 @@
+// the page's kept copy is used when the network is slow
+import http from 'http'; import fs from 'fs'; import { chromium as pw } from 'playwright-core'; import chromium from '@sparticuz/chromium';
+let slow = 0; const s = http.createServer(async (q, r) => { const n = q.url.replace(/\?.*/, '').slice(13) || 'index.html'; if (n === 'index.html') { console.log('  page asked', q.headers['sec-fetch-dest'] || '-', slow); await new Promise(z => setTimeout(z, slow)); r.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'max-age=600' }); r.end('<p>page</p><script>navigator.serviceWorker.register("sw.js")</script>'); return; }
+  const f = 'dist/standalone/' + n; if (!fs.existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': n.endsWith('js') ? 'text/javascript' : 'text/plain' }); r.end(fs.readFileSync(f)); });
+await new Promise(r => s.listen(8731, r)); const b = await pw.launch({ executablePath: await chromium.executablePath(), args: ['--no-sandbox', '--no-proxy-server'] });
+const p = await b.newPage(), U = 'http://localhost:8731/lantern-tai/'; await p.goto(U); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(500); await p.goto(U + '?room=1234'); console.log('address kept', p.url());
+slow = 9000; for (let i = 0; i < 2; i++) { const t = Date.now(); await p.goto(U, { waitUntil: 'commit' }); console.log('slow network', Date.now() - t, 'ms'); }
+s.closeAllConnections(); s.close(); let t = Date.now(); await p.goto(U); console.log('no server', Date.now() - t, 'ms', await p.textContent('p')); await b.close(); process.exit(0);

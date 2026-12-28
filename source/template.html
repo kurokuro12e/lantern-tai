@@ -104,6 +104,9 @@ background:radial-gradient(ellipse at 50% 88%,rgba(255,190,110,.35),transparent 
 .acctbtn{position:absolute;right:calc(12px + var(--sar));top:calc(10px + var(--sat));display:flex;align-items:center;gap:6px;padding:4px 12px 3px;border-radius:2px;
 background:var(--washi) var(--paper);color:var(--ink);border:2px solid #2a1c12;box-shadow:0 3px 0 #2a1c12;z-index:2}
 .acctbtn span{font:700 11px var(--body);opacity:.7}.acctbtn b{font:400 18px var(--brush);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acctbtn small{font:700 11px var(--body);color:var(--shu2)}
+.crests.six .crest{width:62px}
+@media (max-width:430px) and (orientation:portrait){.crests.six{gap:2px}.crests.six .crest{width:min(57px,calc((100vw - 40px)/6))}.crests.six .crest i{width:42px;height:42px;font-size:19px}}
+.updbtn{right:auto;left:calc(12px + var(--sal))}.updbtn b{font-size:15px}
 .acctlist{display:grid;gap:6px}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:stretch}
 .arow .apick{text-align:left;padding:6px 10px;border:2px solid rgba(28,23,18,.5);border-radius:2px;color:var(--ink);background:rgba(255,255,255,.25)}
@@ -459,11 +462,12 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
 
 <div id="title" class="screen hide">
   <button class="acctbtn" id="acctBtn"><span>記録</span><b id="acctName0">プレイヤー1</b><small>きりかえ</small></button>
+  <button class="acctbtn updbtn hide" id="updBtn"><b>新しい版があります</b><small>更新</small></button>
   <div class="logo"><div><h1>ランタン隊</h1><p>夜の町、あやかし退治</p></div><span class="seal">夜廻り</span></div>
   <div class="titlebtns">
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
-    <div class="crests"><button class="crest" id="friendBtn"><i>友</i>フレンド</button><button class="crest" id="craftBtn"><i>工</i>工房</button><button class="crest" id="howBtn"><i>？</i>あそびかた</button><button class="crest" id="ctlBtn"><i>操</i>操作設定</button><button class="crest" id="fsBtn"><i>全</i>全画面</button></div>
+    <div class="crests"><button class="crest" id="friendBtn"><i>友</i>フレンド</button><button class="crest" id="craftBtn"><i>工</i>工房</button><button class="crest" id="howBtn"><i>？</i>あそびかた</button><button class="crest" id="ctlBtn"><i>操</i>操作設定</button><button class="crest" id="fsBtn"><i>全</i>全画面</button><button class="crest hide" id="appBtn"><i>置</i>アプリ化</button></div>
     <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
   </div>
 </div>
@@ -608,6 +612,34 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
   <div class="bkrow"><button class="ghost" id="acctExport">記録を書き出す</button><button class="ghost" id="acctImportOpen">コードから読みこむ</button></div>
   <div id="acctBk" class="hide"><p class="note" id="acctBkNote" style="text-align:left;margin:6px 0 4px"></p><textarea id="acctCode" rows="3" spellcheck="false" aria-label="記録コード"></textarea>
     <div class="bkrow"><button class="ghost" id="acctCopy">コピー</button><button class="ghost hide" id="acctImport">読みこむ</button></div></div>
+</div></div>
+
+<div id="appGet" class="modal hide"><div class="box">
+  <h2>ホーム画面に置く</h2>
+  <div id="agIos" class="hide">
+    <div class="how">
+      <span class="k">1</span><div><button class="ghost" id="agCopy">記録をコピー</button><p class="note" id="agMsg" style="text-align:left;margin:4px 0 0">レベルや装備をアプリに持っていくための準備です。</p></div>
+      <span class="k">2</span><p>Safariの共有ボタン（四角に上向きの矢印）から「ホーム画面に追加」を選び、「追加」を押します。共有ボタンが見えないときは「…」の中にあります。</p>
+      <span class="k">3</span><p>ホーム画面にできた「ランタン隊」を開き、「記録を貼りつける」を押します。</p>
+    </div>
+    <textarea id="agCode" class="hide" rows="3" readonly aria-label="引き継ぎ用の記録"></textarea>
+    <p class="note" style="text-align:left;margin-top:10px">「ホーム画面に追加」が見つからないときは、Safariのマークか「ブラウザで開く」を押して、Safariで開き直してください。コピーした記録はそのまま使えます。</p>
+    <p class="note" style="text-align:left">アプリの記録は、Safariとは別に保存されます。移したあとは、アプリのほうで遊んでください。ここの記録は消えずに残ります。</p>
+  </div>
+  <div id="agOther" class="hide">
+    <div class="how"><span class="k">1</span><p id="agOtherTx"></p><span class="k">2</span><p>ホーム画面にできた「ランタン隊」から開きます。同じブラウザで遊んでいた記録は、そのまま使えます。</p></div>
+    <div class="btns hide" id="agInstRow"><button class="big" id="agInst">追加する</button></div>
+  </div>
+  <div class="btns"><button class="ghost" id="agClose">とじる</button></div>
+</div></div>
+
+<div id="move" class="modal hide"><div class="box" style="text-align:center">
+  <h2>前の記録を引き継ぐ</h2>
+  <p class="note" style="text-align:left">いつものページで「アプリ化」の「記録をコピー」を押してあれば、ここで貼りつけるだけです。</p>
+  <div class="btns"><button class="big" id="mvPaste">記録を貼りつける</button></div>
+  <p class="note" id="mvMsg">「ペースト」と出たら、それも押してください。</p>
+  <div id="mvHand" class="hide"><textarea id="mvCode" rows="3" spellcheck="false" aria-label="コピーした記録"></textarea><div class="bkrow"><button class="ghost" id="mvRead">読みこむ</button></div></div>
+  <div class="btns"><button class="ghost" id="mvSkip">はじめから遊ぶ</button></div>
 </div></div>
 
 <div id="bossSel" class="modal hide"><div class="box wide">
