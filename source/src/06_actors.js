@@ -564,12 +564,13 @@ class HeroAI {
       else { inp.mx = inp.mz = 0; if ((this.mashT = (this.mashT || 0) - dt) <= 0) { this.mashT = 0.22; g.rescueTap(a, trapped); } }
       return;
     }
-    // 2) revive downed allies
-    const downed = g.heroes.filter(h => h.downed && h !== a);
+    // 2) revive downed allies (counted in place: no new arrays every frame, lighter on phones)
+    let downedN = 0, downedFirst = null, downedNear = null, downedNearD = 1e9;
+    for (const h of g.heroes) if (h.downed && h !== a) { downedN++; if (!downedFirst) downedFirst = h; const dd = dist(h.pos, a.pos); if (dd < downedNearD) { downedNearD = dd; downedNear = h; } }
     const role = a.def.ai;
-    if (downed.length && (role === 'healer' || downed.length >= 2 || !foes.some(f => dist(f.pos, downed[0].pos) < 3) || this.reviving)) {
-      const d = downed.sort((p, q) => dist(p.pos, a.pos) - dist(q.pos, a.pos))[0];
-      if (a.kind === 'mint' && a.gauge >= 100 && downed.length >= 1) { inp.special = true; }
+    if (downedN && (role === 'healer' || downedN >= 2 || !foes.some(f => dist(f.pos, downedFirst.pos) < 3) || this.reviving)) {
+      const d = downedNear;
+      if (a.kind === 'mint' && a.gauge >= 100 && downedN >= 1) { inp.special = true; }
       if (dist(d.pos, a.pos) < 15 || role === 'healer') {
         this.reviving = true;
         this.moveTo(d.pos, 0.9);
@@ -596,13 +597,13 @@ class HeroAI {
     const t = this.target; if (!t) return;
     const d = dist(t.pos, a.pos) - t.radius;
     // skills & specials
-    const hurt = g.heroes.filter(h => h.active && h.hp < h.maxHp * 0.6 && dist(h.pos, a.pos) < 9).length;
+    let hurt = 0; for (const h of g.heroes) if (h.active && h.hp < h.maxHp * 0.6 && dist(h.pos, a.pos) < 9) hurt++;
     const lowest = g.lowestAlly(a, 30);
     if (a.gauge >= 100) {
-      if (a.kind === 'mint' && (downed.length || (lowest && lowest.hp < lowest.maxHp * 0.45) || hurt >= 2)) inp.special = true;
-      if (a.kind === 'lulu' && (foes.filter(f => dist(f.pos, a.pos) < 12).length >= 3 || (boss && d < 11) || hurt >= 2)) inp.special = true;
-      if (role === 'melee' && (boss ? d < 2.8 : foes.filter(f => dist(f.pos, a.pos) < (a.kind === 'hayate' ? 12 : 4)).length >= 3)) inp.special = true;
-      if (role === 'tank' && (foes.filter(f => dist(f.pos, a.pos) < 8).length >= 3 || (boss && d < 6))) inp.special = true;
+      if (a.kind === 'mint' && (downedN || (lowest && lowest.hp < lowest.maxHp * 0.45) || hurt >= 2)) inp.special = true;
+      if (a.kind === 'lulu' && (this.nearCount(foes, 12) >= 3 || (boss && d < 11) || hurt >= 2)) inp.special = true;
+      if (role === 'melee' && (boss ? d < 2.8 : this.nearCount(foes, a.kind === 'hayate' ? 12 : 4) >= 3)) inp.special = true;
+      if (role === 'tank' && (this.nearCount(foes, 8) >= 3 || (boss && d < 6))) inp.special = true;
       if (role === 'ranged' && (boss || foes.length >= 3) && d < 14) inp.special = true;
     }
     if (a.cd.skill <= 0) {
@@ -611,7 +612,7 @@ class HeroAI {
       if (a.kind === 'gou' && d > 1.5 && d < 7) inp.skill = true;
       if (a.kind === 'lulu' && (hurt >= 1 || (boss && d < 12) || g.heroes.some(h => h.active && h.hp < h.maxHp * 0.7))) inp.skill = true;
       if (a.kind === 'yuki' && d < 13) inp.skill = true;
-      if (a.kind === 'iwao' && a.taunt <= 0 && (foes.filter(f => dist(f.pos, a.pos) < 10).length >= 2 || (boss && d < 8))) inp.skill = true;
+      if (a.kind === 'iwao' && a.taunt <= 0 && (this.nearCount(foes, 10) >= 2 || (boss && d < 8))) inp.skill = true;
       if (a.kind === 'mint' && (hurt >= 2 || (lowest && lowest.hp < lowest.maxHp * 0.5 && dist(lowest.pos, a.pos) < 4))) inp.skill = true;
       if (a.kind === 'sora' && d < 15) inp.skill = true;
     }
@@ -633,6 +634,7 @@ class HeroAI {
     }
     // avoid crowding into the boss with ranged heroes
   }
+  nearCount(foes, r) { let n = 0; for (const f of foes) if (dist(f.pos, this.a.pos) < r) n++; return n; }
   moveTo(p, stop) {
     const a = this.a, dx = p.x - a.pos.x, dz = p.z - a.pos.z, d = Math.hypot(dx, dz);
     if (d < stop) { a.input.mx = a.input.mz = 0; return; }
