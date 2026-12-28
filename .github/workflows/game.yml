@@ -1,0 +1,75 @@
+# ランタン隊: テストと、公開用ファイルの組み立て。くわしい説明は AGENTS.md の6章。
+# - プルリクエスト: テストだけ。何も書きかえない。
+# - main: テストが通り、公開用のファイルが source/ と違うときだけ、組み立てて main に足し、公開をたのむ。
+# 使う部品はGitHub公式の2つだけで、版を番号で固定している。公開リポジトリでは無料の標準の機械だけを使う。
+name: game
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ['source/**', 'models/**', 'index.html', 'sw.js', 'version.json', 'manifest.webmanifest', 'icons/**', '.github/workflows/game.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: 部品を入れる
+        working-directory: source
+        run: npm ci --ignore-scripts
+      - name: 組み立てとテスト
+        working-directory: source
+        run: npm test
+      - name: 公開用のファイルとくらべる
+        working-directory: source
+        run: node publish-if-changed.mjs --check
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # 組み立てたファイルを main に足す
+      pages: write # 公開をたのむ
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: 組み立て
+        working-directory: source
+        run: |
+          npm ci --ignore-scripts
+          npm run publish:changed
+      - name: 違うときだけ main に足して公開する
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add index.html sw.js version.json manifest.webmanifest icons models
+          if git diff --cached --quiet; then echo "変わりなし"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build the published files from source/ ($(git rev-parse --short HEAD))"
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            if [ "$(git rev-parse HEAD~1)" != "$(git rev-parse FETCH_HEAD)" ]; then
+              echo "::notice::作業中に main が進みました。次の実行が組み立てます。"; exit 0
+            fi
+            echo "::error::main に書きこめませんでした。"; exit 1
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds"
