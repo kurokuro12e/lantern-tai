@@ -14508,7 +14508,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '97ee0f5984', BUILD_AT = 1798457228872; // filled in by build.mjs
+const BUILD = '3188eb524d', BUILD_AT = 1798457611857; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15208,7 +15208,7 @@ class UI {
     $('bSk').setAttribute('aria-label', '技 ' + game.player.def.skill);
     this.revShown = null; this.stQ = -1; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
-    this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
+    this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
     this.nums.forEach(n => { n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
   }
@@ -15232,13 +15232,14 @@ class UI {
     if (p) {
       const sp = $('bSp'); const ready = p.gauge >= 100;
       if (ready !== this.spReady) { sp.classList.toggle('ready', ready); if (ready && this.spReady === false) this.popBtn(sp); this.spReady = ready; }
-      sp.style.setProperty('--g', (p.gauge / 100).toFixed(3));
-      $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.def.skillCd).toFixed(3));
-      $('bRoll').style.setProperty('--p', Math.max(0, p.cd.roll / 1.0).toFixed(3));
-      $('bSwap').style.setProperty('--p', Math.max(0, game.swapCd / 1.2).toFixed(3));
+      // cooldown/gauge rings: write the style only when the visible step changes (lighter on phones)
+      const ring = (id, prop, v) => { const q = Math.round(Math.max(0, Math.min(1, v)) * 200); if (this.hudQ[id] !== q) { this.hudQ[id] = q; $(id).style.setProperty(prop, (q / 200).toFixed(3)); } };
+      ring('bSp', '--g', p.gauge / 100);
+      ring('bSk', '--p', p.cd.skill / p.skillCd);
+      ring('bRoll', '--p', p.cd.roll / 1.0);
+      ring('bSwap', '--p', game.swapCd / 1.2);
       const near = game.state === 'play' && !!game.nearDowned(p);
       if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
-      $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
       // stamina for running: the ring around the dash button, and a small wheel beside the character while it is not full
       const st = Math.max(0, Math.min(1, (p.stamina ?? STAMINA.max) / STAMINA.max)), sq = Math.round(st * 50), tired = !!p.tired, low = !tired && st < 0.35;
       if (sq !== this.stQ || tired !== this.stTired) { const bd = $('bDash'), w = $('stamW'); bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));
@@ -15261,14 +15262,15 @@ class UI {
       const mb = game.mission.bar(); if (this.lastBoss < 0) { $('bossbar').classList.remove('hide'); $('bossbar').classList.add('mission'); }
       if (mb.name !== this.lastBossName) { this.lastBossName = mb.name; document.querySelector('#bossbar .bn').textContent = mb.name; }
       const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = ''; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
-      $('bossBk').style.width = ((mb.sub || 0) * 100).toFixed(1) + '%';
+      const bk = Math.round((mb.sub || 0) * 200); if (bk !== this.bossBkQ) { this.bossBkQ = bk; $('bossBk').style.width = (bk / 2) + '%'; }
     } else if (b) {
       if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
       const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = Math.ceil(b.hp / b.maxHp * 100) + '%'; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
-      $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
-      const sp = b.spGauge || 0; $('bossSpWrap').style.display = b.kind === 'akebo' ? '' : 'none';
-      $('bossSp').style.width = sp.toFixed(1) + '%'; $('bossSpWrap').classList.toggle('full', sp >= 95);
-    } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
+      const bk = Math.round((b.breakStun > 0 ? 1 : b.breakVal / b.breakMax) * 200); if (bk !== this.bossBkQ) { this.bossBkQ = bk; $('bossBk').style.width = (bk / 2) + '%'; }
+      const sp = b.spGauge || 0, spQ = Math.round(sp * 2);
+      if (b.kind !== this.bossSpKind) { this.bossSpKind = b.kind; $('bossSpWrap').style.display = b.kind === 'akebo' ? '' : 'none'; }
+      if (spQ !== this.bossSpQ) { this.bossSpQ = spQ; $('bossSp').style.width = (spQ / 2) + '%'; $('bossSpWrap').classList.toggle('full', sp >= 95); }
+    } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null; }
     // an arrow at the screen edge toward the mission's goal when it is out of sight
     const fp = game.mission && game.state === 'play' ? game.mission.focus() : null, oa = $('objArrow');
     if (fp) {
