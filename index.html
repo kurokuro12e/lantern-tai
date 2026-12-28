@@ -14516,7 +14516,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'ce46f29d0c', BUILD_AT = 1798460018542; // filled in by build.mjs
+const BUILD = 'a7973f8156', BUILD_AT = 1798460799942; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15214,7 +15214,7 @@ class UI {
     $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small><b class="hpv"></b></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), v: el.querySelector('.hpv'), lv: -1, lw: -1, lg: -1, low: null, down: null }; });
     $('bSk').setAttribute('aria-label', '技 ' + game.player.def.skill);
-    this.revShown = null; this.stQ = -1; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    this.revShown = null; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -15255,7 +15255,8 @@ class UI {
       this.stFull = st >= 1 && !tired ? (this.stFull || 0) + dt : 0;
       const showW = game.state === 'play' && p.active && this.stFull < 0.8;
       if (showW !== this.stShown) { $('stamW').classList.toggle('hide', !showW && this.stFull > 1.2); $('stamW').classList.toggle('fade', !showW); this.stShown = showW; }
-      if (showW) { this.v3.set(p.pos.x, p.heightY * 0.55, p.pos.z).project(cam); $('stamW').style.transform = `translate(${((this.v3.x * 0.5 + 0.5) * innerWidth + 30).toFixed(0)}px,${((-this.v3.y * 0.5 + 0.5) * innerHeight).toFixed(0)}px)`; }
+      if (showW) { this.v3.set(p.pos.x, p.heightY * 0.55, p.pos.z).project(cam); const pos = Math.round((this.v3.x * 0.5 + 0.5) * innerWidth + 30) + ',' + Math.round((-this.v3.y * 0.5 + 0.5) * innerHeight);
+        if (pos !== this.stPos) { this.stPos = pos; $('stamW').style.transform = `translate(${pos.replace(',', 'px,')}px)`; } }
       // the skill: seconds left while it cools, then a pop and a ring the moment it is ready again
       const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
       if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }
@@ -15284,9 +15285,10 @@ class UI {
     if (fp) {
       this.v3.set(fp.x, 1.5, fp.z).project(cam); let x = this.v3.x, y = this.v3.y; const behind = this.v3.z > 1; if (behind) { x = -x; y = -y; }
       const out = behind || Math.abs(x) > 0.86 || Math.abs(y) > 0.8;
-      if (out !== this.oaShown) { oa.classList.toggle('hide', !out); this.oaShown = out; if (out) oa.querySelector('b').textContent = game.mission.id === 'maigo' ? '迷' : '灯'; }
+      if (out !== this.oaShown) { oa.classList.toggle('hide', !out); this.oaShown = out; if (out) { this.oaPos = ''; this.oaAng = null; (oa._b || (oa._b = oa.querySelector('b'))).textContent = game.mission.id === 'maigo' ? '迷' : '灯'; } }
       if (out) { const k = Math.min(0.86 / Math.abs(x || 1e-3), 0.78 / Math.abs(y || 1e-3), 1); const sx = (x * k * 0.5 + 0.5) * innerWidth, sy = Math.min(innerHeight * 0.6, (-y * k * 0.5 + 0.5) * innerHeight); // kept above the stick and buttons
-        oa.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; oa.querySelector('i').style.setProperty('--a', (Math.atan2(x, y) * 180 / Math.PI).toFixed(0) + 'deg'); }
+        const pos = Math.round(sx) + ',' + Math.round(sy); if (pos !== this.oaPos) { this.oaPos = pos; oa.style.transform = `translate(${pos.replace(',', 'px,')}px)`; }
+        const ang = Math.round(Math.atan2(x, y) * 180 / Math.PI); if (ang !== this.oaAng) { this.oaAng = ang; (oa._i || (oa._i = oa.querySelector('i'))).style.setProperty('--a', ang + 'deg'); } }
     } else if (this.oaShown) { oa.classList.add('hide'); this.oaShown = false; }
     // floating numbers
     this.hudB = this.app.portrait ? (this.lastBoss === -1 ? 104 : 148) : 0;
