@@ -27,7 +27,7 @@ console.log('select visible', vis('select'), 'cards', w.document.querySelectorAl
 w.document.querySelector('.card[data-k="sora"]').click(); frame(2); w.document.querySelector('.card[data-k="sora"]').click(); frame(2);
 console.log('party after removing sora', app.party.join(','), 'go disabled', w.document.getElementById('goPlay').disabled);
 w.document.querySelector('.card[data-k="yuki"]').click(); frame(2); w.document.querySelector('.card[data-k="yuki"]').click(); frame(2);
-w.document.querySelector('.slot[data-k="yuki"]').click(); frame(2);
+w.document.getElementById('actLead').click(); frame(2);
 console.log('info panel', w.document.getElementById('heroInfo').textContent.slice(0, 60));
 console.log('party', app.party.join(','), 'leader', app.party[0], 'go', w.document.getElementById('goPlay').textContent);
 // crafting with seeded materials
@@ -82,7 +82,7 @@ console.log('state', app.game.state, 'clock', Math.round(app.game.clock), 'nums 
 await new Promise(r => setTimeout(r, 2500)); frame(2);
 console.log('result visible', vis('result'), w.document.getElementById('resTitle').textContent, w.document.getElementById('resRank').textContent);
 console.log(w.document.getElementById('resBars').textContent.slice(0, 200));
-console.log('levels shown', w.document.getElementById('resLv').textContent.slice(0, 80));
+console.log('levels shown', w.document.getElementById('resBars').textContent.slice(0, 80));
 console.log('loot shown', w.document.getElementById('resLoot').textContent, 'mats stored', localStorage.getItem('lantern_u1_mats'));
 w.document.getElementById('again').click(); frame(30);
 console.log('restarted state', app.game.state, 'bossbar hidden', !vis('bossbar'));

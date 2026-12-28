@@ -20,7 +20,7 @@ const embed = () => 'window.__GLB = {' + glbKinds.map(k => `${JSON.stringify(k)}
 // node simulation bundle
 fs.writeFileSync('test/core.mjs', `import * as THREE from 'three';\nconst GLB_KINDS = [], GLB_VER = {};\n${core}\nexport { MirrorGame, Game, HEROES, HERO_ORDER, seedRandom, WAVES, ENEMIES, MODELS, buildModel, BONES, THREE, Animator, ANIMS };\n`);
 if (fs.existsSync('template.html')) {
-  const tpl = fs.readFileSync('template.html', 'utf8');
+  const tpl = fs.readFileSync('template.html', 'utf8').replace('/*__CSS__*/', () => fs.readFileSync('ui.css', 'utf8'));
   const kinds = `const GLB_KINDS = ${JSON.stringify(glbKinds)}, GLB_VER = ${JSON.stringify(glbVer)};`;
   // the battle music score (original, written for this game); it plays through Tone.js, loaded after the first tap
   const bgm = fs.existsSync('vendor/battle-bgm.js') ? fs.readFileSync('vendor/battle-bgm.js', 'utf8') : '';

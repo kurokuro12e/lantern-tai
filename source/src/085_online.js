@@ -158,7 +158,7 @@ class Online {
     const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
     const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
     const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
-      return `<span class="rseal" style="--rc:${rc}">${seal}</span><div>${who}: <b>${h.name}</b> Lv${lv}<small>${h.role}</small></div>`; };
+      const src = this.app.pv.thumb(k); return `${src ? `<img class="mf" alt="" style="--c:${h.color}" src="${src}">` : `<span class="rseal" style="--rc:${rc}">${seal}</span>`}<div><small>${who}</small><b>${h.name}</b> Lv${lv}</div>`; };
     const myName = esc((Accounts.current() || {}).name || 'あなた'), otherName = other ? esc(cleanName(other.presence.nm) || (this.role === 'host' ? 'なかま' : 'ホスト')) : '';
     const aiNow = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
     $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName, levelOf(this.hero).lv)}</div>` +
@@ -176,7 +176,7 @@ class Online {
       let cur = this.aiPicks(mate); if (cur.includes(k)) cur = cur.filter(x => x !== k); else cur = [cur[1], k].filter(Boolean);
       this.ai = cur; this.renderLobby(); this.sendLobby(); }));
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}"><span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">${k === mate ? 'なかま' : ''}</span></button>`; }).join('');
+      return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}">${this.app.ui.thumbImg(k)}<span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b>${k === mate ? '<span class="ord on">なかま</span>' : ''}</button>`; }).join('');
     $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
     this.app.ui.renderInfo(this.hero, 'onInfo');
     $('onMate').innerHTML = '';

@@ -8,7 +8,7 @@ class Preview {
     this.scene.add(new THREE.HemisphereLight(0xc8ccff, 0x4a3a30, 1.6));
     const key = new THREE.DirectionalLight(0xfff0dc, 1.7); key.position.set(-3, 5, 5); this.scene.add(key);
     const rim = new THREE.DirectionalLight(0xffb36b, 0.9); rim.position.set(4, 3, -4); this.scene.add(rim);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }));
     disc.rotation.x = -Math.PI / 2; disc.position.y = 0.005; this.scene.add(disc);
     this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
     this.kind = null; this.model = null; this.anim = null; this.t = 0; this.w = 0; this.h = 0;
@@ -41,10 +41,10 @@ class Preview {
       this.scene.add(m.group); m.group.rotation.y = 0.45;
       const H = m.height || 1.6, cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
       cam.position.set(0.25, H * 0.78, H * 1.25); cam.lookAt(0, H * 0.7, 0);
-      this.r.setSize(96, 96, false); this.r.render(this.scene, cam);
+      this.r.setPixelRatio(1); this.r.setSize(208, 208, false); this.r.render(this.scene, cam);
       this.thumbs[k] = this.cv.toDataURL('image/png');
       this.scene.remove(m.group); if (!m.mesh.geometry.userData.shared) m.mesh.geometry.dispose(); if (keepModel) keepModel.group.visible = true;
-      this.w = this.h = 0;
+      this.w = this.h = 0; this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     } catch (e) { this.thumbs[k] = ''; }
     return this.thumbs[k];
   }
@@ -57,7 +57,7 @@ class Preview {
     this.anim.update(dt, 0);
     if (!HEROES[this.kind] && this.anim.loopName && this.t % 6 > 3.5) this.anim.setLoop(null); else if (!HEROES[this.kind] && !this.anim.loopName && this.t % 6 < 0.1) { this.anim.setLoop('windup'); }
     for (const k of ['handR', 'handL', 'head', 'hips']) for (const c of this.model.bones[k].children) if (c.userData.spin) c.rotation.y += dt * 3;
-    this.model.group.rotation.y = this.t * 0.8;
+    this.model.group.rotation.y = HEROES[this.kind] ? Math.sin(this.t * 0.55) * 0.5 : this.t * 0.8; // heroes sway and keep their face to you
     // fit the whole figure: its height vertically, its width (arms, props) horizontally
     const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
     const d = Math.max((H * 1.3 / 2) / tn, (H * 1.0 / 2) / (tn * this.cam.aspect));
@@ -252,10 +252,11 @@ class App {
       this.menuCam(dt);
     }
     // menus barely move, so they are drawn at half rate to save battery and heat
-    const menu = this.mode === 'select' || this.mode === 'title';
-    this.menuSkip = menu ? (this.menuSkip + 1) % 2 : 0;
+    // the result covers the battlefield: that is drawn rarely, and the figure in front at half rate
+    const res = !!this.ui.resOn, menu = this.mode === 'select' || this.mode === 'title' || res;
+    this.menuSkip = menu ? (this.menuSkip + 1) % 2 : 0; if (res) this.resSkip = ((this.resSkip | 0) + 1) % 12;
     this.pvAcc = (this.pvAcc || 0) + dt;
-    if (this.menuSkip === 0) { this.renderer.render(g.world.scene, this.camera); if (menu) { this.pv.frame(this.pvAcc); this.pvAcc = 0; } }
+    if (this.menuSkip === 0) { if (!res || this.resSkip < 2) this.renderer.render(g.world.scene, this.camera); if (menu) { this.pv.frame(this.pvAcc); this.pvAcc = 0; } }
   }
   followCam(dt) {
     if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
@@ -266,7 +267,7 @@ class App {
     const tx = p.pos.x, tz = p.pos.z + (portrait ? 1.5 : 0.5), lz = C.lookZ ?? (portrait ? 0.3 : 0.1);
     const k = 1 - Math.exp(-dt * 5);
     this.camPos.x = lerp(this.camPos.x, tx, k); this.camPos.y = lerp(this.camPos.y, up, k); this.camPos.z = lerp(this.camPos.z, tz + back, k);
-    this.camLook.x = lerp(this.camLook.x, tx, k); this.camLook.y = this.CAM.lookY; this.camLook.z = lerp(this.camLook.z, tz - (portrait ? 1.5 : 0.5) + lz, k);
+    this.camLook.x = lerp(this.camLook.x, tx, k); this.camLook.y = this.CAM.lookY; this.camLook.z = lerp(this.camLook.z, tz - (portrait ? 1.5 : 0.5) + lz - (portrait && g.boss && g.boss.alive ? (innerHeight < 620 ? 2.0 : 1.1) : 0), k); // a boss stands clear of the bars at the top
     const s = g.shakeV * 0.6;
     this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * s, this.camPos.y + (Math.random() - 0.5) * s, this.camPos.z + (Math.random() - 0.5) * s);
     this.camera.lookAt(this.camLook);
@@ -300,7 +301,7 @@ class App {
     if (TT.was !== this.portrait) { TT.was = this.portrait; TT.layout(this.portrait); const hs = this.game.heroes, S = titleSpots(TT.def, hs.length, this.portrait); hs.forEach((h, i) => { const [x, , z] = S[i]; h.pos.x = x; h.pos.z = z; h.facing = this.portrait ? -x * 0.1 : 0.22 - x * 0.05; }); this.camCut = true; }
     if (!this.portrait) { if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset(); return; }
     const w = innerWidth, h = innerHeight, b = $('goSelect').getBoundingClientRect(); if (!b.height) return;
-    const dy = Math.round(clamp(h * 0.695 - b.top, 0, h * 0.2)), v = this.camera.view;
+    const dy = Math.round(clamp(h * 0.725 - b.top, 0, h * 0.2)), v = this.camera.view;
     if (dy < 3) { if (v && v.enabled) this.camera.clearViewOffset(); } else if (!v || !v.enabled || v.offsetY !== dy || v.fullWidth !== w || v.fullHeight !== h) this.camera.setViewOffset(w, h, 0, dy, w, h);
   }
   adaptQuality(dt) {

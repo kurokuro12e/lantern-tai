@@ -75,7 +75,7 @@ A.app.game.player.ai = new (A.app.game.heroes.find(h => h.ai).ai.constructor)(A.
 let k = 0; while (A.app.game.state === 'play' && k < 60 * 400) { await tick(30); k += 30; }
 await tick(20); await new Promise(r => setTimeout(r, 2600)); await tick(5);
 console.log('host result', A.vis('result'), A.$('resTitle').textContent, '| guest result', B.vis('result'), B.$('resTitle').textContent, 'guest wait msg', B.vis('resWait'), 'guest again hidden', !B.vis('again'));
-console.log('guest levels', B.$('resLv').textContent.slice(0, 60), '| xp', B.w.localStorage.getItem('lantern_u1_xp'));
+console.log('guest levels', B.$('resBars').textContent.slice(0, 60), '| xp', B.w.localStorage.getItem('lantern_u1_xp'));
 console.log('guest loot stored', B.w.localStorage.getItem('lantern_u1_mats'));
 A.$('again').click(); await tick(40);
 console.log('rematch: guest mode', B.app.mode, 'guest result hidden', !B.vis('result'), 'guest state', B.app.game.state, 'host state', A.app.game.state);
