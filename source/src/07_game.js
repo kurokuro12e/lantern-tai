@@ -1,5 +1,5 @@
 // ===== game core (simulation; runs without a DOM too) =====
-const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' }, oni: { hp: 1.3, atk: 2.0, label: '鬼むずかしい' } };
+const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' }, oni: { hp: 2.1, atk: 1.9, label: '鬼むずかしい' } };
 const WAVES = [
   { title: 'WAVE 1', sub: 'ボンボリの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
   { title: 'WAVE 2', sub: 'ヒトツガサとヤブレ灯に注意', spawns: [['kemurin', 4], ['hitotsume', 3, 1.5], ['yabure', 2, 4], ['kemurin', 3, 8]] },
@@ -287,6 +287,12 @@ class Game {
     if (!a || !a.active) return null;
     let best = null, bd = range;
     for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
+    return best;
+  }
+  nearTrapped(a, range = 3.6) { // a caught/frozen ally a human can mash free (same reach as rescueTap)
+    if (!a || !a.active || a.trapped > 0) return null;
+    let best = null, bd = range;
+    for (const h of this.heroes) if (h.trapped > 0 && !h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
     return best;
   }
   rescueTap(a, v) {

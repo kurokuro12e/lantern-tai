@@ -80,7 +80,7 @@ class Actor {
       if (this.lock <= 0) { this.events = []; this.state = 'idle'; }
     }
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
-    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else g.reviveTap(this); } }
+    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else { const t = g.nearTrapped(this); if (t) g.rescueTap(this, t); else g.reviveTap(this); } } }
     if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
     if (g.reverseT > 0 && this.isHero && !this.ai) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
     for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }

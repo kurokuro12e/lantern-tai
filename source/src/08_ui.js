@@ -289,8 +289,7 @@ class UI {
     return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
   oniUnlocked(k) { const c = (store.get('cleared', {}) || {})[k] || {}; return !!c.hard; }
   clearMark(k) { const c = (store.get('cleared', {}) || {})[k] || {};
-    const m = (label, r, cls) => `<i class="${r ? 'on ' + cls : ''}">${label} ${r ? '<b>' + r + '</b>' : '未クリア'}</i>`;
-    return `<span class="clr">${m('普通', c.normal, '')}${m('難しい', c.hard, 'hard')}${c.hard ? m('鬼', c.oni, 'oni') : ''}</span>`; }
+    return `<span class="clr"><i class="${c.normal ? 'on' : ''}">普通${c.normal ? ' ' + c.normal : ''}</i><i class="${c.hard ? 'on hard' : ''}">難しい${c.hard ? ' ' + c.hard : ''}</i>${c.hard ? `<i class="${c.oni ? 'on oni' : ''}">鬼${c.oni ? ' ' + c.oni : ''}</i>` : ''}</span>`; }
   bossLabel(k, diff) { const r = this.recInfo(k, diff), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
   markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; if ($('diff')) this.markDiff(A.diff); $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
   openBoss(from) { this.bossFrom = from || 'select'; const on = this.app.online;
@@ -309,12 +308,12 @@ class UI {
     const r = this.recInfo(k);
     if (mi) {
       const m = MISSIONS[mi], rw = Object.keys(m.reward).map(x => MATS[x].name + '×' + m.reward[x]).join('・');
-      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="mv"><span>時間</span>${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}</p><p class="mv"><span>素材</span>${rw}</p><p class="mv"><span>記録</span>${this.clearMark(k)}</p>`;
+      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="mv"><span>時間</span>${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}</p><p class="mv"><span>素材</span>${rw}</p>`;
       this.app.pv.mount($('bossStage'), (this.app.party[0] || 'akari'), null, true);
       return;
     }
     const b = BOSSES[k], e = ENEMIES[k];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><p class="tl">${b.title}</p><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p>${b.desc}</p><p class="mv"><span>技</span>${b.moves.join('・')}</p><p class="mv pl"><span>場所</span>${STAGES[b.stage].name}</p><p class="mv"><span>素材</span>${MATS[b.mat].name}</p><p class="mv"><span>記録</span>${this.clearMark(k)}</p>`;
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><p class="tl">${b.title}</p><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p>${b.desc}</p><p class="mv"><span>技</span>${b.moves.join('・')}</p><p class="mv pl"><span>場所</span>${STAGES[b.stage].name}</p><p class="mv"><span>素材</span>${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
     if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
   }
@@ -612,7 +611,7 @@ class UI {
     $('bSk').setAttribute('aria-label', '技 ' + game.player.def.skill);
     // HUD parts are looked up once here, not every frame (lighter on phones)
     this.el = {}; for (const id of ['bSp','bSk','bRoll','bSwap','bRev','bDash','stamW','skSec','timeTx','waveTx','bossbar','bossPc','bossHp','bossBk','bossSpWrap','bossSp','objArrow','banner','cutin','hurt','nums','bossIntro']) this.el[id] = $(id); this.el.bossName = document.querySelector('#bossbar .bn');
-    this.revShown = null; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    this.revShown = null; this.revLabel = ''; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -644,8 +643,10 @@ class UI {
       ring('bSk', '--p', p.cd.skill / p.skillCd);
       ring('bRoll', '--p', p.cd.roll / 1.0);
       ring('bSwap', '--p', game.swapCd / 1.2);
-      const near = game.state === 'play' && !!game.nearDowned(p);
-      if (near !== this.revShown) { this.el.bRev.classList.toggle('hide', !near); this.revShown = near; }
+      // one mash button for every rescue: revive a fallen ally, free a caught/frozen ally, or break out yourself
+      const revMode = game.state !== 'play' ? '' : p.trapped > 0 ? (p.frozen ? '連打で割る' : '連打で出る') : game.nearTrapped(p) ? '連打で助ける' : game.nearDowned(p) ? '連打で起こす' : '';
+      if (!!revMode !== this.revShown) { this.el.bRev.classList.toggle('hide', !revMode); this.revShown = !!revMode; }
+      if (revMode && revMode !== this.revLabel) { this.revLabel = revMode; const lb = this.el.bRev.querySelector('small'); if (lb) lb.textContent = revMode; }
       // stamina for running: the ring around the dash button, and a small wheel beside the character while it is not full
       const st = Math.max(0, Math.min(1, (p.stamina ?? STAMINA.max) / STAMINA.max)), sq = Math.round(st * 50), tired = !!p.tired, low = !tired && st < 0.35;
       if (sq !== this.stQ || tired !== this.stTired) { const bd = this.el.bDash, w = this.el.stamW; bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));
