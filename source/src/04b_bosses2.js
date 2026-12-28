@@ -4,7 +4,7 @@
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 168000, atk: 335, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 198000, atk: 362, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -14,9 +14,9 @@ Object.assign(BOSSES, {
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。光の柱と太陽の輪で、ランタンの灯りを消しにくる。最強の相手。',
-    moves: ['太陽の輪', '光の柱', '夜明けの波', '暁の嵐'], mat: 'dawn', mat2: 'gold',
-    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs'], 2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'cross', 'warp', 'storm'],
-      3: ['sunring', 'dawnpillars', 'dawnwave', 'storm', 'beam', 'combo', 'cross'] } },
+    moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
+    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs', 'sunbeams'], 2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'storm'],
+      3: ['sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'storm', 'combo'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -93,6 +93,32 @@ function newBossPattern(ai, p, t, sp, circleAt) {
         g.world.fx.ring(a.pos, 0xffd76a, 2, 18, 0.9); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffe9a8, 16, 4, 1.0);
         g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 70, 18, 4, 1.2, true); g.shake(0.8); g.sfx('stomp'); } }));
     a.act(null, w + 1.0, [[w + 0.6, () => a.tele = null]]);
+  }
+  if (p === 'eclipse') { // the sun is covered: everywhere burns except two small pools of shadow
+    a.anim.setLoop('windup'); g.banner('日食！ 影の中へ', 'warn'); const w = 2.0 * sp, ev = []; a.tele = [];
+    const spots = [[rr(-10, -4), rr(-10, 10)], [rr(4, 10), rr(-10, 10)]];
+    for (const [x, z] of spots) g.safeMark && g.safeMark(x, z, 0, 3.4, w);
+    a.tele.push(g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0xff8a2a,
+      onFire: tl => { a.anim.setLoop(null); a.anim.play('roar');
+        for (const h of alive()) if (!spots.some(([x, z]) => Math.hypot(h.pos.x - x, h.pos.z - z) < 3.4)) g.damage(h, a.atk * 1.25, a, { knock: 6, from: { x: a.pos.x, z: a.pos.z } });
+        g.world.fx.ring(a.pos, 0xffa020, 2, 18, 0.8); g.shake(0.6); g.sfx('stomp'); } }));
+    a.act(null, w + 0.9, [[w + 0.5, () => a.tele = null]]);
+  }
+  if (p === 'sunbeams') { // eight rays of light from the god, then they turn: stand between them, then move
+    a.anim.setLoop('windup'); g.banner('八方光線', 'warn'); const w = 1.25 * sp, base = rr(0, TAU); a.tele = [];
+    for (let round = 0; round < 2; round++) for (let k = 0; k < 8; k++)
+      a.tele.push(g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: base + k / 8 * TAU + round * TAU / 16, len: 18, w: 2.2,
+        delay: w + round * 1.15, hurts: 0, layer: round, color: 0xffd76a,
+        onFire: tl => { g.teleHit(tl, a, 1.05, { knock: 7 }); g.world.fx.slash(a.pos, tl.facing, 0xffd76a, 9, false, 1.2); if (!k) g.sfx('heavy'); } }));
+    a.act(null, w + 2.2, [[w + 1.8, () => { a.anim.setLoop(null); a.tele = null; }]]);
+  }
+  if (p === 'gravity') { // the god pulls everyone in, then the ring around him bursts: fight the pull or roll out
+    a.anim.setLoop('windup'); g.banner('引力の渦！ 引き寄せられる', 'warn'); const w = 1.9 * sp, ev = []; a.tele = [];
+    for (let i = 0; i < 10; i++) ev.push([i * 0.16, () => { for (const h of alive()) if (h.invuln <= 0) { const ang = angTo(h.pos, a.pos); h.vx += Math.sin(ang) * 2.6; h.vz += Math.cos(ang) * 2.6; } }]);
+    a.tele.push(g.telegraph({ owner: a, shape: 'circle', x: a.pos.x, z: a.pos.z, r: 6.5, delay: w, hurts: 0, color: 0xffa020,
+      onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.3, { knock: 12 });
+        g.world.fx.ring(a.pos, 0xffc83a, 1, 7, 0.55); g.shake(0.6); g.sfx('stomp'); } }));
+    a.act(null, w + 0.9, ev.concat([[w + 0.5, () => a.tele = null]]));
   }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];
