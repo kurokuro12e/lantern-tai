@@ -119,6 +119,9 @@ const Accounts = {
     const lvs = HERO_ORDER.map(k => levelFromXp(xp[k] || 0).lv); return { top: Math.max(...lvs), total: lvs.reduce((s, v) => s + v, 0), items: items.length, mats: Object.values(mats).reduce((s, v) => s + (v | 0), 0) }; },
 };
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const MAT_COLOR = { cloth: '#d9d3ea', fang: '#f0dfae', crystal: '#a77cf0', horn: '#c98a5a', gold: '#ffc94a', bolt: '#59d6c0', blade: '#f0603f' };
+const matChip = (m, t) => `<span class="mat" style="--mc:${MAT_COLOR[m] || '#cbb99b'}">${MATS[m].name}<b>${t}</b></span>`;
 const cleanName = n => String(n || '').replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 10);
 
 class UI {
@@ -127,25 +130,25 @@ class UI {
     this.numPool = []; this.nums = []; this.tags = {};
     this.v3 = new THREE.Vector3();
     this.bannerT = 0; this.cutT = 0; this.hurtT = 0;
-    this.buildCards(); this.bindMenus(); this.bindControls();
+    this.buildCards(); this.bindMenus(); this.bindControls(); this.howIcons();
   }
   // ---------- menus ----------
   buildCards() {
     const best = store.get('best', {});
     $('cards').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k]; const b = best[k]; const [seal, rc] = ROLE_SEAL[h.role];
-      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}">${this.thumbImg(k)}<span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span>${b ? `<span class="best">${b}</span>` : ''}<b>${h.name}</b><i>${h.role}</i><span class="ord"></span></button>`; }).join('');
+      return `<button class="card" data-k="${k}" style="--c:${h.color};--rc:${rc}" aria-label="${h.name}（${h.role}）${b ? ' 最高ランク' + b : ''}">${this.thumbImg(k)}<span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b><span class="ord">先頭</span></button>`; }).join('');
     $('cards').querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.toggleHero(c.dataset.k); }));
     if (this.app.party) this.markCard();
   }
   thumbImg(k) { const src = this.app.pv ? this.app.pv.thumb(k) : ''; return src ? `<img class="th" alt="" src="${src}">` : ''; }
   // ---------- accounts ----------
-  markAcct() { const a = Accounts.current(); $('acctName0').textContent = a ? a.name : ''; }
+  markAcct() { const a = Accounts.current(); $('acctName0').textContent = a ? a.name : ''; const f = this.thumbImg(this.app.party && this.app.party[0]) ? this.app.pv.thumb(this.app.party[0]) : ''; if (f) $('acctFace').src = f; else $('acctFace').removeAttribute('src'); }
   openAcct() { this.acctEdit = null; this.acctDel = null; this.renderAcct(); $('acctMsg').textContent = ''; $('acct').classList.remove('hide'); }
   renderAcct() {
     const cur = store.acct;
     $('acctList').innerHTML = Accounts.list().map(a => { const m = Accounts.summary(a.id);
       if (this.acctEdit === a.id) return `<div class="arow on"><input data-n="${a.id}" maxlength="10" value="${a.name}" aria-label="名前"><button class="ghost" data-ok="${a.id}">決定</button><button class="ghost" data-x="1">やめる</button></div>`;
-      return `<div class="arow ${a.id === cur ? 'on' : ''}"><button class="apick" data-id="${a.id}"><b>${a.name}</b><small>いちばん高いLv${m.top}・装備${m.items}個・素材${m.mats}個${a.id === cur ? '・前回の記録' : ''}</small></button>
+      return `<div class="arow ${a.id === cur ? 'on' : ''}"><button class="apick" data-id="${a.id}"><b>${a.name}</b><small>いちばん高いLv${m.top}・装備${m.items}個・素材${m.mats}個${a.id === cur ? '・前回の記録' : ''}</small>${icon('next')}</button>
         <button class="ghost" data-ren="${a.id}">名前</button><button class="ghost" data-del="${a.id}">${this.acctDel === a.id ? '本当に消す' : '消す'}</button></div>`; }).join('');
     const L = $('acctList');
     L.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { Sound.resume(); Sound.play('ui'); this.app.useAccount(+b.dataset.id); }));
@@ -175,6 +178,8 @@ class UI {
   }
   showInvite(inv) { $('invText').textContent = `${inv.from.name} さんから、いっしょに遊ぼうと招待が届きました（ルーム ${inv.room}）。`; $('invite').classList.remove('hide'); Sound.play('win'); }
   // ---------- control settings ----------
+  // the how-to shows each button exactly as it looks in the fight
+  howIcons() { document.querySelectorAll('.hk').forEach(e => { const b = e.dataset.b && $(e.dataset.b), v = b && b.querySelector('.ico'); if (v) { e.appendChild(v.cloneNode(true)); const c = getComputedStyle(b); e.style.setProperty('--ab', c.getPropertyValue('--ab')); e.style.setProperty('--ab2', c.getPropertyValue('--ab2')); } else if (e.dataset.i) e.innerHTML = icon(e.dataset.i); }); }
   openCtl() { this.renderCtl(); $('ctlSet').classList.remove('hide');
     // show the controls behind the settings so changes can be seen
     if (this.app.mode !== 'play' && this.app.mode !== 'mirror') { $('ctl').classList.remove('hide'); $('ctl').classList.add('demo'); $('ctlDemo').classList.remove('hide'); } }
@@ -190,52 +195,54 @@ class UI {
   teamLv() { const p = this.app.party.length ? this.app.party : DEFAULT_PARTY; return Math.round(p.reduce((s, k) => s + levelOf(k).lv, 0) / p.length); }
   recInfo(k) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
     return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
-  bossLabel(k) { const r = this.recInfo(k); return `${String(k).startsWith('m:') ? '任務' : '相手'}<b class="rec ${r.cls}">推奨Lv${r.rec}</b>`; }
+  bossLabel(k) { const r = this.recInfo(k), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
   markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
-  openBoss(from) { this.bossFrom = from || 'select'; const src = from === 'online' ? this.app.online : this.app; this.bossPick = src.mission ? 'm:' + src.mission : src.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide'); }
+  openBoss(from) { this.bossFrom = from || 'select'; const src = from === 'online' ? this.app.online : this.app; this.bossPick = src.mission ? 'm:' + src.mission : src.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide');
+    for (const k of BOSS_ORDER) if (!TEX_BODIES[k] && TEX_LATER.has(k)) loadBossBody(k).then(ok => ok && this.bossFace(k)); }
+  bossFace(k) { if (this.app.pv.thumbs) delete this.app.pv.thumbs[k]; const im = $('bossList').querySelector(`[data-b="${k}"] img`), src = this.app.pv.thumb(k); if (im && src) im.src = src; }
   renderBoss() {
     const k = this.bossPick, mi = k.startsWith('m:') ? k.slice(2) : null;
-    const card = (x, name, sub) => { const r = this.recInfo(x); return `<button class="bcard ${x === k ? 'on' : ''} ${x.startsWith('m:') ? 'mcard' : ''}" data-b="${x}"><i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${name}</b><small>${sub}</small></button>`; };
-    $('bossList').innerHTML = '<div class="bhead">ボス</div>' + BOSS_ORDER.map(x => card(x, ENEMIES[x].name, BOSSES[x].title)).join('') +
-      '<div class="bhead">ミッション</div>' + MISSION_ORDER.map(x => card('m:' + x, MISSIONS[x].name, MISSIONS[x].goal)).join('');
+    const card = (x, name) => { const r = this.recInfo(x); const src = x.startsWith('m:') ? '' : this.app.pv.thumb(x); return `<button class="bcard ${x === k ? 'on' : ''} ${x.startsWith('m:') ? 'mcard' : ''}" data-b="${x}">${src ? `<img class="bf" alt="" src="${src}">` : `<span class="bf">${icon(x.startsWith('m:') ? 'lantern' : 'oni')}</span>`}<i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${name}</b></button>`; };
+    $('bossList').innerHTML = '<div class="bhead">ボス</div>' + BOSS_ORDER.map(x => card(x, ENEMIES[x].name)).join('') +
+      '<div class="bhead">ミッション</div>' + MISSION_ORDER.map(x => card('m:' + x, MISSIONS[x].name)).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
     const r = this.recInfo(k);
     if (mi) {
       const m = MISSIONS[mi], rw = Object.keys(m.reward).map(x => MATS[x].name + '×' + m.reward[x]).join('・');
-      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="tl">制限時間 ${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}・成功でもらえる素材: ${rw}</p>`;
+      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="mv"><span>時間</span>${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}</p><p class="mv"><span>素材</span>${rw}</p>`;
       this.app.pv.mount($('bossStage'), (this.app.party[0] || 'akari'), null, true);
       return;
     }
     const b = BOSSES[k], e = ENEMIES[k];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">いまの隊の平均Lv${this.teamLv()}: ${r.text}</span></div><p>${b.desc}</p><div class="tl">おもな技</div><ul>${b.moves.map(m => `<li>${m}</li>`).join('')}</ul><p class="tl">戦う場所: ${STAGES[b.stage].name}・落とす素材: ${MATS[b.mat].name}</p>`;
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><p class="tl">${b.title}</p><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p>${b.desc}</p><p class="mv"><span>技</span>${b.moves.join('・')}</p><p class="mv pl"><span>場所</span>${STAGES[b.stage].name}</p><p class="mv"><span>素材</span>${MATS[b.mat].name}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
     if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
   }
-  closeModalStage() { this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
+  closeModalStage() { if (this.resOn) { this.resFigure(); return; } this.app.pv.modal = false; if (this.app.mode === 'select') this.renderInfo(this.app.focus); else if (this.app.online.named) this.renderInfo(this.app.online.hero, 'onInfo'); }
   markCard() {
-    const A = this.app;
-    $('cards').querySelectorAll('.card').forEach(c => { const i = A.party.indexOf(c.dataset.k); c.classList.toggle('on', i >= 0); c.classList.toggle('focus', c.dataset.k === A.focus); c.querySelector('.ord').textContent = i < 0 ? '' : (A.party[0] === c.dataset.k ? '先頭' : '隊員'); });
-    this.renderInfo(A.focus); if ($('bossBtn')) this.markBoss();
-    const slots = [0, 1, 2, 3].map(i => { const k = A.party[i]; if (!k) return `<button class="slot" disabled>あき</button>`; const h = HEROES[k];
-      return `<button class="slot f ${i === 0 ? 'lead' : ''}" data-k="${k}" style="--c:${h.color}">${h.name}</button>`; }).join('');
-    $('slots').innerHTML = slots;
-    $('slots').querySelectorAll('.slot.f').forEach(s => s.addEventListener('click', () => { Sound.play('ui'); A.setLeader(s.dataset.k); }));
-    const n = A.party.length, go = $('goPlay');
+    const A = this.app, box = $('cards'), order = [...A.party, ...HERO_ORDER.filter(k => !A.party.includes(k))];
+    if (box.children.length === order.length && [...box.children].some((c, i) => c.dataset.k !== order[i])) for (const k of order) box.appendChild(box.querySelector(`[data-k="${k}"]`));
+    box.querySelectorAll('.card').forEach(c => { const k = c.dataset.k; c.classList.toggle('on', A.party.includes(k)); c.classList.toggle('lead', A.party[0] === k); c.classList.toggle('focus', k === A.focus); });
+    this.renderInfo(A.focus); if ($('bossBtn')) this.markBoss(); this.markAcct();
+    const n = A.party.length, go = $('goPlay'), inn = A.party.includes(A.focus);
+    $('selCount').textContent = n < 4 ? `あと${4 - n}人` : '4人そろった';
+    $('actIn').textContent = inn ? '隊から外す' : n < 4 ? '隊に入れる' : HEROES[A.party[3]].name + 'と入れかえる';
+    $('actLead').classList.toggle('hide', !inn || A.party[0] === A.focus);
     go.disabled = n < 4; go.textContent = n < 4 ? `あと${4 - n}人` : '出発する';
   }
   renderInfo(k, target = 'heroInfo') {
     const h = HEROES[k]; if (!h) return;
     const [seal, rc] = ROLE_SEAL[h.role], L = levelOf(k), eq = store.get('equip', {})[k] || {};
     const st = heroStats(k, L.lv, [eq.w, eq.c]);
-    const bar = (label, v, num) => `<span>${label}</span><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i><em>${num}</em>`;
-    const gear = [eq.w, eq.c].filter(id => GEAR[id]).map(id => GEAR[id].name).join('・');
+    const bar = (label, v, num) => `<div>${label}<em>${num}</em><i><b style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></b></i></div>`;
     $(target).style.setProperty('--rc', rc);
     const el = $(target);
-    el.innerHTML = `<div class="stage"></div><div class="top"><span class="rseal">${seal}</span><div><h3>${h.name}</h3><span class="role">${h.role}</span></div></div>
-      <p class="desc">${h.desc}</p>
-      <div class="stats">${bar('体力', st.hp / 2600, st.hp)}${bar('攻撃', st.atk / 90, st.atk)}${bar('速さ', (h.spd - 4) / 3, h.spd.toFixed(1))}${bar('射程', h.rangeAI / 9.5, h.rangeAI >= 5 ? '遠' : '近')}</div>
-      <div class="moves"><div><b>技 ${h.skill}</b>${h.skillDesc}</div><div><b>奥義 ${h.special}</b>${h.specialDesc}</div></div>
-      <div class="lvbar">Lv${L.lv}<i><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>${gear ? '装備: ' + gear : ''}</div>`;
+    el.innerHTML = `<div class="poster"><div class="stage"></div>
+      <div class="hname"><h3>${h.name}</h3><span class="rseal" role="img" aria-label="${h.role}">${seal}</span></div>
+      <div class="hside"><div class="lv"><b><small>Lv</small>${L.lv}</b><span>${h.role}</span></div><i class="meter"><b style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></b></i>
+        <div class="stats">${bar('体力', st.hp / 2600, st.hp.toLocaleString())}${bar('攻撃', st.atk / 90, st.atk)}${bar('速さ', (h.spd - 4) / 3, h.spd.toFixed(1))}${bar('間合い', h.rangeAI / 9.5, h.rangeAI >= 5 ? '遠い' : '近い')}</div>
+        <div class="tools">${target === 'heroInfo' ? `<button class="ghost" id="equipBtn">${icon('sword')}装備 ${[eq.w, eq.c].filter(id => GEAR[id]).length}/2</button><button class="ghost" id="craftBtn2">${icon('craft')}工房</button>` : ''}</div></div></div>
+      <div class="moves"><div><span class="k">技</span><span><b>${h.skill}</b><span class="d">${h.skillDesc}</span></span></div><div><span class="k">奥義</span><span><b>${h.special}</b><span class="d">${h.specialDesc}</span></span></div></div>`;
     // the 3D figure lives in its own frame inside this panel
     if (el.offsetParent !== null) this.app.pv && this.app.pv.mount(el.querySelector('.stage'), k);
   }
@@ -243,7 +250,7 @@ class UI {
   openCraft() { if (!GEAR[this.craftPv]) this.craftPv = Object.keys(GEAR)[0]; this.renderCraft(); $('craft').classList.remove('hide'); }
   renderCraft() {
     const mats = store.get('mats', {}), items = store.get('items', []);
-    $('mats').innerHTML = MAT_ORDER.map(m => `<span class="mat" title="${MATS[m].desc}">${MATS[m].name}<b>${mats[m] || 0}</b></span>`).join('');
+    $('mats').innerHTML = MAT_ORDER.map(m => matChip(m, mats[m] || 0)).join('');
     $('recipes').innerHTML = Object.keys(GEAR).map(id => { const g = GEAR[id], own = items.includes(id);
       const ok = Object.entries(g.cost).every(([m, n]) => (mats[m] || 0) >= n);
       const cost = Object.entries(g.cost).map(([m, n]) => `<span class="${(mats[m] || 0) >= n ? '' : 'no'}">${MATS[m].name} ${mats[m] || 0}/${n}</span>`).join('、');
@@ -281,7 +288,7 @@ class UI {
     const lv = levelOf(k).lv, base = heroStats(k, lv, []), now = heroStats(k, lv, [eq[k]?.w, eq[k]?.c]);
     const diff = (a, b) => b > a ? `${a}→<b>${b}</b>` : String(b);
     const sum = `Lv${lv}・体力 ${diff(base.hp, now.hp)}・攻撃 ${diff(base.atk, now.atk)}${now.crit ? `・会心 ${now.crit}%` : ''}${now.dr ? `・守り ${now.dr}%` : ''}`;
-    let html = `<p class="note" style="text-align:left;margin:0 0 6px">${HEROES[k].name}（${HEROES[k].role}）: ${sum}</p>`;
+    let html = '';
     for (const slot of ['w', 'c']) {
       const list = items.filter(id => GEAR[id].slot === slot);
       html += `<div class="eqslot">${slot === 'w' ? '武器' : 'お守り'}</div><div class="eqlist">`;
@@ -292,7 +299,7 @@ class UI {
     }
     $('eqBody').innerHTML = html;
     { const ids = [eq[k]?.w, eq[k]?.c].filter(id => GEAR[id]); this.app.pv.modal = true; this.app.pv.mount($('equipStage'), k, ids, true);
-      $('equipPv').innerHTML = `<h3>${HEROES[k].name}</h3><div class="tl">${HEROES[k].role}</div><p>${ids.length ? ids.map(id => GEAR[id].name).join('・') + ' を装備中' : 'まだ何もつけていません'}</p><p class="note" style="text-align:left;margin:0">下の装備をタップすると、つけた姿に変わります。</p>`; }
+      $('equipPv').innerHTML = `<h3>${HEROES[k].name}</h3><div class="tl">${HEROES[k].role}</div><p>${sum}</p><p class="mv"><span>装備</span>${ids.length ? ids.map(id => GEAR[id].name).join('・') : 'なし'}</p>`; }
     $('eqBody').querySelectorAll('.eqi').forEach(b => b.addEventListener('click', () => {
       const eq = store.get('equip', {}), id = b.dataset.id, slot = b.dataset.s;
       for (const h in eq) if (eq[h] && eq[h][slot] === id) delete eq[h][slot];
@@ -304,7 +311,7 @@ class UI {
   markPlayers(game) { for (const h of game.heroes) { const p = this.pm && this.pm[h.kind]; if (!p) continue; p.el.classList.toggle('me', h === game.player); p.el.classList.toggle('p2', h !== game.player && !!h.isPlayer); } }
   onSwap(h, quiet) {
     this.markPlayers(this.app.game);
-    $('skName').textContent = h.def.skill.length > 5 ? h.def.skill.slice(0, 5) : h.def.skill;
+    $('bSk').setAttribute('aria-label', '技 ' + h.def.skill);
     this.spReady = null; this.held.attack = false;
     if (!quiet) this.banner(h.def.name + ' に交代！', 'small');
   }
@@ -312,6 +319,7 @@ class UI {
   show(screen) {
     for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
     for (const id of ['pause', 'result']) $(id).classList.add('hide');
+    if (this.resOn) { this.resOn = false; this.app.pv.modal = false; }
     if (screen === 'title') $('title').classList.remove('hide');
     if (screen === 'select') $('select').classList.remove('hide');
     if (screen === 'play') { $('hud').classList.remove('hide'); $('ctl').classList.remove('hide'); }
@@ -319,9 +327,11 @@ class UI {
   bindMenus() {
     const A = this.app, tap = (id, fn) => $(id).addEventListener('click', e => { Sound.resume(); Sound.play('ui'); fn(e); });
     tap('goSelect', () => A.toSelect());
-    for (const id of ['craftBtn', 'craftBtn2', 'craftBtn3']) tap(id, () => this.openCraft());
+    for (const id of ['craftBtn', 'craftBtn3']) tap(id, () => this.openCraft());
+    // these two stand on the poster, which is drawn again for every character
+    tap('heroInfo', e => { if (e.target.closest('#craftBtn2')) this.openCraft(); else if (e.target.closest('#equipBtn')) this.openEquip(); });
+    tap('actIn', () => A.toggleHero(A.focus)); tap('actLead', () => A.setLeader(A.focus));
     tap('craftClose', () => { $('craft').classList.add('hide'); this.closeModalStage(); });
-    tap('equipBtn', () => this.openEquip());
     tap('equipClose', () => { $('equip').classList.add('hide'); this.closeModalStage(); if (A.mode === 'select') this.markCard(); });
     tap('acctBtn', () => this.openAcct());
     tap('friendBtn', () => this.openFriends());
@@ -374,7 +384,7 @@ class UI {
     tap('toTitle', () => { if (A.online.active) A.online.leave(); A.toTitle(); });
     tap('again', () => { if (A.online.active && A.online.role === 'host') A.online.startHostGame(); else A.startPlay(true); });
     tap('change', () => { if (A.online.active && A.online.role === 'host') A.online.backToLobby(); else A.toSelect(); });
-    tap('muteBtn', () => A.setMuted(!Sound.muted));
+    for (const id of ['muteBtn', 'muteBtn2']) tap(id, () => A.setMuted(!Sound.muted));
     const fs = $('fsBtn');
     if ((!document.fullscreenEnabled && !document.webkitFullscreenEnabled) || HomeApp.installed()) fs.classList.add('hide');
     fs.addEventListener('click', () => {
@@ -382,7 +392,7 @@ class UI {
       try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); r && r.catch && r.catch(() => {}); } catch (e) {}
     });
   }
-  setMuteLabel(m) { $('muteBtn').textContent = m ? '消音' : '音'; $('muteBtn').style.opacity = m ? 0.6 : 1; }
+  setMuteLabel(m) { for (const b of document.querySelectorAll('[data-mute]')) { b.innerHTML = icon(m ? 'mute' : 'snd') + (b.dataset.label ? (m ? '音を出す' : '音を消す') : ''); b.setAttribute('aria-label', m ? '音を出す' : '音を消す'); } }
 
   // ---------- controls ----------
   bindControls() {
@@ -474,9 +484,9 @@ class UI {
   setupHUD(game) {
     const nm = game.names, mirror = this.app.mode === 'mirror';
     const owner = h => !nm ? '' : mirror ? (h.slot === 0 ? nm[1] : h.slot === 1 ? nm[0] : '') : (h === game.players[0] ? nm[0] : h === game.players[1] ? nm[1] : '');
-    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
-    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
-    $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
+    $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small><b class="hpv"></b></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
+    this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), v: el.querySelector('.hpv'), lv: -1, lw: -1, lg: -1, low: null, down: null }; });
+    $('bSk').setAttribute('aria-label', '技 ' + game.player.def.skill);
     this.revShown = null; this.stQ = -1; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
@@ -488,6 +498,7 @@ class UI {
       const p = this.pm[h.kind]; if (!p) continue;
       const w = Math.round(h.hp / h.maxHp * 100), gg = Math.round(h.gauge);
       if (w !== p.lw) { p.hp.style.width = w + '%'; p.lag.style.width = w + '%'; p.lw = w; const low = w < 30; if (low !== p.low) { p.hp.classList.toggle('low', low); p.low = low; } }
+      if (h === game.player) { const hv = Math.max(0, Math.round(h.hp)); if (hv !== p.lv) { p.v.textContent = hv.toLocaleString() + ' / ' + Math.round(h.maxHp).toLocaleString(); p.lv = hv; } }
       if (gg !== p.lg) { p.g.style.width = gg + '%'; p.lg = gg; }
       if (h.downed !== p.down) { p.el.classList.toggle('down', h.downed); p.down = h.downed; }
       // downed tag with revive progress
@@ -530,11 +541,11 @@ class UI {
     if (game.mission) { // the mission's own bar: what to keep safe, or how many lanterns are lit
       const mb = game.mission.bar(); if (this.lastBoss < 0) { $('bossbar').classList.remove('hide'); $('bossbar').classList.add('mission'); }
       if (mb.name !== this.lastBossName) { this.lastBossName = mb.name; document.querySelector('#bossbar .bn').textContent = mb.name; }
-      const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
+      const bw = (mb.frac * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = ''; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
       $('bossBk').style.width = ((mb.sub || 0) * 100).toFixed(1) + '%';
     } else if (b) {
       if (this.lastBoss < 0) $('bossbar').classList.remove('hide');
-      const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
+      const bw = (b.hp / b.maxHp * 100).toFixed(1); if (bw !== this.lastBoss) { $('bossPc').textContent = Math.ceil(b.hp / b.maxHp * 100) + '%'; $('bossHp').style.width = bw + '%'; this.lastBoss = bw; }
       $('bossBk').style.width = (b.breakStun > 0 ? 100 : b.breakVal / b.breakMax * 100).toFixed(1) + '%';
     } else if (this.lastBoss !== -1) { $('bossbar').classList.add('hide'); this.lastBoss = -1; }
     // an arrow at the screen edge toward the mission's goal when it is out of sight
@@ -547,6 +558,7 @@ class UI {
         oa.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; oa.querySelector('i').style.setProperty('--a', (Math.atan2(x, y) * 180 / Math.PI).toFixed(0) + 'deg'); }
     } else if (this.oaShown) { oa.classList.add('hide'); this.oaShown = false; }
     // floating numbers
+    this.hudB = this.app.portrait ? (this.lastBoss === -1 ? 104 : 148) : 0;
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i]; n.t += dt;
       const f = n.t / n.life;
@@ -556,7 +568,7 @@ class UI {
       const sx = (this.v3.x * 0.5 + 0.5) * innerWidth + n.dx, sy = (-this.v3.y * 0.5 + 0.5) * innerHeight;
       const sc = f < 0.15 ? 0.6 + f / 0.15 * 0.6 : 1.2 - Math.min(0.2, (f - 0.15));
       n.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`;
-      n.el.style.opacity = f > 0.7 ? (1 - f) / 0.3 : 1;
+      n.el.style.opacity = sy < this.hudB ? 0 : f > 0.7 ? (1 - f) / 0.3 : 1; // never over the names and bars
     }
     // banner / cutin / hurt timers
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').classList.remove('on'); }
@@ -600,38 +612,41 @@ class UI {
     clearTimeout(this.biT); this.biT = setTimeout(() => el.classList.add('hide'), 2900);
   }
   hurtFlash() { $('hurt').classList.add('on'); this.hurtT = 0.12; }
+  resFigure() { const [k, win] = this.resBest, pv = this.app.pv; pv.modal = true; pv.key = null; pv.mount($('resStage'), k, this.gearFor()[k] || [], true); if (pv.anim) pv.anim.setLoop(win ? 'wave' : null); }
   showResult(r, mirror) {
     if (mirror) r = sanitizeResult(r);
     const on = this.app.online && this.app.online.active, guest = on && this.app.online.role === 'guest';
     $('again').classList.toggle('hide', guest); $('change').classList.toggle('hide', guest); $('resWait').classList.toggle('hide', !guest);
     $('leaveRoom').classList.toggle('hide', !on); $('craftBtn3').classList.toggle('hide', on);
-    $('change').textContent = on ? 'ロビーへ' : 'チームを変える';
+    $('change').textContent = on ? 'ロビーへ' : '隊を変える';
+    // experience first, so each row can show the level it ended on
+    const ups = {};
+    if (r.xp > 0 && Array.isArray(r.party)) {
+      const xp = store.get('xp', {}), eqAll = store.get('equip', {}), add = Math.min(400, r.xp | 0);
+      for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + add; const after = levelFromXp(xp[p.kind]).lv, u = ups[p.kind] = { add, lv: after };
+        if (after > before) { const e = eqAll[p.kind] || {}, s0 = heroStats(p.kind, before, [e.w, e.c]), s1 = heroStats(p.kind, after, [e.w, e.c]); u.from = before; u.hp = s1.hp - s0.hp; u.atk = s1.atk - s0.atk; } }
+      store.set('xp', xp); this.buildCards();
+    }
     setTimeout(() => {
       if (this.app.game.state !== 'result') return;
-      $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功！' : 'ミッション失敗…') : r.win ? 'おばけ退治 成功！' : (r.time >= TIME_LIMIT ? '時間切れ…' : '全滅してしまった…');
-      $('resRank').textContent = r.win ? r.rank : 'ざんねん';
-      $('resRank').style.fontSize = r.win ? '' : '40px';
+      $('result').classList.toggle('win', !!r.win);
+      $('cutin').classList.remove('on'); $('banner').classList.remove('on'); this.cutT = this.bannerT = 0;
+      $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功' : 'ミッション失敗') : r.win ? 'おばけ退治 成功' : (r.time >= TIME_LIMIT ? '時間切れ' : '全滅してしまった');
+      $('resRank').textContent = r.win ? r.rank : '残念';
       const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
       $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
-      $('resBars').innerHTML = r.party.map(p => `<div class="bar" style="--c:${p.color}"><span>${p.name}${p.kind === r.mvp ? '<span class="mvp">MVP</span>' : ''}</span><div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><span class="v">${p.dmg.toLocaleString()}${p.heal ? '<br>回復 ' + p.heal.toLocaleString() : ''}</span></div>`).join('');
-      const lt = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => `<span class="mat">${MATS[m].name}<b>+${r.loot[m]}</b></span>`).join('');
-      $('resLoot').innerHTML = lt ? lt : '';
+      $('resBars').innerHTML = r.party.map(p => { const u = ups[p.kind], h = HEROES[p.kind], src = h && this.thumbImg(p.kind) ? this.app.pv.thumb(p.kind) : '';
+        return `<div class="bar" style="--c:${h ? h.color : p.color}">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
+          <div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><div class="x">${u && u.from ? `体力+${u.hp} 攻撃+${u.atk}` : p.heal ? '回復 ' + p.heal.toLocaleString() : u ? `経験 +${u.add}` : ''}</div></div>`; }).join('');
+      $('resLoot').innerHTML = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => matChip(m, '+' + r.loot[m])).join('');
+      // the best of the four stands in front of the lantern
+      const best = HEROES[r.mvp] ? r.mvp : (r.party.find(p => HEROES[p.kind]) || {}).kind;
+      $('resMvp').innerHTML = best && r.win ? `<b>MVP</b>${HEROES[best].name}` : best ? 'あきらめずに、もう一度' : '';
       $('result').classList.remove('hide');
+      if (best) { this.resOn = true; this.resBest = [best, !!r.win]; this.resFigure(); }
       $('hud').classList.add('hide'); $('ctl').classList.add('hide');
     }, r.win ? 2200 : 1400);
-    const lvLines = [];
-    if (r.xp > 0 && Array.isArray(r.party)) {
-      const xp = store.get('xp', {});
-      const eqAll = store.get('equip', {});
-      for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + Math.min(400, r.xp | 0); const after = levelFromXp(xp[p.kind]).lv;
-        let up = '';
-        if (after > before) { const e = eqAll[p.kind] || {}, s0 = heroStats(p.kind, before, [e.w, e.c]), s1 = heroStats(p.kind, after, [e.w, e.c]);
-          up = ` <b>Lv${before}→Lv${after}</b><small>体力 ${s0.hp}→${s1.hp}（+${s1.hp - s0.hp}）・攻撃 ${s0.atk}→${s1.atk}（+${s1.atk - s0.atk}）</small>`; }
-        lvLines.push(`<span>${HEROES[p.kind].name} +${Math.min(400, r.xp | 0)}けいけん${up}</span>`); }
-      store.set('xp', xp); this.buildCards();
-    }
-    setTimeout(() => { $('resLv').innerHTML = lvLines.join(''); }, 0);
     if (r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
     if (r.win) {
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
