@@ -741,6 +741,9 @@ class BossAI extends EnemyAI {
       const f = a.facing, len = 9, ex = clamp(a.pos.x + Math.sin(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2), ez = clamp(a.pos.z + Math.cos(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2);
       a.tele = [g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: f, len, w: 2.0, delay: w * 0.8, hurts: 0, color: 0xff2a2a,
         onFire: tl => { done(); a.anim.play('sweep'); g.teleHit(tl, a, 0.95, { knock: 6 }); a.pos.x = ex; a.pos.z = ez; g.world.fx.slash(a.pos, f + Math.PI, 0xff4a3a, 4, false, 1.4); g.sfx('heavy'); } })];
+    } else if (kind === 'akebo') { // a palm of sunlight: a wide bright cone that pushes heroes back
+      a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 8.5, ang: 1.5, delay: w, hurts: 0, color: 0xffc83a,
+        onFire: tl => { done(); a.anim.play('sweep'); g.teleHit(tl, a, 0.95, { knock: 10 }); g.world.fx.slash(a.pos, a.facing, 0xffd76a, 8, false, 1.6); g.world.fx.burst(a.forward(3).setY(1.6), 0xffe9a8, 26, 9, 3, 0.7, true); g.shake(0.4); g.sfx('heavy'); } })];
     } else { // kurayami: three shadow claws in a fan
       a.tele = [-0.45, 0, 0.45].map((off, i) => g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing + off, r: 6.5, ang: 0.55, delay: w, hurts: 0, color: 0x9a6aff, layer: i,
         onFire: tl => { if (!i) { done(); a.anim.play('sweep'); g.sfx('heavy'); } g.teleHit(tl, a, 0.75, { knock: 5 }); g.world.fx.slash(a.pos, a.facing + off, 0x9a6aff, 6, false, 1.2); } }));

@@ -346,6 +346,8 @@ class FX {
       bolt: [0xffe14a, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(0xffe14a, 0xcc9900)));
         const z = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), mat(0xfff6a0, 0xcc9900)); z.position.y = 0.42; z.rotation.z = 0.5; g.add(z); return g; }],
       blade: [0xff5a4a, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.05), mat(0xd84a3a, 0x771111)); m.rotation.z = 0.7; return m; }],
+      dawn: [0xffc83a, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0xffd76a, 0xcc8800)));
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 24), mat(0xffa020, 0xaa5500)); ring.rotation.x = Math.PI / 2.6; g.add(ring); return g; }],
     };
     function mat(color, emissive) { return new THREE.MeshLambertMaterial({ color, emissive: emissive || 0x222222 }); }
     const def = defs[kind] || defs.cloth;

@@ -244,7 +244,7 @@ const BOSSES = {
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
 };
-const BOSS_ORDER = ['kurayami', 'gantetsu', 'raigou', 'hisame', 'yasha']; // by strength (★2 ★3 ★3 ★4 ★5); every boss stays open to choose
+const BOSS_ORDER = ['kurayami', 'gantetsu', 'raigou', 'hisame', 'yasha', 'akebo']; // by strength (★2 ★3 ★3 ★4 ★5 ★6); every boss stays open to choose
 
 // ===== materials & equipment (crafted from what you collect) =====
 const MATS = {
@@ -255,8 +255,9 @@ const MATS = {
   gold: { name: '金のランタン片', desc: 'Sランクでもらえる' },
   bolt: { name: '雷の宝玉', desc: 'ライゴウが落とす' },
   blade: { name: '朱鬼の刃金', desc: 'シュキマルが落とす' },
+  dawn: { name: '暁の宝珠', desc: '暁照大神アケボノが落とす' },
 };
-const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold', 'bolt', 'blade'];
+const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold', 'bolt', 'blade', 'dawn']; // append only: the order travels over the network
 const GEAR = {
   // weapons
   w_glow: { slot: 'w', name: '夜光のつるぎ', prop: { t: 'blade', c: 0x9fe8ff },  fx: { atk: 0.12 }, cost: { crystal: 2, fang: 1 }, text: '攻撃 +12%' },

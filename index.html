@@ -10941,7 +10941,7 @@ const BOSSES = {
     patterns: { 1: ['iai', 'sweep', 'bladeRain', 'flameWave', 'warp'], 2: ['iai', 'iaiTriple', 'sweep', 'bladeRain', 'flameWave', 'warp', 'cross', 'clones'],
       3: ['iaiTriple', 'bladeRain', 'flameWave', 'clones', 'cross', 'beam', 'storm', 'pull', 'combo'] } },
 };
-const BOSS_ORDER = ['kurayami', 'gantetsu', 'raigou', 'hisame', 'yasha']; // by strength (★2 ★3 ★3 ★4 ★5); every boss stays open to choose
+const BOSS_ORDER = ['kurayami', 'gantetsu', 'raigou', 'hisame', 'yasha', 'akebo']; // by strength (★2 ★3 ★3 ★4 ★5 ★6); every boss stays open to choose
 
 // ===== materials & equipment (crafted from what you collect) =====
 const MATS = {
@@ -10952,8 +10952,9 @@ const MATS = {
   gold: { name: '金のランタン片', desc: 'Sランクでもらえる' },
   bolt: { name: '雷の宝玉', desc: 'ライゴウが落とす' },
   blade: { name: '朱鬼の刃金', desc: 'シュキマルが落とす' },
+  dawn: { name: '暁の宝珠', desc: '暁照大神アケボノが落とす' },
 };
-const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold', 'bolt', 'blade'];
+const MAT_ORDER = ['cloth', 'fang', 'crystal', 'horn', 'gold', 'bolt', 'blade', 'dawn']; // append only: the order travels over the network
 const GEAR = {
   // weapons
   w_glow: { slot: 'w', name: '夜光のつるぎ', prop: { t: 'blade', c: 0x9fe8ff },  fx: { atk: 0.12 }, cost: { crystal: 2, fang: 1 }, text: '攻撃 +12%' },
@@ -10993,6 +10994,7 @@ const ROLE_SEAL = { 'アタッカー': ['攻', '#b8321c'], 'タンク': ['守', 
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 168000, atk: 335, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -11001,6 +11003,10 @@ Object.assign(BOSSES, {
   gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
+  akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。光の柱と太陽の輪で、ランタンの灯りを消しにくる。最強の相手。',
+    moves: ['太陽の輪', '光の柱', '夜明けの波', '暁の嵐'], mat: 'dawn', mat2: 'gold',
+    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs'], 2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'cross', 'warp', 'storm'],
+      3: ['sunring', 'dawnpillars', 'dawnwave', 'storm', 'beam', 'combo', 'cross'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -11053,11 +11059,39 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       if (a.tele) a.tele.push(inner); } }));
     a.act(null, w + 1.7, [[w + 1.3, () => a.tele = null]]);
   }
+  if (p === 'sunring') { // two rings of sunlight, out then in: step close, then step away
+    a.anim.setLoop('windup'); g.banner('太陽の輪', 'warn'); const w = 1.5 * sp; a.tele = [];
+    g.safeMark && g.safeMark(a.pos.x, a.pos.z, 0, 4.6, w);
+    a.tele.push(g.telegraph({ owner: a, shape: 'donut', x: a.pos.x, z: a.pos.z, r0: 4.6, r: 15, delay: w, hurts: 0, color: 0xffc83a,
+      onFire: tl => { g.teleHit(tl, a, 1.2, { knock: 8 }); g.world.fx.ring(a.pos, 0xffd76a, 4, 15, 0.6); g.shake(0.45); g.sfx('stomp');
+        if (!a.alive || a.stun > 0) return;
+        g.banner('今度は外へ！', 'warn'); g.safeMark && g.safeMark(a.pos.x, a.pos.z, 5.2, 9, 1.15);
+        const inner = g.telegraph({ owner: a, shape: 'circle', x: a.pos.x, z: a.pos.z, r: 4.8, delay: 1.15, hurts: 0, layer: 1, color: 0xffa020,
+          onFire: tl => { g.teleHit(tl, a, 1.2, { knock: 9 }); g.world.fx.ring(a.pos, 0xffc83a, 1, 5, 0.5); g.sfx('stomp'); } });
+        if (a.tele) a.tele.push(inner); } }));
+    a.act(null, w + 1.8, [[w + 1.4, () => a.tele = null]]);
+  }
+  if (p === 'dawnpillars') { // pillars of light come down on every hero, twice
+    a.anim.play('pray'); g.banner('光の柱', 'warn'); const ev = [], rounds = ai.phase === 3 ? 3 : 2;
+    for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: 0xffc83a }); g.sfx('enemyShot'); }]);
+    a.act(null, rounds * 1.15 + 0.8, ev);
+  }
+  if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
+    a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];
+    for (let x = -15; x <= 15; x += 3.4) { if (Math.abs(x - gap) < 3.6) continue;
+      a.tele.push(circleAt(x, a.pos.z > 0 ? -6 : 6, 2.6, w, 1.1, { layer: 2, color: 0xffd76a })); }
+    g.safeMark && g.safeMark(gap, a.pos.z > 0 ? -6 : 6, 0, 3.2, w);
+    a.act(null, w + 0.8, [[w, () => { a.anim.setLoop(null); a.anim.play('roar'); g.shake(0.4); }], [w + 0.5, () => a.tele = null]]);
+  }
 }
 
 // stand-ins when the painted body cannot be loaded (both are loaded only when the boss is chosen)
 MODELS.gantetsu = Object.assign({}, MODELS.raigou, { id: 'gantetsu', scale: (MODELS.raigou.scale || 1) * 0.88 });
 MODELS.hisame = Object.assign({}, MODELS.raigou, { id: 'hisame', style: 'ghost' });
+// the dawn god: a towering white-and-gold figure (procedural stand-in until a picture is drawn)
+MODELS.akebo = Object.assign({}, MODELS.kurayami, { id: 'akebo', scale: 3.5,
+  colors: { body: 0xf6ead2, skin: 0xfff6e0, arm: 0xf6ead2, fore: 0xe8c878, leg: 0xf0dfae, foot: 0xd9b44a, hand: 0xe8c878, belt: 0xc83a1e },
+  props: [{ bone: 'handR', t: 'flame', c: 0xffc83a, s: 2.2 }, { bone: 'handL', t: 'flame', c: 0xffa020, s: 2.2 }, { bone: 'head', t: 'crest', c: 0xffc83a }] });
 
 // ===== world: arena, lights, effects =====
 const ARENA_R = 20;
@@ -11407,6 +11441,8 @@ class FX {
       bolt: [0xffe14a, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(0xffe14a, 0xcc9900)));
         const z = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), mat(0xfff6a0, 0xcc9900)); z.position.y = 0.42; z.rotation.z = 0.5; g.add(z); return g; }],
       blade: [0xff5a4a, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.05), mat(0xd84a3a, 0x771111)); m.rotation.z = 0.7; return m; }],
+      dawn: [0xffc83a, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0xffd76a, 0xcc8800)));
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 24), mat(0xffa020, 0xaa5500)); ring.rotation.x = Math.PI / 2.6; g.add(ring); return g; }],
     };
     function mat(color, emissive) { return new THREE.MeshLambertMaterial({ color, emissive: emissive || 0x222222 }); }
     const def = defs[kind] || defs.cloth;
@@ -12669,6 +12705,9 @@ class BossAI extends EnemyAI {
       const f = a.facing, len = 9, ex = clamp(a.pos.x + Math.sin(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2), ez = clamp(a.pos.z + Math.cos(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2);
       a.tele = [g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: f, len, w: 2.0, delay: w * 0.8, hurts: 0, color: 0xff2a2a,
         onFire: tl => { done(); a.anim.play('sweep'); g.teleHit(tl, a, 0.95, { knock: 6 }); a.pos.x = ex; a.pos.z = ez; g.world.fx.slash(a.pos, f + Math.PI, 0xff4a3a, 4, false, 1.4); g.sfx('heavy'); } })];
+    } else if (kind === 'akebo') { // a palm of sunlight: a wide bright cone that pushes heroes back
+      a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 8.5, ang: 1.5, delay: w, hurts: 0, color: 0xffc83a,
+        onFire: tl => { done(); a.anim.play('sweep'); g.teleHit(tl, a, 0.95, { knock: 10 }); g.world.fx.slash(a.pos, a.facing, 0xffd76a, 8, false, 1.6); g.world.fx.burst(a.forward(3).setY(1.6), 0xffe9a8, 26, 9, 3, 0.7, true); g.shake(0.4); g.sfx('heavy'); } })];
     } else { // kurayami: three shadow claws in a fan
       a.tele = [-0.45, 0, 0.45].map((off, i) => g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing + off, r: 6.5, ang: 0.55, delay: w, hurts: 0, color: 0x9a6aff, layer: i,
         onFire: tl => { if (!i) { done(); a.anim.play('sweep'); g.sfx('heavy'); } g.teleHit(tl, a, 0.75, { knock: 5 }); g.world.fx.slash(a.pos, a.facing + off, 0x9a6aff, 6, false, 1.2); } }));
@@ -13044,7 +13083,7 @@ class Game {
     if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
-    let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
+    let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0, dawn: 0 };
     if (this.mission) loot = this.mission.loot(win, rank, this.diffKey === 'hard');
     else if (win) {
       const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
@@ -14182,7 +14221,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'a5dda4aab5', BUILD_AT = 1798438332781; // filled in by build.mjs
+const BUILD = '026e3c2cb6', BUILD_AT = 1798442552210; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -14477,7 +14516,7 @@ const Accounts = {
 };
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const MAT_COLOR = { cloth: '#d9d3ea', fang: '#f0dfae', crystal: '#a77cf0', horn: '#c98a5a', gold: '#ffc94a', bolt: '#59d6c0', blade: '#f0603f' };
+const MAT_COLOR = { cloth: '#d9d3ea', fang: '#f0dfae', crystal: '#a77cf0', horn: '#c98a5a', gold: '#ffc94a', bolt: '#59d6c0', blade: '#f0603f', dawn: '#ffc83a' };
 const matChip = (m, t) => `<span class="mat" style="--mc:${MAT_COLOR[m] || '#cbb99b'}">${MATS[m].name}<b>${t}</b></span>`;
 const cleanName = n => String(n || '').replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 10);
 

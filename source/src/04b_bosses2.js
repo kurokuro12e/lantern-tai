@@ -4,6 +4,7 @@
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 168000, atk: 335, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -12,6 +13,10 @@ Object.assign(BOSSES, {
   gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
+  akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。光の柱と太陽の輪で、ランタンの灯りを消しにくる。最強の相手。',
+    moves: ['太陽の輪', '光の柱', '夜明けの波', '暁の嵐'], mat: 'dawn', mat2: 'gold',
+    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs'], 2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'cross', 'warp', 'storm'],
+      3: ['sunring', 'dawnpillars', 'dawnwave', 'storm', 'beam', 'combo', 'cross'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -64,8 +69,36 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       if (a.tele) a.tele.push(inner); } }));
     a.act(null, w + 1.7, [[w + 1.3, () => a.tele = null]]);
   }
+  if (p === 'sunring') { // two rings of sunlight, out then in: step close, then step away
+    a.anim.setLoop('windup'); g.banner('太陽の輪', 'warn'); const w = 1.5 * sp; a.tele = [];
+    g.safeMark && g.safeMark(a.pos.x, a.pos.z, 0, 4.6, w);
+    a.tele.push(g.telegraph({ owner: a, shape: 'donut', x: a.pos.x, z: a.pos.z, r0: 4.6, r: 15, delay: w, hurts: 0, color: 0xffc83a,
+      onFire: tl => { g.teleHit(tl, a, 1.2, { knock: 8 }); g.world.fx.ring(a.pos, 0xffd76a, 4, 15, 0.6); g.shake(0.45); g.sfx('stomp');
+        if (!a.alive || a.stun > 0) return;
+        g.banner('今度は外へ！', 'warn'); g.safeMark && g.safeMark(a.pos.x, a.pos.z, 5.2, 9, 1.15);
+        const inner = g.telegraph({ owner: a, shape: 'circle', x: a.pos.x, z: a.pos.z, r: 4.8, delay: 1.15, hurts: 0, layer: 1, color: 0xffa020,
+          onFire: tl => { g.teleHit(tl, a, 1.2, { knock: 9 }); g.world.fx.ring(a.pos, 0xffc83a, 1, 5, 0.5); g.sfx('stomp'); } });
+        if (a.tele) a.tele.push(inner); } }));
+    a.act(null, w + 1.8, [[w + 1.4, () => a.tele = null]]);
+  }
+  if (p === 'dawnpillars') { // pillars of light come down on every hero, twice
+    a.anim.play('pray'); g.banner('光の柱', 'warn'); const ev = [], rounds = ai.phase === 3 ? 3 : 2;
+    for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: 0xffc83a }); g.sfx('enemyShot'); }]);
+    a.act(null, rounds * 1.15 + 0.8, ev);
+  }
+  if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
+    a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];
+    for (let x = -15; x <= 15; x += 3.4) { if (Math.abs(x - gap) < 3.6) continue;
+      a.tele.push(circleAt(x, a.pos.z > 0 ? -6 : 6, 2.6, w, 1.1, { layer: 2, color: 0xffd76a })); }
+    g.safeMark && g.safeMark(gap, a.pos.z > 0 ? -6 : 6, 0, 3.2, w);
+    a.act(null, w + 0.8, [[w, () => { a.anim.setLoop(null); a.anim.play('roar'); g.shake(0.4); }], [w + 0.5, () => a.tele = null]]);
+  }
 }
 
 // stand-ins when the painted body cannot be loaded (both are loaded only when the boss is chosen)
 MODELS.gantetsu = Object.assign({}, MODELS.raigou, { id: 'gantetsu', scale: (MODELS.raigou.scale || 1) * 0.88 });
 MODELS.hisame = Object.assign({}, MODELS.raigou, { id: 'hisame', style: 'ghost' });
+// the dawn god: a towering white-and-gold figure (procedural stand-in until a picture is drawn)
+MODELS.akebo = Object.assign({}, MODELS.kurayami, { id: 'akebo', scale: 3.5,
+  colors: { body: 0xf6ead2, skin: 0xfff6e0, arm: 0xf6ead2, fore: 0xe8c878, leg: 0xf0dfae, foot: 0xd9b44a, hand: 0xe8c878, belt: 0xc83a1e },
+  props: [{ bone: 'handR', t: 'flame', c: 0xffc83a, s: 2.2 }, { bone: 'handL', t: 'flame', c: 0xffa020, s: 2.2 }, { bone: 'head', t: 'crest', c: 0xffc83a }] });

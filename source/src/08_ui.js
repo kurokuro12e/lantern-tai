@@ -197,7 +197,7 @@ const Accounts = {
 };
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const MAT_COLOR = { cloth: '#d9d3ea', fang: '#f0dfae', crystal: '#a77cf0', horn: '#c98a5a', gold: '#ffc94a', bolt: '#59d6c0', blade: '#f0603f' };
+const MAT_COLOR = { cloth: '#d9d3ea', fang: '#f0dfae', crystal: '#a77cf0', horn: '#c98a5a', gold: '#ffc94a', bolt: '#59d6c0', blade: '#f0603f', dawn: '#ffc83a' };
 const matChip = (m, t) => `<span class="mat" style="--mc:${MAT_COLOR[m] || '#cbb99b'}">${MATS[m].name}<b>${t}</b></span>`;
 const cleanName = n => String(n || '').replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 10);
 
