@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed', 'lastmate'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed', 'lastmate', 'cleared'];
 const SAVE_VER = 3;
 const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
@@ -11,8 +11,10 @@ function mergeSave(a, b) {
   if (b.xp) { o.xp = Object.assign({}, a.xp || {}); for (const k in b.xp) o.xp[k] = Math.max(o.xp[k] | 0, b.xp[k] | 0); }
   if (Array.isArray(b.items)) o.items = [...new Set([...(a.items || []), ...b.items])].filter(id => GEAR[id]);
   if (b.mats && typeof b.mats === 'object') { o.mats = Object.assign({}, a.mats || {}); for (const k in b.mats) o.mats[k] = Math.max(o.mats[k] | 0, b.mats[k] | 0); }
-  if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
+  if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length - 1) * 4 : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
   for (const k of ['equip', 'party', 'boss', 'fcode', 'mission']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  if (b.cleared && typeof b.cleared === 'object') { const sc = s => s ? 'CBAS'.indexOf(s) : -1; o.cleared = JSON.parse(JSON.stringify(a.cleared || {}));
+    for (const k in b.cleared) for (const d of ['normal', 'hard', 'oni']) if (sc(b.cleared[k] && b.cleared[k][d]) > sc(o.cleared[k] && o.cleared[k][d])) { o.cleared[k] = o.cleared[k] || {}; o.cleared[k][d] = b.cleared[k][d]; } }
   if (Array.isArray(b.claimed)) o.claimed = [...new Set([...(a.claimed || []), ...b.claimed])].slice(-50);
   if (Array.isArray(b.friends)) { const have = new Set((a.friends || []).map(f => f.code)); o.friends = [...(a.friends || []), ...b.friends.filter(f => f && !have.has(f.code))]; }
   return o;
@@ -133,7 +135,8 @@ const Accounts = {
     if (Array.isArray(o.data.items)) d.items = o.data.items.filter(id => GEAR[id]);
     if (o.data.equip && typeof o.data.equip === 'object') { d.equip = {}; for (const k of HERO_ORDER) { const e = o.data.equip[k]; if (e && typeof e === 'object') d.equip[k] = { w: GEAR[e.w] ? e.w : undefined, c: GEAR[e.c] ? e.c : undefined }; } }
     if (Array.isArray(o.data.party)) d.party = o.data.party.filter(k => HEROES[k]).slice(0, 4);
-    if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
+    if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+{0,2}$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
+    if (o.data.cleared && typeof o.data.cleared === 'object') { d.cleared = {}; for (const k of [...BOSS_ORDER, ...MISSION_ORDER.map(m => 'm:' + m)]) { const c = o.data.cleared[k]; if (c && typeof c === 'object') { d.cleared[k] = {}; for (const df of ['normal', 'hard', 'oni']) if (/^[SABC]$/.test(c[df] || '')) d.cleared[k][df] = c[df]; } } }
     if (BOSSES[o.data.boss]) d.boss = o.data.boss;
     if (MISSIONS[o.data.mission]) d.mission = o.data.mission;
     if (/^[A-Z2-9]{6}$/.test(o.data.fcode || '')) d.fcode = o.data.fcode;
@@ -282,10 +285,13 @@ class UI {
     if (this.bossFrom === 'online' && on) { if (on.role === 'guest') return (on.want && on.want.diff) || (on.hostPeer() && on.hostPeer().presence.diff) || 'normal'; return on.diff; }
     return this.app.diff; }
   recInfo(k, diff) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv();
-    const rec = b.rec + ((diff || this.curDiff()) === 'hard' ? 10 : 0), gap = rec - t;
+    const dd = diff || this.curDiff(), rec = b.rec + (dd === 'hard' ? 10 : dd === 'oni' ? 20 : 0), gap = rec - t;
     return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
+  oniUnlocked(k) { const c = (store.get('cleared', {}) || {})[k] || {}; return !!c.hard; }
+  clearMark(k) { const c = (store.get('cleared', {}) || {})[k] || {};
+    return `<span class="clr"><i class="${c.normal ? 'on' : ''}">普通${c.normal ? ' ' + c.normal : ''}</i><i class="${c.hard ? 'on hard' : ''}">難しい${c.hard ? ' ' + c.hard : ''}</i>${c.hard ? `<i class="${c.oni ? 'on oni' : ''}">鬼${c.oni ? ' ' + c.oni : ''}</i>` : ''}</span>`; }
   bossLabel(k, diff) { const r = this.recInfo(k, diff), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
-  markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
+  markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; if ($('diff')) this.markDiff(A.diff); $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
   openBoss(from) { this.bossFrom = from || 'select'; const on = this.app.online;
     if (from === 'online' && on.role === 'guest') { const hp = on.hostPeer() && on.hostPeer().presence, w = on.want;
       this.bossPick = w ? (w.mi ? 'm:' + w.mi : w.boss) : hp ? (hp.mi ? 'm:' + hp.mi : hp.boss) : on.boss; }
@@ -295,7 +301,7 @@ class UI {
   bossFace(k) { if (this.app.pv.thumbs) delete this.app.pv.thumbs[k]; const im = $('bossList').querySelector(`[data-b="${k}"] img`), src = this.app.pv.thumb(k); if (im && src) im.src = src; }
   renderBoss() {
     const k = this.bossPick, mi = k.startsWith('m:') ? k.slice(2) : null;
-    const card = (x, name) => { const r = this.recInfo(x); const src = x.startsWith('m:') ? '' : this.app.pv.thumb(x); return `<button class="bcard ${x === k ? 'on' : ''} ${x.startsWith('m:') ? 'mcard' : ''}" data-b="${x}">${src ? `<img class="bf" alt="" src="${src}">` : `<span class="bf">${icon(x.startsWith('m:') ? 'lantern' : 'oni')}</span>`}<i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${name}</b></button>`; };
+    const card = (x, name) => { const r = this.recInfo(x); const src = x.startsWith('m:') ? '' : this.app.pv.thumb(x); return `<button class="bcard ${x === k ? 'on' : ''} ${x.startsWith('m:') ? 'mcard' : ''}" data-b="${x}">${src ? `<img class="bf" alt="" src="${src}">` : `<span class="bf">${icon(x.startsWith('m:') ? 'lantern' : 'oni')}</span>`}<i class="rec ${r.cls}">推奨Lv${r.rec}</i><b>${name}</b>${this.clearMark(x)}</button>`; };
     $('bossList').innerHTML = '<div class="bhead">ボス</div>' + BOSS_ORDER.map(x => card(x, ENEMIES[x].name)).join('') +
       '<div class="bhead">ミッション</div>' + MISSION_ORDER.map(x => card('m:' + x, MISSIONS[x].name)).join('');
     $('bossList').querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { Sound.play('ui'); this.bossPick = c.dataset.b; this.renderBoss(); }));
@@ -408,7 +414,10 @@ class UI {
     this.spReady = null; this.held.attack = false;
     if (!quiet) this.banner(h.def.name + ' に交代！', 'small');
   }
-  markDiff(d) { $('diff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === d)); }
+  markDiff(d) { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss, un = this.oniUnlocked(k);
+    if (d === 'oni' && !un) { A.diff = 'hard'; d = 'hard'; }
+    $('diff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === d);
+      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（難しいクリアで解放）'; } }); }
   show(screen) {
     for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
     for (const id of ['pause', 'result']) $(id).classList.add('hide');
@@ -792,9 +801,13 @@ class UI {
     if (!already && r.rid) store.set('claimed', [...(Array.isArray(claimed) ? claimed : []), r.rid].slice(-50));
     if (r.win) {
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
-      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (this.app.diff === 'hard' ? '+' : '');
-      const old = best[k]; const score = s => s ? order.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1;
+      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (this.app.diff === 'hard' ? '+' : this.app.diff === 'oni' ? '++' : '');
+      const old = best[k]; const score = s => s ? order.indexOf(s[0]) + (s.length - 1) * 4 : -1;
       if (score(tag) > score(old)) { best[k] = tag; store.set('best', best); this.buildCards(); }
+      const ck = r.mission ? 'm:' + r.mission : (on ? this.app.online.boss : this.app.boss);
+      const df = on && this.app.online.role === 'guest' ? ((this.app.online.hostPeer() && this.app.online.hostPeer().presence.diff) || 'normal') : this.app.diff;
+      if (ck && (BOSSES[ck] || r.mission)) { const cleared = store.get('cleared', {}) || {}; cleared[ck] = cleared[ck] || {};
+        if (score(r.rank) > score(cleared[ck][df])) { cleared[ck][df] = r.rank; store.set('cleared', cleared); } }
     }
   }
 }

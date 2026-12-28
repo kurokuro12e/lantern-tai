@@ -157,7 +157,7 @@ class Online {
   propose(patch) { this.want = Object.assign({}, this.want || { boss: this.boss, mi: this.mission, diff: this.diff }, patch); this.readyFlag = false; this.sendLobby(); this.renderLobby(); }
   proposal() { const g = this.role === 'host' ? this.guestPeer() : null, w = g && g.presence.want;
     if (!w || typeof w !== 'object') return null;
-    const boss = BOSSES[w.boss] ? w.boss : this.boss, mi = MISSIONS[w.mi] ? w.mi : null, diff = w.diff === 'hard' ? 'hard' : 'normal';
+    const boss = BOSSES[w.boss] ? w.boss : this.boss, mi = MISSIONS[w.mi] ? w.mi : null, diff = ['hard', 'oni'].includes(w.diff) ? w.diff : 'normal';
     return (boss === this.boss && mi === this.mission && diff === this.diff) ? null : { boss, mi, diff }; }
   adoptProposal() { const p = this.proposal(); if (!p) return; this.boss = p.boss; this.mission = p.mi; this.diff = p.diff; this.readyFlag = false; this.sendLobby(); this.renderLobby(); }
   sendStamp(id) { if (!this.named || !STAMPS.some(s => s[0] === id)) return; this.stampId = id; this.stampN++; this.sendCommon();
@@ -250,7 +250,8 @@ class Online {
     $('onMateHead').classList.add('hide');
     $('onHostOnly').classList.remove('hide');
     const shownDiff = this.role === 'guest' ? ((this.want && this.want.diff) || (other && other.presence.diff) || 'normal') : this.diff;
-    $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === shownDiff));
+    $('onDiff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === shownDiff);
+      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（難しいクリアで解放）'; } });
     const prop = this.proposal();
     $('onAdopt').classList.toggle('hide', !prop);
     const myBuild = this.buildNo(), otherBuild = other && other.presence.build;
@@ -265,7 +266,7 @@ class Online {
     if (this.role === 'host') {
       if (!other) status = '友だちのスマホでQRコードを読み取るか、招待リンクを開くか、このコードを入れてもらってください。';
       else if (other.presence.hero === this.hero) status = 'なかまと同じキャラです。どちらかが別のキャラをえらんでください。';
-      else if (prop) status = `なかまの提案: ${prop.mi ? 'ミッション「' + MISSIONS[prop.mi].name + '」' : '相手は' + ENEMIES[prop.boss].name}・${prop.diff === 'hard' ? 'むずかしい' : 'ふつう'}。「提案を採用する」で変えられます。`;
+      else if (prop) status = `なかまの提案: ${prop.mi ? 'ミッション「' + MISSIONS[prop.mi].name + '」' : '相手は' + ENEMIES[prop.boss].name}・${prop.diff === 'oni' ? '鬼むずかしい' : prop.diff === 'hard' ? 'むずかしい' : 'ふつう'}。「提案を採用する」で変えられます。`;
       else if (!bothReady) status = 'キャラと相手を決めたら、2人とも「準備OK」を押してください。';
       else status = `2人とも準備OK。${this.mission ? 'ミッション「' + MISSIONS[this.mission].name + '」' : '相手は' + ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
       go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero] || !bothReady;
@@ -273,7 +274,7 @@ class Online {
       const hp = other && other.presence;
       status = !other ? 'コードが合っているか確認してください。ホストがルームを作ると表示されます。' : hp.hero === this.hero ? 'ホストと同じキャラです。別のキャラをえらんでください。' :
         this.want ? '提案をホストに送りました。決めるのはホストです。キャラが決まったら「準備OK」を押してください。' :
-        `相手や難易度は下から提案できます。キャラが決まったら「準備OK」を押してください（相手: ${bk ? ENEMIES[bk].name : '未定'}・${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
+        `相手や難易度は下から提案できます。キャラが決まったら「準備OK」を押してください（相手: ${bk ? ENEMIES[bk].name : '未定'}・${hp.diff === 'oni' ? '鬼むずかしい' : hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
     }
     if (versionDiff) status += ' 2台でゲームの版が違います。古いほうを更新すると安定します。';
     $('onStatus').textContent = status;
