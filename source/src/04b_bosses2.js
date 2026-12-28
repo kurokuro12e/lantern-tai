@@ -8,8 +8,8 @@ Object.assign(ENEMIES, {
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
-    moves: ['梅吹雪', '氷柱の道', '白い世界', '袖のひと払い'], mat: 'crystal', mat2: 'cloth',
-    patterns: { 1: ['sweep', 'petals', 'icepath', 'charge'], 2: ['sweep', 'petals', 'icepath', 'whiteout', 'charge', 'slam'], 3: ['petals', 'icepath', 'whiteout', 'slam', 'charge', 'combo'] } },
+    moves: ['梅吹雪', '氷柱の道', '白い世界', '氷漬け', '袖のひと払い'], mat: 'crystal', mat2: 'cloth',
+    patterns: { 1: ['sweep', 'petals', 'icepath', 'charge'], 2: ['sweep', 'petals', 'icepath', 'whiteout', 'iceprison', 'charge', 'slam'], 3: ['petals', 'icepath', 'whiteout', 'iceprison', 'slam', 'charge', 'combo'] } },
   gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
@@ -129,6 +129,19 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.3, { knock: 12 });
         g.world.fx.ring(a.pos, 0xffc83a, 1, 7, 0.55); g.shake(0.6); g.sfx('stomp'); } }));
     a.act(null, w + 0.9, ev.concat([[w + 0.5, () => a.tele = null]]));
+  }
+  if (p === 'iceprison') { // circles of cold under two heroes: caught inside, you freeze solid; mash or an ally's taps crack the ice
+    const hs = alive().filter(h => !h.trapped && !h.downed); if (!hs.length) return;
+    a.anim.setLoop('windup'); g.banner('氷漬けの印！\n青い輪から出て', 'warn'); const w = 1.25 * sp; a.tele = [];
+    hs.slice(0, 2).forEach(h => a.tele.push(g.telegraph({ owner: a, shape: 'circle', x: h.pos.x, z: h.pos.z, r: 2.6, delay: w, hurts: 0, color: 0x66ccff, alpha: 0.55,
+      onFire: tl => { g.teleHit(tl, a, 0.55, { knock: 0 });
+        for (const v of alive()) if (!v.trapped && !v.downed && v.invuln <= 0 && dist(v.pos, tl) < 2.6) {
+          v.trapped = 3.6; v.frozen = true; v.rescue = 0; v.cancelAction(); v.vx = v.vz = 0;
+          g.floatText(v, '凍った！連打で割れ', 'hurt'); g.world.fx.pillar({ x: v.pos.x, z: v.pos.z }, 0xa8dcff, 5, 1.3, 0.8);
+          g.world.fx.burst(v.pos.clone().setY(1.2), 0xcfeaff, 24, 5, 3, 0.7, true);
+        }
+        g.sfx('enemyShot'); } })));
+    a.act(null, w + 0.8, [[w + 0.4, () => { a.anim.setLoop(null); a.tele = null; }]]);
   }
   if (p === 'capture') { // a cage of light takes one hero: mash to break out, allies mash beside them to rescue
     const hs = alive().filter(h => !h.trapped && !h.downed); if (!hs.length) return;

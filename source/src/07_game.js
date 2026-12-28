@@ -294,8 +294,8 @@ class Game {
     if (a !== v && dist(a.pos, v.pos) > 3.6) return false;
     v.rescue = (v.rescue || 0) + 0.14; this.sfx('tap');
     this.world.fx.rise(v.pos, 0xffd76a, 3, 0.5, 0.6);
-    if (v.rescue >= 1) { v.trapped = 0; v.rescue = 0; v.invuln = Math.max(v.invuln, 1.2);
-      this.banner(v.def.name + 'を救出した！', 'big'); this.world.fx.burst(v.pos.clone().setY(1.4), 0xffe9a8, 30, 9, 3, 0.8, true); this.sfx('heal'); }
+    if (v.rescue >= 1) { v.trapped = 0; v.rescue = 0; const wasFrozen = v.frozen; v.frozen = false; v.invuln = Math.max(v.invuln, 1.2);
+      this.banner(wasFrozen ? v.def.name + 'の氷が割れた！' : v.def.name + 'を救出した！', 'big'); this.world.fx.burst(v.pos.clone().setY(1.4), 0xffe9a8, 30, 9, 3, 0.8, true); this.sfx('heal'); }
     return true;
   }
   reviveTap(a) {
@@ -363,8 +363,9 @@ class Game {
     // light cage: mash to escape before it burns
     if (this.state === 'play') for (const h of this.heroes) if (h.trapped > 0) {
       h.trapped -= dt; h.vx = h.vz = 0;
-      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, 0xb46aff, 1.4, 1.7, 0.5); this.floatText(h, '救出 ' + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
-      if (h.trapped <= 0 && h.rescue < 1) { h.rescue = 0; this.banner(h.def.name + 'は光に焼かれた！', 'warn');
+      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, h.frozen ? 0xa8dcff : 0xb46aff, 1.4, 1.7, 0.5); this.floatText(h, (h.frozen ? '氷 ' : '救出 ') + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
+      if (h.trapped <= 0 && h.rescue < 1 && h.frozen) { h.rescue = 0; h.frozen = false; this.floatText(h, '氷がとけた', 'buff'); }
+      else if (h.trapped <= 0 && h.rescue < 1) { h.rescue = 0; this.banner(h.def.name + 'は光に焼かれた！', 'warn');
         const keep = h.invuln; h.invuln = 0; this.damage(h, this.boss ? this.boss.atk * 1.5 : 300, this.boss, { knock: 8, from: this.boss ? this.boss.pos : h.pos }); h.invuln = Math.max(h.invuln, keep); }
     }
     // revive gauge: filled by tapping the revive button next to a fallen ally, it drains when nobody taps
