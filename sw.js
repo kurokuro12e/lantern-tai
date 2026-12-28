@@ -1,10 +1,11 @@
 // ランタン隊 service worker. Built by build.mjs, which fills in the two lines below.
+// Before changing this file, read AGENTS.md (chapter 6): what an installed app keeps and how it notices an update.
 // - The page itself always comes from the network when there is one, so an update is never held back;
 //   the saved copy is used only without a connection (or when the network does not answer in time).
 // - Heavy files (3D bodies, three.js, Tone.js, PeerJS, fonts) are kept after the first read. Their addresses carry
 //   a content hash or a version number, so a changed file always has a new address and is read again.
 // The player's save is in localStorage; nothing here touches it.
-const BUILD = '50062c9ebb';
+const BUILD = '7b482b06a8';
 const ASSETS = ["models/donbee.glb?v=23713fbdf0","models/fox.glb?v=8235caacba","models/hisame.glb?v=aa1a54d867","models/kappa.glb?v=bda6f03d40","models/lantern.glb?v=eb41b0b10a","models/oni.glb?v=7f5a78e581","models/tengu.glb?v=73886f12eb","https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js","https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"]; // every hashed model address and pinned library address of this build
 const PAGE = 'lantern-page', FILES = 'lantern-files'; // the origin is shared with other pages, so only these two names are ever used
 const HOME = new URL('./', self.location).href, WAIT = 4000;
