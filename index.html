@@ -40,6 +40,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 button:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
 input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 h1,h2,h3,p{margin:0}
+small{font-size:max(11px,83%)} /* browser default shrinks <small> below 11px inside 13px text (lobby / missions on 320px phones) */
 .hide{display:none!important}
 .i{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .i .f{fill:currentColor;stroke:none}
@@ -8990,14 +8991,14 @@ const Sound = (() => {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     if (window.GameSFX) { try { fx = window.GameSFX.create(ctx, sfxBus); } catch (e) { fx = null; } }
   }
-  function resume() { init(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); /* an iPhone says 'interrupted' after a call */ if (window.Tone && Tone.start) Tone.start().catch(() => {}); if (ctx) loadBgm(); }
+  function resume() { init(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); /* an iPhone says 'interrupted' after a call */ if (ctx) loadBgm(); }
   // load Tone.js and build the instruments once, after the first tap, while the player is still in the menus
   function loadBgm() {
     if (bgmState !== 'none' || !HAS_DOM || !window.BattleBGM) return;
     bgmState = 'loading';
     const go = async () => {
       try {
-        const T = window.Tone; T.setContext(new T.Context(ctx)); try { await T.start(); } catch (e) {} if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} }
+        const T = window.Tone; T.setContext(new T.Context(ctx));
         bgm = window.BattleBGM.create(T, { destination: bgmBus, volume: BGM_LEVEL });
         await bgm.ready(); bgmState = 'ready'; window.__bgmReady = true; apply(true);
       } catch (e) { bgmState = 'failed'; bgm = null; apply(true); }
@@ -9018,7 +9019,6 @@ const Sound = (() => {
       if (!live) { oldMusic(want === 'boss' ? 'boss' : 'calm'); return; }
       oldMusic('off');
       const song = want === 'boss' ? 'boss' : 'normal';
-      setTimeout(() => { if ((want === 'battle' || want === 'boss') && window.Tone && Tone.Transport && Tone.Transport.state !== 'started') oldMusic(want === 'boss' ? 'boss' : 'calm'); }, 1200);
       if (song === bgmSong && !force) return;
       try {
         if (song === 'boss' && bgmSong === 'normal' && !force) bgm.toBoss(); // finish the bar, the bridge, then the boss track
@@ -14517,7 +14517,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'a04b807df9', BUILD_AT = 1798468890372; // filled in by build.mjs
+const BUILD = '0d7c7d9ec8', BUILD_AT = 1798468869607; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
