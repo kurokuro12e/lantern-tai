@@ -13,7 +13,7 @@ function vendor() {
   return `const GLTF_VENDOR = (() => {\n${gl}\n${mo}\nreturn { GLTFLoader, MeshoptDecoder };\n})();`;
 }
 // the smoothed bodies made with Blender: fetched next to the page (GitHub) or embedded (one-file Claude page)
-const modelsDir = fs.existsSync('models') ? 'models' : '../models', glbKinds = fs.existsSync(modelsDir) ? fs.readdirSync(modelsDir).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)) : [];
+const modelsDir = fs.existsSync('models') ? 'models' : '../models', glbKinds = fs.existsSync(modelsDir) ? fs.readdirSync(modelsDir).filter(f => f.endsWith('.glb') && f !== 'akebo-beast.glb').map(f => f.slice(0, -4)) : [];
 const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 10);
 const glbVer = Object.fromEntries(glbKinds.map(k => [k, hash(fs.readFileSync(`${modelsDir}/${k}.glb`))])); // the address of a body changes when the file does
 const embed = () => 'window.__GLB = {' + glbKinds.map(k => `${JSON.stringify(k)}:${JSON.stringify(fs.readFileSync(`${modelsDir}/${k}.glb`).toString('base64'))}`).join(',') + '};';
@@ -38,6 +38,7 @@ if (fs.existsSync('template.html')) {
   // home-screen app: manifest, icons, service worker, and the number an open page compares itself with to notice an update
   const libs = [...new Set(sa.match(/https:\/\/cdn\.jsdelivr\.net\/npm\/[^'"`\s)]+\.js/g))], assets = [...glbKinds.map(k => `models/${k}.glb?v=${glbVer[k]}`), ...libs];
   const swSrc = fs.readFileSync('pwa/sw.js', 'utf8').replace('__ASSETS__', () => JSON.stringify(assets)), now = Date.now(), ver = hash(sa + swSrc);
+  sa = sa.replace('<script type="module">', () => `<script>window.__GLB = {'akebo-beast':${JSON.stringify(fs.readFileSync(`${modelsDir}/akebo-beast.glb`).toString('base64'))}};</script>\n<script type="module">`);
   sa = sa.replace("const BUILD = '', BUILD_AT = 0;", `const BUILD = '${ver}', BUILD_AT = ${now};`); if (!sa.includes(ver)) throw new Error('no build number in the page');
   fs.writeFileSync('dist/standalone/index.html', sa);
   fs.writeFileSync('dist/standalone/sw.js', swSrc.replace('__BUILD__', ver));
