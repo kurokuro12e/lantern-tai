@@ -261,4 +261,23 @@ function akeboForm2(a) {
   add(new THREE.SphereGeometry(0.8, 18, 14), 0xffd76a, 0, 3.15, -1.15); // sun on its back
   add(new THREE.ConeGeometry(0.34, 2.8, 10), 0xe8c878, 0, 2.0, -3.15, -2.15); // tail
   add(new THREE.SphereGeometry(0.42, 14, 10), 0xffa020, 0, 2.75, -4.15);
+  loadAkeboBeast(); swapAkeboBeast(a);
+}
+
+// the Blender-made beast body replaces the primitive stand-in when it has loaded
+let akeboBeastScene = null;
+function loadAkeboBeast() {
+  if (akeboBeastScene || typeof glbBuf === 'undefined' || typeof getTexLoader === 'undefined') return;
+  akeboBeastScene = 'loading';
+  (async () => { try {
+    const gltf = await (await getTexLoader()).parseAsync(await glbBuf('akebo-beast'), '');
+    akeboBeastScene = gltf.scene;
+    if (window.__app && window.__app.game && window.__app.game.boss && window.__app.game.boss.form2) swapAkeboBeast(window.__app.game.boss);
+  } catch (e) { akeboBeastScene = null; } })();
+}
+function swapAkeboBeast(a) {
+  if (!a || !akeboBeastScene || akeboBeastScene === 'loading') return;
+  const g = a.model.group;
+  while (g.children.length) g.remove(g.children[0]);
+  g.scale.setScalar(1.35); g.add(akeboBeastScene.clone(true));
 }
