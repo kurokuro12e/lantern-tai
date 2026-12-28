@@ -10,6 +10,7 @@ const TESTS = {
   drop: { say: '落ちた素材', ok: t => /DROP OK/.test(t) && !/FAIL/.test(t) },
   freeze: { say: '白い光で仲間が止まる', ok: t => /FREEZE OK/.test(t) && !/FAIL/.test(t) },
   rescue: { say: '人が仲間を助ける', ok: t => /RESCUE OK/.test(t) && !/FAIL/.test(t) },
+  menu: { say: 'タイトル画面の軽さ', ok: t => /MENU OK/.test(t) && !/FAIL/.test(t) },
   dom: { say: '1人で一通り遊ぶ', retry: 1, ok: t => /result visible true/.test(t) && /errors 0 \[\]/.test(t) },
   dom2: { say: '2人で一通り遊ぶ', retry: 1, ok: t => /guest result true/.test(t) && /rematch: guest mode mirror/.test(t) && /errors host \[\] guest \[\]/.test(t) },
   dom3: { say: '2人で遊ぶ（公開用のページ）', retry: 1, ok: t => /guest result true/.test(t) && /rematch: guest mode mirror/.test(t) && /errors host \[\] guest \[\]/.test(t) },

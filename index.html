@@ -14544,7 +14544,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'ea669f8439', BUILD_AT = 1798470191965; // filled in by build.mjs
+const BUILD = '74e2f29198', BUILD_AT = 1798470476068; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15751,20 +15751,21 @@ class App {
   }
   menuCam(dt) {
     const t = this.menuT;
-    let target, pos;
+    // reuse the same two vectors every frame instead of making new ones (lighter on phones)
+    const target = this._menuTarget || (this._menuTarget = new THREE.Vector3()), pos = this._menuPos || (this._menuPos = new THREE.Vector3());
     if (this.mode === 'select' || this.lobbyShown()) {
       // the chosen character is shown in its own framed preview; the title scene stays behind as a backdrop
       for (const o of this.game.actors) o.model.group.visible = o.team !== 0;
-      target = new THREE.Vector3(0, 1.6, -4);
+      target.set(0, 1.6, -4);
       const a = Math.sin(t * 0.12) * 0.3;
-      pos = new THREE.Vector3(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
+      pos.set(Math.sin(a) * 8, this.portrait ? 4.5 : 3.2, 6 + Math.cos(a) * 6);
     } else {
       for (const o of this.game.actors) o.model.group.visible = true;
       // title: each scene has its own camera; the troupe greets now and then and stands between the logo and the buttons
       const TT = this.game.world.title, [p0, l0] = TT ? TT.def.cam[this.portrait ? 'p' : 'l'] : [[0, 3, 13], [0, 1.4, 4]], sw = Math.sin(t * 0.15) * (TT ? TT.def.sway : 0);
       const ox = this.portrait ? 0 : Math.min(0, Math.tan(0.419) * this.camera.aspect * 7 - 3.3 - p0[0]); // on squarer screens the camera moves toward the troupe
       if (TT) this.titleLayout(TT);
-      pos = new THREE.Vector3(p0[0] + ox + sw, p0[1] + Math.sin(t * 0.11) * 0.08, p0[2]); target = new THREE.Vector3(l0[0] + ox + sw * 0.25, l0[1], l0[2]);
+      pos.set(p0[0] + ox + sw, p0[1] + Math.sin(t * 0.11) * 0.08, p0[2]); target.set(l0[0] + ox + sw * 0.25, l0[1], l0[2]);
       if (this.mode === 'title') { this.greetT = (this.greetT || 0) - dt; if (this.greetT <= 0) { this.greetT = 2.4 + Math.random() * 1.6; const fr = this.game.heroes.filter(h => h.menuFront); const h = fr[Math.floor(Math.random() * fr.length)]; if (h && !h.anim.action) h.anim.play('victory'); } }
     }
     if ((this.mode !== 'title' || this.lobbyShown()) && this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
@@ -15777,8 +15778,14 @@ class App {
   titleLayout(TT) {
     if (TT.was !== this.portrait) { TT.was = this.portrait; TT.layout(this.portrait); const hs = this.game.heroes, S = titleSpots(TT.def, hs.length, this.portrait); hs.forEach((h, i) => { const [x, , z] = S[i]; h.pos.x = x; h.pos.z = z; h.facing = this.portrait ? -x * 0.1 : 0.22 - x * 0.05; }); this.camCut = true; }
     if (!this.portrait) { if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset(); return; }
-    const w = innerWidth, h = innerHeight, b = $('goSelect').getBoundingClientRect(); if (!b.height) return;
-    const dy = Math.round(clamp(h * 0.725 - b.top, 0, h * 0.2)), v = this.camera.view;
+    const w = innerWidth, h = innerHeight, c = this._tlCache;
+    // measuring the button forces the browser to lay the page out again, so do it only
+    // when the screen size changes (and once in a while, in case the fonts arrive late)
+    let dy;
+    if (c && c.w === w && c.h === h && ++c.n < 120) dy = c.dy;
+    else { const b = $('goSelect').getBoundingClientRect(); if (!b.height) return;
+      dy = Math.round(clamp(h * 0.725 - b.top, 0, h * 0.2)); this._tlCache = { w, h, dy, n: 0 }; }
+    const v = this.camera.view;
     if (dy < 3) { if (v && v.enabled) this.camera.clearViewOffset(); } else if (!v || !v.enabled || v.offsetY !== dy || v.fullWidth !== w || v.fullHeight !== h) this.camera.setViewOffset(w, h, 0, dy, w, h);
   }
   adaptQuality(dt) {
