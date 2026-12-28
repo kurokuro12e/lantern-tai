@@ -690,7 +690,15 @@ class BossAI extends EnemyAI {
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
-      if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3; g.banner(a.kind === 'yasha' ? 'シュキマルが覚醒した！\n刃が速くなる' : this.name + 'が暴走した！', 'boss'); this.roar(); this.patternCd = 1.0; return; }
+      if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3;
+        if (a.kind === 'akebo' && !a.form2) { // second form: the dawn god shows its true shape and will not fall yet
+          a.form2 = true; a.hp = Math.round(a.maxHp * 0.40); a.atk *= 1.15; a.radius *= 1.15;
+          a.model.group.scale.setScalar(1.28); a.heightY *= 1.28;
+          g.banner('暁照大神アケボノ\n真の姿を現した！', 'boss'); g.rec('2');
+          g.world.fx.ring(a.pos, 0xffc83a, 2, 16, 1.0); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffd76a, 14, 3.2, 0.9);
+          g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 60, 16, 4, 1.1, true); g.shake(0.7);
+        } else g.banner(a.kind === 'yasha' ? 'シュキマルが覚醒した！\n刃が速くなる' : this.name + 'が暴走した！', 'boss');
+        this.roar(); this.patternCd = 1.0; return; }
       for (let i = 0; i < this.summons.length; i++) if (a.hp < a.maxHp * this.summons[i]) { this.summons.splice(i, 1); this.summon(); return; }
     }
     if (!a.target || !a.target.active || this.retarget <= 0) { a.target = (this.tauntT > 0 && this.taunter?.active) ? this.taunter : this.pickTarget(); this.retarget = 2.5; }
@@ -703,7 +711,7 @@ class BossAI extends EnemyAI {
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
     a.facing = angLerp(a.facing, angTo(a.pos, t.pos), Math.min(1, dt * 3));
   }
-  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1); }
+  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.85 : 1); }
   roar() {
     const a = this.a, g = a.game;
     a.cancelAction();
