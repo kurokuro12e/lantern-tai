@@ -139,7 +139,7 @@ class Game {
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
     const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
     const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
-    this.result = { xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound
     this.ui && this.ui.showResult(this.result);

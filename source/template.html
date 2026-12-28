@@ -614,7 +614,10 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
   <div class="acctlist" id="acctList"></div>
   <div class="joinrow"><input id="acctNew" maxlength="10" autocomplete="off" placeholder="新しい名前" aria-label="新しい名前"><button class="ghost" id="acctMake">作る</button></div>
   <p class="note" id="acctMsg"></p>
+  <p class="note" id="acctSaveNote" style="text-align:left;margin:4px 0"></p>
   <div class="bkrow"><button class="ghost" id="acctExport">記録を書き出す</button><button class="ghost" id="acctImportOpen">コードから読みこむ</button></div>
+  <div class="bkrow"><button class="ghost" id="acctFile">記録をファイルに保存</button><button class="ghost" id="acctFileOpen">ファイルから読みこむ</button><button class="ghost" id="acctRestore">前の記録に戻す</button></div>
+  <input type="file" id="acctFileIn" accept=".txt,text/plain" class="hide" aria-label="記録ファイル">
   <div id="acctBk" class="hide"><p class="note" id="acctBkNote" style="text-align:left;margin:6px 0 4px"></p><textarea id="acctCode" rows="3" spellcheck="false" aria-label="記録コード"></textarea>
     <div class="bkrow"><button class="ghost" id="acctCopy">コピー</button><button class="ghost hide" id="acctImport">読みこむ</button></div></div>
 </div></div>
