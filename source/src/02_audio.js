@@ -23,14 +23,14 @@ const Sound = (() => {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     if (window.GameSFX) { try { fx = window.GameSFX.create(ctx, sfxBus); } catch (e) { fx = null; } }
   }
-  function resume() { init(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); /* an iPhone says 'interrupted' after a call */ if (ctx) loadBgm(); }
+  function resume() { init(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); /* an iPhone says 'interrupted' after a call */ if (window.Tone && Tone.start) Tone.start().catch(() => {}); if (ctx) loadBgm(); }
   // load Tone.js and build the instruments once, after the first tap, while the player is still in the menus
   function loadBgm() {
     if (bgmState !== 'none' || !HAS_DOM || !window.BattleBGM) return;
     bgmState = 'loading';
     const go = async () => {
       try {
-        const T = window.Tone; T.setContext(new T.Context(ctx));
+        const T = window.Tone; T.setContext(new T.Context(ctx)); try { await T.start(); } catch (e) {} if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} }
         bgm = window.BattleBGM.create(T, { destination: bgmBus, volume: BGM_LEVEL });
         await bgm.ready(); bgmState = 'ready'; window.__bgmReady = true; apply(true);
       } catch (e) { bgmState = 'failed'; bgm = null; apply(true); }
@@ -51,6 +51,7 @@ const Sound = (() => {
       if (!live) { oldMusic(want === 'boss' ? 'boss' : 'calm'); return; }
       oldMusic('off');
       const song = want === 'boss' ? 'boss' : 'normal';
+      setTimeout(() => { if ((want === 'battle' || want === 'boss') && window.Tone && Tone.Transport && Tone.Transport.state !== 'started') oldMusic(want === 'boss' ? 'boss' : 'calm'); }, 1200);
       if (song === bgmSong && !force) return;
       try {
         if (song === 'boss' && bgmSong === 'normal' && !force) bgm.toBoss(); // finish the bar, the bridge, then the boss track
