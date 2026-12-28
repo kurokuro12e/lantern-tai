@@ -74,7 +74,7 @@ class App {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance', stencil: false });
     // lighter by default on phones: a lower pixel ratio, then adjusted to how fast this device really draws
     // phones: pixel ratio 1.0 is plenty in portrait and much lighter
-    this.prMax = Math.min(dpr, 1.0); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
+    this.prMax = Math.min(dpr, 0.8); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
     this.slowWin = 0; this.fastWin = 0; this.menuSkip = 0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
@@ -311,7 +311,7 @@ class App {
     if (this.frameTimes.length < 60) return;
     const sorted = this.frameTimes.slice().sort((a, b) => a - b), med = sorted[sorted.length >> 1]; this.frameTimes = [];
     // step down quickly when frames are slow, step back up slowly when there is room
-    if (med > 1 / 45) { this.fastWin = 0; if (++this.slowWin >= 1 && this.pr > 0.7) { this.pr = Math.max(0.7, +(this.pr - 0.2).toFixed(2)); this.slowWin = 0; this.applyQuality(); } }
+    if (med > 1 / 45) { this.fastWin = 0; if (++this.slowWin >= 1 && this.pr > 0.55) { this.pr = Math.max(0.55, +(this.pr - 0.2).toFixed(2)); this.slowWin = 0; this.applyQuality(); } }
     else if (med < 1 / 57) { this.slowWin = 0; if (++this.fastWin >= 4 && this.pr < this.prMax) { this.pr = Math.min(this.prMax, +(this.pr + 0.1).toFixed(2)); this.fastWin = 0; this.applyQuality(); } }
   }
   applyQuality() {
