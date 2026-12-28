@@ -4,7 +4,7 @@
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 195000, atk: 505, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 195000, atk: 585, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -157,9 +157,9 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     a.act(null, 0.5 + n * 0.8 + 0.5, ev);
   }
   if (p === 'sunbeam') { // homing beams of sunlight: they bend after you, roll at the last moment to shake them off
-    a.anim.play('pray'); g.banner('追尾の光線！\nロールで振り切れ', 'warn'); g.sfx('warn'); const ev = [], n = ai.phase === 3 ? 7 : 5;
+    a.anim.play('pray'); g.banner('追尾の光線！\nロールで振り切れ', 'warn'); g.sfx('warn'); const ev = [], n = ai.phase === 3 ? 8 : 6;
     for (let k = 0; k < n; k++) ev.push([0.45 + k * 0.55, () => { const hs = alive(); const h = hs[k % Math.max(1, hs.length)] || t; if (!h) return;
-      g.projectile({ owner: a, pos: a.pos.clone().setY(2.6), ang: angTo(a.pos, h.pos) + (k % 2 ? 0.7 : -0.7), speed: 12.5, radius: 0.65, range: 70, mult: 1.55, color: 0xff8a1e, size: 0.85, style: 'flame', homing: h, homingTurn: 2.4, knock: 10 });
+      g.projectile({ owner: a, pos: a.pos.clone().setY(2.6), ang: angTo(a.pos, h.pos) + (k % 2 ? 0.7 : -0.7), speed: 12.5, radius: 0.65, range: 70, mult: 1.8, color: 0xff8a1e, size: 0.85, style: 'flame', homing: h, homingTurn: 2.4, knock: 10 });
       g.sfx('enemyShot'); g.world.fx.burst(a.pos.clone().setY(2.6), 0xffc83a, 14, 5, 2, 0.6, true); }]);
     a.act(null, 0.45 + n * 0.55 + 0.4, ev);
   }

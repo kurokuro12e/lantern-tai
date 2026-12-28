@@ -717,7 +717,7 @@ class BossAI extends EnemyAI {
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.patternCd -= dt; if (this.tauntT > 0) this.tauntT -= dt;
-    if (a.kind === 'akebo' && a.alive) { this.spGauge = Math.min(100, this.spGauge + dt * (this.phase === 3 ? 2.8 : 1.9)); a.spGauge = this.spGauge; }
+    if (a.kind === 'akebo' && a.alive) { this.spGauge = Math.min(100, this.spGauge + dt * (this.phase === 3 ? 3.6 : 2.4)); a.spGauge = this.spGauge; }
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
@@ -801,7 +801,7 @@ class BossAI extends EnemyAI {
   pattern() {
     const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.45 : 0.75) : 1);
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.35 : 0.6) : 1);
     this.run(p);
   }
   run(p) {
