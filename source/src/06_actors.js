@@ -770,7 +770,7 @@ class BossAI extends EnemyAI {
   // each boss's everyday attack is its own: shadow claws, a ground slam, a drum shockwave, petal fans, a quick-draw line
   claw(t) {
     const a = this.a, g = a.game, w = 0.85 * this.speed(), kind = a.kind;
-    a.faceTo(t.pos); a.cd.atk = 1.7 * this.speed();
+    a.faceTo(t.pos); a.cd.atk = (kind === 'akebo' ? 0.85 : 1.7) * this.speed();
     a.anim.setLoop('windup');
     const done = () => { a.anim.setLoop(null); };
     if (kind === 'gantetsu') { // both fists into the ground in front
@@ -801,7 +801,7 @@ class BossAI extends EnemyAI {
   pattern() {
     const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.35 : 0.6) : 1);
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.12 : 0.3) : 1);
     this.run(p);
   }
   run(p) {
