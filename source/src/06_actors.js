@@ -754,6 +754,15 @@ class BossAI extends EnemyAI {
     const a = this.a, g = a.game; this.roar();
     g.banner('手下を呼んだ！', 'warn');
     if (a.kind === 'yasha') { this.run('clones'); return; }
+    if (a.kind === 'akebo') { // the dawn god calls strong servants that hunt the party
+      const kinds = this.phase >= 3 ? ['kage', 'dossun', 'kage', 'hitotsume'] : ['kage', 'dossun', 'hitotsume'];
+      kinds.forEach((k, i) => { const ang = a.facing + (i - (kinds.length - 1) / 2) * 1.1;
+        const e = g.spawnEnemy(k, clamp(a.pos.x + Math.sin(ang) * 6, -15, 15), clamp(a.pos.z + Math.cos(ang) * 6, -15, 15));
+        e.hp = e.maxHp = Math.round(e.maxHp * 3.2); e.atk *= 2.1; e.cd.atk = 0.4;
+        g.world.fx.pillar({ x: e.pos.x, z: e.pos.z }, 0xffa020, 7, 1.6, 0.8);
+      });
+      return;
+    }
     for (let i = 0; i < 3; i++) { const ang = a.facing + (i - 1) * 1.2; g.spawnEnemy('kemurin', a.pos.x + Math.sin(ang) * 5, a.pos.z + Math.cos(ang) * 5); }
     if (this.phase >= 2) g.spawnEnemy(a.kind === 'raigou' ? 'dossun' : 'hitotsume', -a.pos.x * 0.5, -a.pos.z * 0.5 + 6);
   }
