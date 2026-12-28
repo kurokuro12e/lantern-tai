@@ -171,7 +171,7 @@ class MirrorGame extends Game {
     if (t === 'k') Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
     if (t === 'm') this.safeMark(e[2] / 10, e[3] / 10, e[4] / 10, e[5] / 10, e[6] / 100, false);
     if (t === 'v') this.spawnDrop(MAT_ORDER[e[2]] || 'cloth', { x: e[3] / 10, z: e[4] / 10 });
-    if (t === '2' && this.boss && !this.boss.form2) { this.boss.form2 = true; this.boss.model.group.scale.setScalar(1.55); this.boss.heightY *= 1.55; }
+    if (t === '2' && this.boss) akeboForm2(this.boss);
   }
   mirrorStep(dt) {
     this.time += dt;

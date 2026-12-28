@@ -145,3 +145,27 @@ MODELS.hisame = Object.assign({}, MODELS.raigou, { id: 'hisame', style: 'ghost' 
 MODELS.akebo = Object.assign({}, MODELS.kurayami, { id: 'akebo', scale: 3.5,
   colors: { body: 0xf6ead2, skin: 0xfff6e0, arm: 0xf6ead2, fore: 0xe8c878, leg: 0xf0dfae, foot: 0xd9b44a, hand: 0xe8c878, belt: 0xc83a1e },
   props: [{ bone: 'handR', t: 'flame', c: 0xffc83a, s: 2.2 }, { bone: 'handL', t: 'flame', c: 0xffa020, s: 2.2 }, { bone: 'head', t: 'crest', c: 0xffc83a }] });
+
+// second form: the god drops to all fours and becomes a beast, a sun disc on its back
+function akeboForm2(a) {
+  if (!a || a.form2) return; a.form2 = true;
+  const g = a.model.group;
+  const beast = new THREE.Group(); beast.rotation.x = 1.12; beast.position.y = 1.15; beast.position.z = 0.4;
+  while (g.children.length) beast.add(g.children[0]);
+  g.add(beast); g.scale.setScalar(1.55); a.heightY *= 1.2;
+  const mat = c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x442200 });
+  const disc = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.16, 10, 36), mat(0xffc83a));
+  disc.position.set(0, 2.6, -0.7); g.add(disc);
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 14), mat(0xffd76a));
+  sun.position.copy(disc.position); g.add(sun);
+  for (const sx of [-1, 1]) { // front beast legs with claws
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.9, 10), mat(0xf0dfae));
+    leg.position.set(sx * 0.85, 0.95, 1.15); g.add(leg);
+    for (let k = -1; k <= 1; k++) { const claw = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 8), mat(0xc83a1e));
+      claw.position.set(sx * 0.85 + k * 0.24, 0.12, 1.55); claw.rotation.x = Math.PI / 2.3; g.add(claw); }
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.5, 10), mat(0xd9b44a));
+    horn.position.set(sx * 0.75, 2.35, 1.7); horn.rotation.z = sx * -0.5; horn.rotation.x = -0.5; g.add(horn);
+  }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.6, 10), mat(0xe8c878));
+  tail.position.set(0, 1.7, -2.2); tail.rotation.x = -2.2; g.add(tail);
+}
