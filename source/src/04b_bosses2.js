@@ -13,11 +13,11 @@ Object.assign(BOSSES, {
   gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
-  akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ。時間差の攻撃は青→黄色→赤の順に来る。最強の相手。',
-    moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
+  akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ、白い光の間は動かない。時間差の攻撃は青→黄色→赤の順に来る。最強の相手。',
+    moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '白い光', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
     patterns: { 1: ['spinbeam', 'dawnpillars', 'sunbeams', 'checker'],
       2: ['spinbeam', 'reverse', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
-      3: ['spinbeam', 'reverse', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring'] } },
+      3: ['spinbeam', 'reverse', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring', 'freeze'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -173,10 +173,18 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     ev.push([2.2, () => { for (let k = 0; k < 16; k++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: (k + 0.5) / 16 * TAU, speed: 8.5, radius: 0.65, range: 26, mult: 0.8, color: 0xffa020, size: 0.65, style: 'flame', knock: 6 }); }]);
     a.act(null, 3.0, ev);
   }
-  if (p === 'freeze') { // the god stares: moving while the white light is on burns you. Stop.
-    a.anim.setLoop('windup'); g.banner('白い光！ 動くな', 'warn'); g.sfx('roar');
-    g.freezeT = 2.6; g.freezeBoss = a;
-    a.act(null, 3.0, [[2.6, () => a.anim.setLoop(null)]]);
+  if (p === 'freeze') { // the god stares: a white warning first, then moving while the light is on burns you. Stop (attacking standing still is fine).
+    a.anim.setLoop('windup'); g.banner('白い光が来る！\n止まる準備！', 'warn'); g.sfx('warn');
+    g.world.fx.ring(a.pos, 0xffffff, 2, 15, 0.95);
+    const warn = 1.0, hold = 2.2;
+    a.act(null, warn + hold + 0.4, [
+      [warn, () => { if (!a.alive || a.stun > 0) return;
+        g.banner('白い光！ 動くな', 'warn'); g.sfx('roar');
+        g.freezeT = hold; g.freezeBoss = a;
+        for (const h of g.heroes) h.freezeTick = 0.35; // a moment to let go of the stick before it burns
+        g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffffff, 15, 3.4, 0.8);
+        g.world.fx.ring(a.pos, 0xffffff, 15, 2, 0.7); }],
+      [warn + hold, () => a.anim.setLoop(null)]]);
   }
   if (p === 'gather') { // one small pool of shadow: everyone must be inside it together
     a.anim.setLoop('windup'); const x = rr(-8, 8), z = rr(-8, 8), w = 2.6 * sp;
