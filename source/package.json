@@ -9,7 +9,8 @@
     "test:core": "node build.mjs && node test/sim.mjs && node test/gauge.mjs && node test/stamina.mjs && node test/mission.mjs",
     "test:net": "node build.mjs && node test/net.mjs",
     "publish": "node build.mjs && ./publish.sh",
-    "publish:changed": "node build.mjs && node publish-if-changed.mjs"
+    "publish:changed": "node build.mjs && node publish-if-changed.mjs",
+    "test:drop": "node build.mjs && node test/drop.mjs"
   },
   "devDependencies": {
     "jsdom": "^27.0.1",
