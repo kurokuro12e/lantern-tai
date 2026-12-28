@@ -604,7 +604,7 @@ class UI {
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
-    this.nums.forEach(n => { n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
+    this.nums.forEach(n => { n.op = 0; n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
   }
   updateHUD(game, cam, dt) {
     for (const h of game.heroes) {
@@ -617,8 +617,8 @@ class UI {
       // downed tag with revive progress
       if (h.downed && game.state === 'play') {
         let tg = this.tags[h.kind];
-        if (!tg) { tg = this.tags[h.kind] = document.createElement('div'); tg.className = 'tag'; tg.innerHTML = `${h.def.name} たすけて！<i><b></b></i>`; $('nums').appendChild(tg); }
-        tg.querySelector('b').style.width = Math.round(h.revive * 100) + '%';
+        if (!tg) { tg = this.tags[h.kind] = document.createElement('div'); tg.className = 'tag'; tg.innerHTML = `${h.def.name} たすけて！<i><b></b></i>`; tg._bar = tg.querySelector('b'); tg._rw = -1; $('nums').appendChild(tg); }
+        const rw = Math.round(h.revive * 100); if (rw !== tg._rw) { tg._rw = rw; tg._bar.style.width = rw + '%'; }
         this.place(tg, h.pos.x, 1.4, h.pos.z, cam);
       } else if (this.tags[h.kind]) { this.tags[h.kind].remove(); delete this.tags[h.kind]; }
     }
@@ -679,13 +679,15 @@ class UI {
     for (let i = this.nums.length - 1; i >= 0; i--) {
       const n = this.nums[i]; n.t += dt;
       const f = n.t / n.life;
-      if (f >= 1) { n.el.style.opacity = 0; this.nums.splice(i, 1); this.numPool.push(n); continue; }
+      if (f >= 1) { if (n.op !== 0) { n.op = 0; n.el.style.opacity = 0; } this.nums.splice(i, 1); this.numPool.push(n); continue; }
       this.v3.set(n.x, n.y + f * 1.2, n.z).project(cam);
-      if (this.v3.z > 1) { n.el.style.opacity = 0; continue; }
+      if (this.v3.z > 1) { if (n.op !== 0) { n.op = 0; n.el.style.opacity = 0; } continue; }
       const sx = (this.v3.x * 0.5 + 0.5) * innerWidth + n.dx, sy = (-this.v3.y * 0.5 + 0.5) * innerHeight;
       const sc = f < 0.15 ? 0.6 + f / 0.15 * 0.6 : 1.2 - Math.min(0.2, (f - 0.15));
       n.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`;
-      n.el.style.opacity = sy < this.hudB ? 0 : f > 0.7 ? (1 - f) / 0.3 : 1; // never over the names and bars
+      // opacity in visible steps only: most of a number's life it is fully opaque, so skip the style write
+      const op = sy < this.hudB ? 0 : f > 0.7 ? Math.round((1 - f) / 0.3 * 20) / 20 : 1; // never over the names and bars
+      if (op !== n.op) { n.op = op; n.el.style.opacity = op; }
     }
     // banner / cutin / hurt timers
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('banner').classList.remove('on'); }
@@ -697,11 +699,11 @@ class UI {
     el.style.transform = `translate(${((this.v3.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-this.v3.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
   }
   dmgNumber(x, y, z, v, kind) {
-    if (this.nums.length > 45) { const o = this.nums.shift(); o.el.style.opacity = 0; this.numPool.push(o); }
+    if (this.nums.length > 45) { const o = this.nums.shift(); o.op = 0; o.el.style.opacity = 0; this.numPool.push(o); }
     let n = this.numPool.pop();
     if (!n) { const el = document.createElement('div'); $('nums').appendChild(el); n = { el }; }
     n.el.className = 'num ' + kind; n.el.textContent = v;
-    n.x = x; n.y = y; n.z = z; n.t = 0; n.life = kind === 'crit' ? 0.9 : 0.75; n.dx = (Math.random() - 0.5) * 30;
+    n.op = -1; n.x = x; n.y = y; n.z = z; n.t = 0; n.life = kind === 'crit' ? 0.9 : 0.75; n.dx = (Math.random() - 0.5) * 30;
     this.nums.push(n);
   }
   floatText(x, y, z, text, kind) { this.dmgNumber(x, y, z, text, kind || 'buff'); }
