@@ -54,5 +54,36 @@ check('first record still has its levels', xpOf(P.w, 1, 'akari') === 2000);
 const code = P.acc.exportCode(1); const r = P.acc.importCode(code); P.save();
 check('export/import round trip', !r.err && xpOf(P.w, r.id, 'akari') === 2000);
 check('bad code refused', !!P.acc.importCode('hello').err);
+
+// 7) the same result arriving again after a reconnect does not pay twice
+const res = { rid: 'test-result-1', xp: 100, loot: { cloth: 2 }, win: true, time: 120, party: [{ kind: 'akari', name: 'x', color: '#000', dmg: 1, heal: 0, downs: 0, revives: 0 }], downs: 0, rank: 'A', mvp: 'akari', waveReached: 4 };
+const xpBefore = xpOf(P.w, 1, 'akari'), clothBefore = JSON.parse(P.w.localStorage.getItem('lantern_u1_mats') || '{}').cloth | 0;
+P.app.ui.showResult(res); P.app.ui.showResult(res); P.save();
+check('result rewards given once', xpOf(P.w, 1, 'akari') === xpBefore + 100 && (JSON.parse(P.w.localStorage.getItem('lantern_u1_mats') || '{}').cloth | 0) === clothBefore + 2);
+
+// 8) a cut-off export code is refused, an old code without the check value still works
+check('cut-off code refused', !!P.acc.importCode(code.slice(0, -3)).err);
+const oldCode = code.replace(/\.[A-Za-z0-9]+$/, ''); const rOld = P.acc.importCode(oldCode); P.save();
+check('old code without check value accepted', !rOld.err && xpOf(P.w, rOld.id, 'akari') === 2000);
+
+// 9) materials in the backup are merged, not dropped
+P.save(); const bk = JSON.parse(stored.lantern_bk_u1); bk.mats = { cloth: 99 }; stored.lantern_bk_u1 = JSON.stringify(bk);
+stored.lantern_u1_mats = JSON.stringify({ cloth: 1 }); P = boot(); P.save();
+check('materials restored from backup', (JSON.parse(P.w.localStorage.getItem('lantern_u1_mats') || '{}').cloth | 0) === 99);
+
+// 10) the list of records is lost: the records still on the phone are found again
+P.save(); delete stored.lantern_accounts; delete stored.lantern_acct; P = boot(); P.save();
+check('records recovered without the list', P.acc.list().some(a => a.id === 1) && xpOf(P.w, 1, 'akari') === xpBefore + 100);
+
+// 11) deleting a record deletes its backups too, so a new record with the same number starts empty
+const tmpId = P.acc.create('けす'); P.acc.write(tmpId, { xp: { akari: 777 } }); P.acc.remove(tmpId); P.save();
+check('deleted record backups gone', !stored['lantern_bk_u' + tmpId] && !stored['lantern_bk_u' + tmpId + '_2']);
+const tmpId2 = P.acc.create('あたらしい'); P.save(); P = boot(); P.save();
+check('reused number does not resurrect', tmpId2 === tmpId && xpOf(P.w, tmpId2, 'akari') === 0);
+
+// 12) the previous generation can be restored
+P.w.localStorage.setItem('lantern_bk_u1_2', JSON.stringify({ t: Date.now() - 3600000, v: 3, xp: { akari: 1234 }, mats: { cloth: 5 } }));
+const rr = P.acc.restorePrev(1); P.save();
+check('previous generation restored', !rr.err && xpOf(P.w, 1, 'akari') === 1234);
 check('no errors', P.errors.length === 0);
 console.log(ok ? 'ALL OK' : 'SOME FAILED', P.errors.slice(0, 3));

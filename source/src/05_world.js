@@ -335,11 +335,44 @@ class FX {
     m.position.set(p.x, h / 2, p.z); m.userData.ownGeo = true;
     this.timed(m, life, (m, f) => { m.material.opacity = f * 0.8; m.scale.set(1 + (1 - f), 1, 1 + (1 - f)); });
   }
+  // a dropped material with its own shape and colour: pops out, sparkles, then flies to a hero
+  drop(kind, p, targetFn) {
+    const defs = {
+      cloth: [0xf2ead8, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.42), mat(0xf2ead8)); m.rotation.z = 0.5; return m; }],
+      fang: [0xfff4dc, () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 10), mat(0xfff4dc)); m.rotation.z = 2.6; return m; }],
+      crystal: [0x9a6aff, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), mat(0x8a5aff, 0x5a2aff)); m.scale.y = 1.5; return m; }],
+      horn: [0xe8d8b0, () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.85, 10), mat(0xe8d8b0)); a.rotation.z = 0.7; const b = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 10), mat(0xd8c090)); b.position.set(0.28, 0.32, 0); b.rotation.z = 1.2; g.add(a, b); return g; }],
+      gold: [0xffc83a, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 20), mat(0xffc83a, 0xaa7000)); m.rotation.x = Math.PI / 2.4; return m; }],
+      bolt: [0xffe14a, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(0xffe14a, 0xcc9900)));
+        const z = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), mat(0xfff6a0, 0xcc9900)); z.position.y = 0.42; z.rotation.z = 0.5; g.add(z); return g; }],
+      blade: [0xff5a4a, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.05), mat(0xd84a3a, 0x771111)); m.rotation.z = 0.7; return m; }],
+    };
+    function mat(color, emissive) { return new THREE.MeshLambertMaterial({ color, emissive: emissive || 0x222222 }); }
+    const def = defs[kind] || defs.cloth;
+    const g = new THREE.Group(); g.add(def[1]());
+    if (glowTex()) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: def[0], transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.scale.set(2.3, 2.3, 1); g.add(sp); }
+    const a = rnd() * TAU, sx = p.x + Math.sin(a) * 0.7, sz = p.z + Math.cos(a) * 0.7;
+    g.position.set(sx, 0.7, sz); g.userData.ownGeo = true;
+    this.burst(new THREE.Vector3(sx, 0.9, sz), def[0], 8, 2.5, 2.5, 0.5);
+    this.timed(g, 1.7, (m, f) => {
+      const t = 1 - f;
+      m.rotation.y += 0.14;
+      if (t < 0.35) { const k = t / 0.35; m.position.y = 0.7 + Math.sin(k * Math.PI) * 1.1; m.scale.setScalar(0.6 + k * 1.1); }
+      else if (t < 0.68) { m.position.y = 1.05 + Math.sin(t * 22) * 0.09; m.scale.setScalar(1.7); }
+      else { const k = (t - 0.68) / 0.32, tp = targetFn && targetFn();
+        if (tp) { m.position.x = lerp(m.position.x, tp.x, 0.16 + k * 0.2); m.position.z = lerp(m.position.z, tp.z, 0.16 + k * 0.2); m.position.y = lerp(m.position.y, 1.2, 0.2); }
+        m.scale.setScalar(Math.max(0.05, 1.7 * (1 - k))); }
+    });
+    return g;
+  }
   update(dt) {
     this.small.update(dt); this.big.update(dt);
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i]; it.life -= dt;
-      if (it.life <= 0) { this.scene.remove(it.mesh); it.mesh.material.dispose?.(); if (it.mesh.userData.ownGeo) it.mesh.geometry.dispose(); this.items.splice(i, 1); continue; }
+      if (it.life <= 0) { this.scene.remove(it.mesh);
+        it.mesh.traverse ? it.mesh.traverse(o => { if (o.material) o.material.dispose?.(); if (it.mesh.userData.ownGeo && o.geometry) o.geometry.dispose(); }) : it.mesh.material.dispose?.();
+        this.items.splice(i, 1); continue; }
       it.upd(it.mesh, it.life / it.max);
     }
     this.flyT += dt;

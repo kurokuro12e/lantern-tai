@@ -251,7 +251,7 @@ class Online {
       if (pr !== this.lastHostPresence) {
         this.lastHostPresence = pr;
         if ((pr.st === 'play' || pr.st === 'result') && pr.s && typeof pr.s === 'object') {
-          if (this.app.mode !== 'mirror') { if (pr.st === 'play') this.app.beginMirror(); else return; }
+          if (this.app.mode !== 'mirror') this.app.beginMirror(); // a guest who reconnects at the result still receives it (rewards are given once)
           const m = this.app.game;
           const newGame = pr.s.g !== m.gid;
           m.apply(pr.s, now);

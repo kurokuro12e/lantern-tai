@@ -480,7 +480,7 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
     <button class="big" id="goSelect">あそぶ</button>
     <button class="big alt" id="goOnline">ふたりで遊ぶ</button>
     <div class="crests"><button class="crest" id="friendBtn"><i>友</i>フレンド</button><button class="crest" id="craftBtn"><i>工</i>工房</button><button class="crest" id="howBtn"><i>？</i>あそびかた</button><button class="crest" id="ctlBtn"><i>操</i>操作設定</button><button class="crest" id="fsBtn"><i>全</i>全画面</button><button class="crest hide" id="appBtn"><i>置</i>アプリ化</button></div>
-    <div class="note">四人一組で町を守る協力アクション。横向きがおすすめ</div>
+    <div class="note">四人一組で町を守る協力アクション。縦持ちで遊べます</div>
   </div>
 </div>
 
@@ -621,7 +621,10 @@ background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8
   <div class="acctlist" id="acctList"></div>
   <div class="joinrow"><input id="acctNew" maxlength="10" autocomplete="off" placeholder="新しい名前" aria-label="新しい名前"><button class="ghost" id="acctMake">作る</button></div>
   <p class="note" id="acctMsg"></p>
+  <p class="note" id="acctSaveNote" style="text-align:left;margin:4px 0"></p>
   <div class="bkrow"><button class="ghost" id="acctExport">記録を書き出す</button><button class="ghost" id="acctImportOpen">コードから読みこむ</button></div>
+  <div class="bkrow"><button class="ghost" id="acctFile">記録をファイルに保存</button><button class="ghost" id="acctFileOpen">ファイルから読みこむ</button><button class="ghost" id="acctRestore">前の記録に戻す</button></div>
+  <input type="file" id="acctFileIn" accept=".txt,text/plain" class="hide" aria-label="記録ファイル">
   <div id="acctBk" class="hide"><p class="note" id="acctBkNote" style="text-align:left;margin:6px 0 4px"></p><textarea id="acctCode" rows="3" spellcheck="false" aria-label="記録コード"></textarea>
     <div class="bkrow"><button class="ghost" id="acctCopy">コピー</button><button class="ghost hide" id="acctImport">読みこむ</button></div></div>
 </div></div>
@@ -9147,11 +9150,44 @@ class FX {
     m.position.set(p.x, h / 2, p.z); m.userData.ownGeo = true;
     this.timed(m, life, (m, f) => { m.material.opacity = f * 0.8; m.scale.set(1 + (1 - f), 1, 1 + (1 - f)); });
   }
+  // a dropped material with its own shape and colour: pops out, sparkles, then flies to a hero
+  drop(kind, p, targetFn) {
+    const defs = {
+      cloth: [0xf2ead8, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.42), mat(0xf2ead8)); m.rotation.z = 0.5; return m; }],
+      fang: [0xfff4dc, () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 10), mat(0xfff4dc)); m.rotation.z = 2.6; return m; }],
+      crystal: [0x9a6aff, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), mat(0x8a5aff, 0x5a2aff)); m.scale.y = 1.5; return m; }],
+      horn: [0xe8d8b0, () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.85, 10), mat(0xe8d8b0)); a.rotation.z = 0.7; const b = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 10), mat(0xd8c090)); b.position.set(0.28, 0.32, 0); b.rotation.z = 1.2; g.add(a, b); return g; }],
+      gold: [0xffc83a, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 20), mat(0xffc83a, 0xaa7000)); m.rotation.x = Math.PI / 2.4; return m; }],
+      bolt: [0xffe14a, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(0xffe14a, 0xcc9900)));
+        const z = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), mat(0xfff6a0, 0xcc9900)); z.position.y = 0.42; z.rotation.z = 0.5; g.add(z); return g; }],
+      blade: [0xff5a4a, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.05), mat(0xd84a3a, 0x771111)); m.rotation.z = 0.7; return m; }],
+    };
+    function mat(color, emissive) { return new THREE.MeshLambertMaterial({ color, emissive: emissive || 0x222222 }); }
+    const def = defs[kind] || defs.cloth;
+    const g = new THREE.Group(); g.add(def[1]());
+    if (glowTex()) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: def[0], transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.scale.set(2.3, 2.3, 1); g.add(sp); }
+    const a = rnd() * TAU, sx = p.x + Math.sin(a) * 0.7, sz = p.z + Math.cos(a) * 0.7;
+    g.position.set(sx, 0.7, sz); g.userData.ownGeo = true;
+    this.burst(new THREE.Vector3(sx, 0.9, sz), def[0], 8, 2.5, 2.5, 0.5);
+    this.timed(g, 1.7, (m, f) => {
+      const t = 1 - f;
+      m.rotation.y += 0.14;
+      if (t < 0.35) { const k = t / 0.35; m.position.y = 0.7 + Math.sin(k * Math.PI) * 1.1; m.scale.setScalar(0.6 + k * 1.1); }
+      else if (t < 0.68) { m.position.y = 1.05 + Math.sin(t * 22) * 0.09; m.scale.setScalar(1.7); }
+      else { const k = (t - 0.68) / 0.32, tp = targetFn && targetFn();
+        if (tp) { m.position.x = lerp(m.position.x, tp.x, 0.16 + k * 0.2); m.position.z = lerp(m.position.z, tp.z, 0.16 + k * 0.2); m.position.y = lerp(m.position.y, 1.2, 0.2); }
+        m.scale.setScalar(Math.max(0.05, 1.7 * (1 - k))); }
+    });
+    return g;
+  }
   update(dt) {
     this.small.update(dt); this.big.update(dt);
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i]; it.life -= dt;
-      if (it.life <= 0) { this.scene.remove(it.mesh); it.mesh.material.dispose?.(); if (it.mesh.userData.ownGeo) it.mesh.geometry.dispose(); this.items.splice(i, 1); continue; }
+      if (it.life <= 0) { this.scene.remove(it.mesh);
+        it.mesh.traverse ? it.mesh.traverse(o => { if (o.material) o.material.dispose?.(); if (it.mesh.userData.ownGeo && o.geometry) o.geometry.dispose(); }) : it.mesh.material.dispose?.();
+        this.items.splice(i, 1); continue; }
       it.upd(it.mesh, it.life / it.max);
     }
     this.flyT += dt;
@@ -10630,6 +10666,17 @@ class Game {
   hitstop(t) { this.hitstopT = Math.max(this.hitstopT, t); }
   banner(text, kind) { this.ui && this.ui.banner(text, kind); this.rec('n', text, kind || ''); }
   floatText(a, text, kind) { this.ui && this.ui.floatText(a.pos.x, a.heightY + 0.3, a.pos.z, text, kind); this.rec('d', r1(a.pos.x), r1(a.heightY + 0.3), r1(a.pos.z), text, kind || 'buff'); }
+  // dropped materials are visible in the field, each with its own shape and colour
+  spawnDrop(kind, pos, n = 1) {
+    if (!MATS[kind]) return;
+    for (let i = 0; i < Math.min(n, 8); i++) {
+      const p = { x: pos.x + (rnd() - 0.5) * 1.6, z: pos.z + (rnd() - 0.5) * 1.6 };
+      this.world.fx.drop(kind, p, () => { let best = null, bd = 1e9;
+        for (const h of this.heroes) if (h.active) { const d = dist(h.pos, p); if (d < bd) { bd = d; best = h; } }
+        return best ? best.pos : null; });
+      this.rec('v', MAT_ORDER.indexOf(kind), Math.round(p.x * 10), Math.round(p.z * 10));
+    }
+  }
   swapTo(h, slot = 0) {
     const p = this.players[slot];
     if (!h || h === p || !h.active || this.state !== 'play' || this.players.includes(h)) return false;
@@ -10740,9 +10787,14 @@ class Game {
       loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
+    if (win) { // the prize materials burst out where the boss fell (or around the party, for a mission)
+      const at = this.boss && !this.mission ? this.boss.pos : (this.player ? this.player.pos : { x: 0, z: 0 });
+      for (const k of MAT_ORDER) { const n = loot[k] | 0; if (n > 0 && (this.mission || (k !== 'cloth' && k !== 'fang'))) this.spawnDrop(k, at, Math.min(n, 4)); }
+      this.sfx('heal');
+    }
     const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
     const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
-    this.result = { xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound
     this.ui && this.ui.showResult(this.result);
@@ -10854,7 +10906,8 @@ class Game {
     this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
     this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
     if (src && src.isHero) this.addGauge(src, t.def.gauge * GAUGE.kill, 'kill');
-    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) this.loot.cloth++; }
+    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') { this.loot.fang++; this.spawnDrop('fang', t.pos); }
+      else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) { this.loot.cloth++; this.spawnDrop('cloth', t.pos); } }
     for (const h of this.heroes) if (h.active && h !== src) this.addGauge(h, t.def.gauge * GAUGE.share, 'share');
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
@@ -11173,6 +11226,7 @@ class MirrorGame extends Game {
     if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, Shots.styleAt(e[4] ?? 2), false, e[5] ? { life: e[5] / 100, height: e[6] / 10, scale: e[7] / 100 } : {});
     if (t === 'k') Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
     if (t === 'm') this.safeMark(e[2] / 10, e[3] / 10, e[4] / 10, e[5] / 10, e[6] / 100, false);
+    if (t === 'v') this.spawnDrop(MAT_ORDER[e[2]] || 'cloth', { x: e[3] / 10, z: e[4] / 10 });
   }
   mirrorStep(dt) {
     this.time += dt;
@@ -11655,7 +11709,7 @@ class Online {
       if (pr !== this.lastHostPresence) {
         this.lastHostPresence = pr;
         if ((pr.st === 'play' || pr.st === 'result') && pr.s && typeof pr.s === 'object') {
-          if (this.app.mode !== 'mirror') { if (pr.st === 'play') this.app.beginMirror(); else return; }
+          if (this.app.mode !== 'mirror') this.app.beginMirror(); // a guest who reconnects at the result still receives it (rewards are given once)
           const m = this.app.game;
           const newGame = pr.s.g !== m.gid;
           m.apply(pr.s, now);
@@ -11763,7 +11817,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '4033a6e530', BUILD_AT = 1798425631251; // filled in by build.mjs
+const BUILD = '50062c9ebb', BUILD_AT = 1798430406158; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -11863,7 +11917,7 @@ class HomeApp {
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed'];
 const SAVE_VER = 3;
 const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
@@ -11871,19 +11925,46 @@ function mergeSave(a, b) {
   const o = Object.assign({}, a);
   if (b.xp) { o.xp = Object.assign({}, a.xp || {}); for (const k in b.xp) o.xp[k] = Math.max(o.xp[k] | 0, b.xp[k] | 0); }
   if (Array.isArray(b.items)) o.items = [...new Set([...(a.items || []), ...b.items])].filter(id => GEAR[id]);
-  if (b.mats && !a.mats) o.mats = b.mats;
+  if (b.mats && typeof b.mats === 'object') { o.mats = Object.assign({}, a.mats || {}); for (const k in b.mats) o.mats[k] = Math.max(o.mats[k] | 0, b.mats[k] | 0); }
   if (b.best) { const sc = s => s ? 'CBAS'.indexOf(s[0]) + (s.length > 1 ? 4 : 0) : -1; o.best = Object.assign({}, a.best || {}); for (const k in b.best) if (sc(b.best[k]) > sc(o.best[k])) o.best[k] = b.best[k]; }
-  for (const k of ['equip', 'party', 'boss', 'fcode']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  for (const k of ['equip', 'party', 'boss', 'fcode', 'mission']) if (o[k] === undefined && b[k] !== undefined) o[k] = b[k];
+  if (Array.isArray(b.claimed)) o.claimed = [...new Set([...(a.claimed || []), ...b.claimed])].slice(-50);
   if (Array.isArray(b.friends)) { const have = new Set((a.friends || []).map(f => f.code)); o.friends = [...(a.friends || []), ...b.friends.filter(f => f && !have.has(f.code))]; }
   return o;
 }
 const store = {
-  acct: null,
+  acct: null, lastError: null, onError: null,
   key(k) { return 'lantern_' + (this.acct && ACCT_KEYS.includes(k) ? 'u' + this.acct + '_' : '') + k; },
   get(k, d) { try { const v = localStorage.getItem(this.key(k)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) {} if (this.acct && ACCT_KEYS.includes(k)) this.backup(); },
-  // a second copy of the whole account in one key, written after every change and checked at start
-  backup() { if (!this.acct) return; try { const o = { t: Date.now(), v: SAVE_VER }; for (const k of ACCT_KEYS) { const r = localStorage.getItem(this.key(k)); if (r !== null) o[k] = JSON.parse(r); } localStorage.setItem('lantern_bk_u' + this.acct, JSON.stringify(o)); } catch (e) {} },
+  fail(e) { this.lastError = e; if (this.onError) try { this.onError(e); } catch (x) {} return false; },
+  set(k, v) {
+    try { localStorage.setItem(this.key(k), JSON.stringify(v)); } catch (e) { return this.fail(e); }
+    this.lastError = null;
+    if (this.acct && ACCT_KEYS.includes(k)) return this.backup();
+    return true;
+  },
+  lastSaved() { try { return +localStorage.getItem('lantern_saved_at') || 0; } catch (e) { return 0; } },
+  // a second copy of the whole account in one key, written after every change and checked at start.
+  // The copy from a little while ago is kept as a second generation, so a bad write or a mistake can be undone.
+  backup() {
+    if (!this.acct) return false;
+    try {
+      const now = Date.now(), bkKey = 'lantern_bk_u' + this.acct, old = localStorage.getItem(bkKey);
+      if (old && !this.noRotate) {
+        let oldT = 0, prevT = 0;
+        try { oldT = JSON.parse(old).t || 0; } catch (e) {}
+        try { prevT = (JSON.parse(localStorage.getItem(bkKey + '_2') || 'null') || {}).t || 0; } catch (e) {}
+        if (oldT > prevT && now - oldT > 5 * 60 * 1000) localStorage.setItem(bkKey + '_2', old);
+      }
+      this.noRotate = false;
+      const o = { t: now, v: SAVE_VER, name: ((Accounts.list().find(a => a.id === this.acct) || {}).name || '') };
+      for (const k of ACCT_KEYS) { const r = localStorage.getItem(this.key(k)); if (r !== null) o[k] = JSON.parse(r); }
+      localStorage.setItem(bkKey, JSON.stringify(o));
+      localStorage.setItem('lantern_saved_at', String(now));
+      this.lastError = null;
+      return true;
+    } catch (e) { return this.fail(e); }
+  },
   del(k) { try { localStorage.removeItem(this.key(k)); } catch (e) {} },
 };
 const Accounts = {
@@ -11892,9 +11973,38 @@ const Accounts = {
   current() { return this.list().find(a => a.id === store.acct) || null; },
   // the first time: move the old single save into the first account
   read(id) { const keep = store.acct; store.acct = id; const o = {}; for (const k of ACCT_KEYS) { const v = store.get(k, undefined); if (v !== undefined) o[k] = v; } store.acct = keep; return o; },
-  write(id, o) { const keep = store.acct; store.acct = id; for (const k of ACCT_KEYS) if (o[k] !== undefined) { try { localStorage.setItem(store.key(k), JSON.stringify(o[k])); } catch (e) {} } store.backup(); store.acct = keep; },
+  write(id, o) { const keep = store.acct; store.acct = id; let ok = true;
+    for (const k of ACCT_KEYS) if (o[k] !== undefined) { try { localStorage.setItem(store.key(k), JSON.stringify(o[k])); } catch (e) { ok = store.fail(e); } }
+    ok = store.backup() && ok; store.acct = keep; return ok; },
+  // the previous generation of a record, if one is kept
+  prev(id) { try { const bk = JSON.parse(localStorage.getItem('lantern_bk_u' + id + '_2') || 'null'); return bk && typeof bk === 'object' ? bk : null; } catch (e) { return null; } },
+  restorePrev(id) {
+    const bk = this.prev(id); if (!bk) return { err: '戻せる前の記録がありません。' };
+    const keep = store.acct; store.acct = id;
+    try {
+      for (const k of ACCT_KEYS) { if (bk[k] !== undefined) localStorage.setItem(store.key(k), JSON.stringify(bk[k])); else localStorage.removeItem(store.key(k)); }
+    } catch (e) { store.acct = keep; store.fail(e); return { err: '記録を戻せませんでした。スマホの空き容量を確かめてください。' }; }
+    store.noRotate = true; const ok = store.backup(); store.acct = keep;
+    return ok ? { id, t: bk.t || 0 } : { err: '記録を戻しましたが、保存を確認できませんでした。' };
+  },
+  // if the list of records itself is lost, find the records that are still on this phone
+  recoverList() {
+    const found = new Map();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i) || '';
+        const m = /^lantern_(?:bk_)?u(\d+)(?:_|$)/.exec(key); if (!m) continue;
+        const id = +m[1]; if (!id || id > 99 || found.has(id)) continue;
+        let name = '';
+        try { name = cleanName((JSON.parse(localStorage.getItem('lantern_bk_u' + id) || 'null') || {}).name); } catch (e) {}
+        found.set(id, { id, name: name || '復旧した記録' + id, at: Date.now(), recovered: true });
+      }
+    } catch (e) {}
+    return [...found.values()].sort((a, b) => a.id - b.id).slice(0, 8);
+  },
   init() {
     let l = this.list();
+    if (!l.length) { l = this.recoverList(); if (l.length) this.save(l); }
     if (!l.length) { l = [{ id: 1, name: 'プレイヤー1', at: Date.now() }]; this.save(l); }
     // progress written under the old single-save keys (by the version before accounts, or by an old copy of the page
     // still open or cached) is merged into the first record and the old keys are retired, so nothing is lost
@@ -11905,17 +12015,31 @@ const Accounts = {
         for (const k of ACCT_KEYS) { const v = localStorage.getItem('lantern_' + k); if (v !== null) { localStorage.setItem('lantern_old_' + k, v); localStorage.removeItem('lantern_' + k); } }
       }
     } catch (e) {}
-    // check every record against its backup copy
-    for (const a of l) { try { const bk = JSON.parse(localStorage.getItem('lantern_bk_u' + a.id) || 'null'); if (bk) this.write(a.id, mergeSave(this.read(a.id), bk)); } catch (e) {} }
+    // check every record against its backup copy (and the generation before it, if the newest is unreadable)
+    for (const a of l) {
+      let bk = null;
+      try { bk = JSON.parse(localStorage.getItem('lantern_bk_u' + a.id) || 'null'); } catch (e) {}
+      if (!bk) bk = this.prev(a.id);
+      if (bk) this.write(a.id, mergeSave(this.read(a.id), bk));
+    }
     store.set('savever', SAVE_VER);
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {}
     const last = store.get('acct', 0);
     store.acct = (l.find(a => a.id === last) || l[0]).id;
     return l;
   },
+  // a short check value, so a code that was cut off while copying is refused instead of half-read
+  check(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); },
+  encode(prefix, obj) { const body = btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); return prefix + body + '.' + this.check(body); },
+  decode(text, prefix) {
+    const m = new RegExp(prefix + '([A-Za-z0-9+/=]+)(?:\\.([A-Za-z0-9]+))?').exec(String(text || '').replace(/\s/g, ''));
+    if (!m) return null;
+    if (m[2] && m[2] !== this.check(m[1])) return { err: '記録コードが途中で切れているようです。書き出した文字を、最後までそのまま貼ってください。' };
+    try { return { obj: JSON.parse(decodeURIComponent(escape(atob(m[1])))) }; } catch (e) { return { err: '記録コードを読めませんでした。途中が切れていないか確かめてください。' }; }
+  },
   // a text code with everything in one record, to keep somewhere safe or move to another phone
-  exportCode(id) { const a = this.list().find(x => x.id === id); const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, name: a ? a.name : '', data: this.read(id) });
-    return 'LTN1:' + btoa(unescape(encodeURIComponent(json))); },
+  exportCode(id) { const a = this.list().find(x => x.id === id);
+    return this.encode('LTN1:', { app: 'lantern', v: SAVE_VER, name: a ? a.name : '', data: this.read(id) }); },
   // keep only known, well-formed parts of a record that came from a code
   clean(src) {
     const o = { data: src && typeof src === 'object' ? src : {} }, d = {};
@@ -11926,6 +12050,9 @@ const Accounts = {
     if (Array.isArray(o.data.party)) d.party = o.data.party.filter(k => HEROES[k]).slice(0, 4);
     if (o.data.best && typeof o.data.best === 'object') { d.best = {}; for (const k of HERO_ORDER) if (/^[SABC]\+?$/.test(o.data.best[k] || '')) d.best[k] = o.data.best[k]; }
     if (BOSSES[o.data.boss]) d.boss = o.data.boss;
+    if (MISSIONS[o.data.mission]) d.mission = o.data.mission;
+    if (/^[A-Z2-9]{6}$/.test(o.data.fcode || '')) d.fcode = o.data.fcode;
+    if (Array.isArray(o.data.claimed)) d.claimed = o.data.claimed.filter(x => typeof x === 'string' && x.length <= 40).slice(-50);
     if (Array.isArray(o.data.friends)) d.friends = o.data.friends.filter(f => f && /^[A-Z2-9]{6}$/.test(f.code)).slice(0, 30).map(f => ({ code: f.code, name: cleanName(f.name) || 'フレンド' }));
     return d;
   },
@@ -11935,21 +12062,21 @@ const Accounts = {
   exportAll() {
     const set = {}; for (const k of MOVE_SET) { const v = store.get(k, undefined); if (v !== undefined) set[k] = v; }
     const l = this.list().filter(a => this.hasProgress(a.id) || a.id === store.acct);
-    const json = JSON.stringify({ app: 'lantern', v: SAVE_VER, all: l.map(a => ({ name: a.name, data: this.read(a.id) })), cur: l.findIndex(a => a.id === store.acct), set });
-    return 'LTNALL1:' + btoa(unescape(encodeURIComponent(json)));
+    return this.encode('LTNALL1:', { app: 'lantern', v: SAVE_VER, all: l.map(a => ({ name: a.name, data: this.read(a.id) })), cur: l.findIndex(a => a.id === store.acct), set });
   },
   // adds the records of a move code. Nothing already here is changed, except that a phone with no progress at all
   // gives up its one empty starting record and takes over the settings
   importAll(code) {
-    const m = /LTNALL1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: '記録が見つかりませんでした。いつものページで「記録をコピー」を押してから、もう一度ためしてください。' };
-    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: '記録を読めませんでした。いつものページで「記録をコピー」を押し直してください。' }; }
+    const dec = this.decode(code, 'LTNALL1:');
+    if (!dec) return { err: '記録が見つかりませんでした。いつものページで「記録をコピー」を押してから、もう一度ためしてください。' };
+    if (dec.err) return dec;
+    const o = dec.obj;
     if (!o || o.app !== 'lantern' || !Array.isArray(o.all) || !o.all.length) return { err: 'ランタン隊の記録ではありません。' };
     const old = this.list(), fresh = !old.some(a => this.hasProgress(a.id)), blank = fresh ? old.filter(a => a.name === 'プレイヤー' + a.id) : [];
     const all = o.all.slice(0, 8); if (old.length - blank.length + all.length > 8) return { err: '記録は8つまでです。使わない記録を消してから、もう一度読みこんでください。' };
     const names = old.filter(a => !blank.includes(a)).map(a => a.name);
     const ids = all.map(r => { const src = r && r.data || {}, d = this.clean(src);
-      if (/^[A-Z2-9]{6}$/.test(src.fcode || '') && fresh) d.fcode = src.fcode; // the same person goes on: friends keep finding them
-      if (MISSIONS[src.mission]) d.mission = src.mission;
+      if (!fresh) delete d.fcode; // on a phone with no progress yet, the same person goes on: friends keep finding them
       let name = cleanName(r && r.name) || 'プレイヤー'; if (names.includes(name)) name = name.slice(0, 7) + '(写)';
       const id = this.create(name); this.write(id, d); return id; });
     // check what was written before the empty starting record is let go
@@ -11963,10 +12090,13 @@ const Accounts = {
   },
   importCode(code) {
     if (/LTNALL1:/.test(String(code || ''))) return this.importAll(code);
-    const m = /LTN1:([A-Za-z0-9+/=\s]+)/.exec(String(code || '')); if (!m) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
-    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s/g, ''))))); } catch (e) { return { err: 'コードを読めませんでした。途中が切れていないか確かめてください。' }; }
+    const dec = this.decode(code, 'LTN1:');
+    if (!dec) return { err: 'コードの形がちがいます。LTN1: で始まる文字をそのまま貼ってください。' };
+    if (dec.err) return dec;
+    const o = dec.obj;
     if (!o || o.app !== 'lantern' || typeof o.data !== 'object') return { err: 'ランタン隊の記録コードではありません。' };
     const d = this.clean(o.data);
+    if (this.list().some(a => this.hasProgress(a.id))) delete d.fcode; // do not take over a friend code that is still in use elsewhere
     if (this.list().length >= 8) return { err: '記録は8つまでです。使わない記録を消してから読みこんでください。' };
     const id = this.create((cleanName(o.name) || 'よみこみ').slice(0, 7) + '(写)'); this.write(id, d); return { id };
   },
@@ -11975,6 +12105,7 @@ const Accounts = {
   rename(id, name) { const l = this.list(), a = l.find(x => x.id === id); if (a && cleanName(name)) { a.name = cleanName(name); this.save(l); } },
   remove(id) { const l = this.list().filter(a => a.id !== id); if (!l.length) return false; this.save(l);
     const keep = store.acct; store.acct = id; for (const k of ACCT_KEYS) store.del(k); store.acct = keep;
+    try { localStorage.removeItem('lantern_bk_u' + id); localStorage.removeItem('lantern_bk_u' + id + '_2'); } catch (e) {}
     if (store.acct === id) this.use(l[0].id); return true; },
   summary(id) { const keep = store.acct; store.acct = id; const xp = store.get('xp', {}), mats = store.get('mats', {}), items = store.get('items', []); store.acct = keep;
     const lvs = HERO_ORDER.map(k => levelFromXp(xp[k] || 0).lv); return { top: Math.max(...lvs), total: lvs.reduce((s, v) => s + v, 0), items: items.length, mats: Object.values(mats).reduce((s, v) => s + (v | 0), 0) }; },
@@ -11988,6 +12119,7 @@ class UI {
     this.numPool = []; this.nums = []; this.tags = {};
     this.v3 = new THREE.Vector3();
     this.bannerT = 0; this.cutT = 0; this.hurtT = 0;
+    store.onError = () => { this.banner('記録を保存できませんでした。空き容量を確かめて、記録を書き出してください', 'warn'); const m = $('acctMsg'); if (m) m.textContent = '記録を保存できませんでした。スマホの空き容量を確かめてください。'; };
     this.buildCards(); this.bindMenus(); this.bindControls();
   }
   // ---------- menus ----------
@@ -12017,6 +12149,11 @@ class UI {
       if (Accounts.list().length < 2) { $('acctMsg').textContent = '記録が1つだけのときは消せません。'; return; }
       if (this.acctDel !== id) { this.acctDel = id; $('acctMsg').textContent = 'もう一度押すと、この名前の記録がすべて消えます。'; this.renderAcct(); return; }
       Accounts.remove(id); this.acctDel = null; $('acctMsg').textContent = '記録を消しました。'; this.app.loadAccount(); this.renderAcct(); }));
+    const saved = store.lastSaved(), prev = Accounts.prev(cur), fmt = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    $('acctSaveNote').textContent = (store.lastError ? '記録を保存できていません。空き容量を確かめてください。' : saved ? `最後に保存できたのは ${fmt(saved)} です。` : 'まだ保存の記録がありません。') +
+      (prev && prev.t ? ` 前の記録（${fmt(prev.t)}）に戻すこともできます。` : '') +
+      ' ブラウザのデータを消したりスマホを失くしたりすると、書き出した記録がない限り戻せません。大事な記録はファイルやメモにも保存してください。';
+    const rb = $('acctRestore'); if (rb) { rb.disabled = !prev; rb.textContent = this.acctRestoreArm ? '本当に前の記録に戻す' : '前の記録に戻す'; }
   }
   // ---------- friends ----------
   openFriends() { const F = this.app.friends; $('frOff').classList.toggle('hide', F.available()); $('frOn').classList.toggle('hide', !F.available()); $('frCheck').classList.toggle('hide', !F.available());
@@ -12212,6 +12349,19 @@ class UI {
       $('acctBkNote').textContent = '書き出した記録コードを貼って「読みこむ」を押すと、新しい名前の記録として追加されます。'; $('acctCode').focus(); });
     tap('acctImport', () => { const r = Accounts.importCode($('acctCode').value); if (r.err) { $('acctBkNote').textContent = r.err; return; }
       if (r.fresh) A.pwa.moved(); $('acctBk').classList.add('hide'); $('acctMsg').textContent = '記録を読みこみました。'; this.renderAcct(); });
+    tap('acctFile', () => { const c = Accounts.exportCode(store.acct), name = ((Accounts.current() || {}).name || 'lantern').replace(/[\\/:*?"<>|]/g, '_');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([c + '\n'], { type: 'text/plain' })); a.download = 'ランタン隊-' + name + '-記録.txt';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      $('acctMsg').textContent = '記録ファイルを保存しました。消えたときは、このファイルから読みこめます。'; });
+    tap('acctFileOpen', () => $('acctFileIn').click());
+    $('acctFileIn').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      f.text().then(t => { const r = Accounts.importCode(t); if (r.err) { $('acctMsg').textContent = r.err; return; }
+        if (r.fresh) A.pwa.moved(); $('acctMsg').textContent = '記録ファイルを読みこみました。'; this.renderAcct(); },
+        () => { $('acctMsg').textContent = '記録ファイルを読めませんでした。'; }); });
+    tap('acctRestore', () => { if (!Accounts.prev(store.acct)) { $('acctMsg').textContent = '戻せる前の記録がありません。'; return; }
+      if (!this.acctRestoreArm) { this.acctRestoreArm = true; $('acctMsg').textContent = 'もう一度押すと、いまの記録を前の記録に戻します。'; this.renderAcct(); return; }
+      this.acctRestoreArm = false; const r = Accounts.restorePrev(store.acct);
+      $('acctMsg').textContent = r.err || '前の記録に戻しました。'; if (!r.err) A.loadAccount(); this.renderAcct(); });
     tap('acctMake', () => { const v = $('acctNew').value; if (!cleanName(v)) { $('acctMsg').textContent = '名前を入れてください（10文字まで）。'; return; }
       if (Accounts.list().length >= 8) { $('acctMsg').textContent = '記録は8つまでです。使わない記録を消してください。'; return; }
       const id = Accounts.create(v); $('acctNew').value = ''; A.useAccount(id); });
@@ -12482,7 +12632,10 @@ class UI {
       $('hud').classList.add('hide'); $('ctl').classList.add('hide');
     }, r.win ? 2200 : 1400);
     const lvLines = [];
-    if (r.xp > 0 && Array.isArray(r.party)) {
+    // the same result may arrive again after a reconnect: rewards are given once per result id
+    const claimed = store.get('claimed', []), already = !!(r.rid && Array.isArray(claimed) && claimed.includes(r.rid));
+    if (already) lvLines.push('<span>この戦いの報酬は、すでに受け取っています</span>');
+    if (!already && r.xp > 0 && Array.isArray(r.party)) {
       const xp = store.get('xp', {});
       const eqAll = store.get('equip', {});
       for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + Math.min(400, r.xp | 0); const after = levelFromXp(xp[p.kind]).lv;
@@ -12493,7 +12646,8 @@ class UI {
       store.set('xp', xp); this.buildCards();
     }
     setTimeout(() => { $('resLv').innerHTML = lvLines.join(''); }, 0);
-    if (r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
+    if (!already && r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
+    if (!already && r.rid) store.set('claimed', [...(Array.isArray(claimed) ? claimed : []), r.rid].slice(-50));
     if (r.win) {
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
       const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (this.app.diff === 'hard' ? '+' : '');
@@ -12508,7 +12662,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null };
+  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear

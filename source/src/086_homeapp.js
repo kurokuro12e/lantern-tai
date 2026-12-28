@@ -78,7 +78,7 @@ class HomeApp {
   }
   idle() {
     if (this.app.mode !== 'title' || this.app.online.named) return false;
-    for (const m of document.querySelectorAll('.modal:not(.hide)')) if (m.id !== 'acct' || this.app.ui.acctEdit || $('acctNew').value || !$('acctBk').classList.contains('hide')) return false;
+    for (const m of document.querySelectorAll('.modal:not(.hide)')) if (m.id !== 'acct' || this.app.ui.acctEdit || $('acctNew').value || !$('acctBk').classList.contains('hide') || $('acctMore').open) return false;
     return true;
   }
   // is there a newer version on the server? With auto, a page resting on the title screen simply opens it

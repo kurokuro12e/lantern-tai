@@ -13,7 +13,7 @@ function vendor() {
   return `const GLTF_VENDOR = (() => {\n${gl}\n${mo}\nreturn { GLTFLoader, MeshoptDecoder };\n})();`;
 }
 // the smoothed bodies made with Blender: fetched next to the page (GitHub) or embedded (one-file Claude page)
-const modelsDir = 'models', glbKinds = fs.existsSync(modelsDir) ? fs.readdirSync(modelsDir).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)) : [];
+const modelsDir = fs.existsSync('models') ? 'models' : '../models', glbKinds = fs.existsSync(modelsDir) ? fs.readdirSync(modelsDir).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)) : [];
 const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 10);
 const glbVer = Object.fromEntries(glbKinds.map(k => [k, hash(fs.readFileSync(`${modelsDir}/${k}.glb`))])); // the address of a body changes when the file does
 const embed = () => 'window.__GLB = {' + glbKinds.map(k => `${JSON.stringify(k)}:${JSON.stringify(fs.readFileSync(`${modelsDir}/${k}.glb`).toString('base64'))}`).join(',') + '};';

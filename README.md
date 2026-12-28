@@ -4,6 +4,8 @@
 
 - `index.html` だけで動きます（3D表示は three.js、2台プレイの通信は PeerJS をCDNから読みこみます）。
 - 2台プレイ: 1台が「ふたりで遊ぶ」→「ルームを作る」を押し、表示された招待リンクを友だちに送ります。友だちはリンクを開くだけで参加できます。
-- `source/` は組み立て前のソースです（`node build.mjs` で `dist/` に出力）。
+- `source/` は組み立て前のソースです。最初に `cd source && npm install` をし、`npm run build` で `dist/` に出力します。
+- 記録は名前ごとにこのスマホの中に保存されます。記録画面から、記録コードや記録ファイルの書き出し、前の記録への復旧ができます。ブラウザのデータを消したりスマホを失くしたりすると、書き出した記録がない限り戻せません。
 - ホーム画面のアプリ: タイトルの「アプリ化」から追加の手順と記録の引き継ぎが開きます（`source/src/086_homeapp.js`、`source/pwa/`）。
-- 公開: `cd source && node build.mjs && ./publish.sh` のあとコミットします。`index.html`・`sw.js`・`version.json` は必ず一緒に更新します。
+- 公開: `cd source && npm run publish` のあとコミットします。`index.html`・`sw.js`・`version.json` は必ず一緒に更新します。
+- 確認: `npm run test:save`（記録）、`npm run test:net`（2台プレイの同期）、`npm run test:core`（戦闘・ゲージ・スタミナ・ミッション）。
