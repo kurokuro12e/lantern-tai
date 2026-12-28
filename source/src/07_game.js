@@ -374,7 +374,7 @@ class Game {
     // projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      if (p.homing && p.homing.active) { const want = Math.atan2(p.homing.pos.x - p.pos.x, p.homing.pos.z - p.pos.z); p.ang = angLerp(p.ang, want, Math.min(1, dt * 8)); }
+      if (p.homing && p.homing.active) { const want = Math.atan2(p.homing.pos.x - p.pos.x, p.homing.pos.z - p.pos.z); p.ang = angLerp(p.ang, want, Math.min(1, dt * (p.homingTurn || 8))); }
       const step = p.speed * dt;
       p.pos.x += Math.sin(p.ang) * step; p.pos.z += Math.cos(p.ang) * step; p.traveled += step;
       p.mesh.position.copy(p.pos);

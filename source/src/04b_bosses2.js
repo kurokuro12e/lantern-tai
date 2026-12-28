@@ -4,7 +4,7 @@
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 215000, atk: 378, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 265000, atk: 435, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -14,10 +14,10 @@ Object.assign(BOSSES, {
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ。時間差の攻撃は青→黄色→赤の順に来る。最強の相手。',
-    moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
+    moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '追尾の光線', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
     patterns: { 1: ['spinbeam', 'dawnpillars', 'sunbeams', 'checker'],
-      2: ['spinbeam', 'reverse', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
-      3: ['spinbeam', 'reverse', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring'] } },
+      2: ['spinbeam', 'sunbeam', 'reverse', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
+      3: ['spinbeam', 'sunbeam', 'reverse', 'eclipse', 'gravity', 'capture', 'gather', 'breakorb', 'stampede', 'orbring'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -156,6 +156,13 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       g.sfx('enemyShot'); }]);
     a.act(null, 0.5 + n * 0.8 + 0.5, ev);
   }
+  if (p === 'sunbeam') { // homing beams of sunlight: they bend after you, roll at the last moment to shake them off
+    a.anim.play('pray'); g.banner('追尾の光線！\nロールで振り切れ', 'warn'); g.sfx('warn'); const ev = [], n = ai.phase === 3 ? 5 : 4;
+    for (let k = 0; k < n; k++) ev.push([0.45 + k * 0.55, () => { const hs = alive(); const h = hs[k % Math.max(1, hs.length)] || t; if (!h) return;
+      g.projectile({ owner: a, pos: a.pos.clone().setY(2.6), ang: angTo(a.pos, h.pos) + (k % 2 ? 0.7 : -0.7), speed: 11.5, radius: 0.6, range: 60, mult: 1.35, color: 0xff8a1e, size: 0.85, style: 'flame', homing: h, homingTurn: 2.4, knock: 10 });
+      g.sfx('enemyShot'); g.world.fx.burst(a.pos.clone().setY(2.6), 0xffc83a, 14, 5, 2, 0.6, true); }]);
+    a.act(null, 0.45 + n * 0.55 + 0.4, ev);
+  }
   if (p === 'stampede') { // the beast charges across the arena three times, each time on a different lane
     g.banner('橙の獣の突進！ 横へ避けて', 'warn'); const ev = [], lanes = [t.pos.x, rr(-9, 9), rr(-9, 9)];
     lanes.forEach((x, k) => {
@@ -246,7 +253,7 @@ function akeboForm2(a) {
   if (!a || a.form2) return; a.form2 = true;
   const g = a.model.group;
   while (g.children.length) g.remove(g.children[0]);
-  g.scale.setScalar(1.35); a.heightY = 2.6;
+  g.scale.setScalar(1.75); a.heightY = 3.4;
   const mat = c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x332200 });
   const add = (geo, c, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
     const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); g.add(m); return m;
@@ -287,5 +294,5 @@ function swapAkeboBeast(a) {
   if (!a || !akeboBeastScene || akeboBeastScene === 'loading') return;
   const g = a.model.group;
   while (g.children.length) g.remove(g.children[0]);
-  g.scale.setScalar(1.6); g.add(akeboBeastScene.clone(true));
+  g.scale.setScalar(2.05); g.add(akeboBeastScene.clone(true));
 }
