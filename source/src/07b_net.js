@@ -38,7 +38,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mi: this.mission ? this.mission.id : undefined, ms: this.mission ? this.mission.snap() : undefined, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
-      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
+      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0) | (a.trapped > 0 ? 512 : 0);
     const row = [a.id, KINDS.indexOf(a.kind), q10(a.pos.x), q10(a.pos.z), Math.round(a.facing * 100), Math.round(a.hp), a.maxHp, fl,
       a.anim.action ? ANIM_NAMES.indexOf(a.anim.aname) : -1, a.anim.seq || 0, a.anim.loopName ? ANIM_NAMES.indexOf(a.anim.loopName) : -1];
     if (a.isHero) row.push(Math.round(a.gauge), Math.round(a.revive * 100));
@@ -97,7 +97,7 @@ class MirrorGame extends Game {
       a.tx = x / 10; a.tz = z / 10; a.tf = f / 100;
       const prevHp = a.hp; a.hp = hp; a.maxHp = maxHp;
       a.alive = !!(fl & 1); a.downed = !!(fl & 2); a.stun = fl & 4 ? 1 : 0; a.taunt = fl & 8 ? 1 : 0; a.breakStun = fl & 16 ? 1 : 0; a.enraged = !!(fl & 32);
-      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0;
+      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0; a.trapped = fl & 512 ? 1 : 0;
       if (a.isHero) { a.gauge = gauge || 0; a.revive = (rev || 0) / 100; }
       if (a.def.boss) { a.breakVal = (row[11] || 0) / 100; a.spGauge = row[12] || 0; }
       if (sq !== a.lastSeq) { a.lastSeq = sq; if (an >= 0) a.anim.play(ANIM_NAMES[an]); }

@@ -80,7 +80,8 @@ class Actor {
       if (this.lock <= 0) { this.events = []; this.state = 'idle'; }
     }
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
-    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) g.reviveTap(this); }
+    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else g.reviveTap(this); } }
+    if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
     for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
@@ -535,6 +536,13 @@ class HeroAI {
     }
     const foes = g.actors.filter(o => o.team !== 0 && o.active);
     const boss = foes.find(o => o.def.boss);
+    // 1.5) rescue a trapped ally: run to them and mash
+    const trapped = g.heroes.find(h => h.trapped > 0 && h !== a);
+    if (trapped && !a.trapped) {
+      if (dist(trapped.pos, a.pos) > 2.6) this.moveTo(trapped.pos, 0.9);
+      else { inp.mx = inp.mz = 0; if ((this.mashT = (this.mashT || 0) - dt) <= 0) { this.mashT = 0.22; g.rescueTap(a, trapped); } }
+      return;
+    }
     // 2) revive downed allies
     const downed = g.heroes.filter(h => h.downed && h !== a);
     const role = a.def.ai;

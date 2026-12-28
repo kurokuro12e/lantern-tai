@@ -4,7 +4,7 @@
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 198000, atk: 362, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 188000, atk: 345, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -16,7 +16,7 @@ Object.assign(BOSSES, {
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。光の柱と太陽の輪で、ランタンの灯りを消しにくる。最強の相手。',
     moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
     patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs', 'sunbeams'], 2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'storm'],
-      3: ['sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'storm', 'combo'] } },
+      3: ['sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'capture', 'storm', 'combo'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -119,6 +119,15 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.3, { knock: 12 });
         g.world.fx.ring(a.pos, 0xffc83a, 1, 7, 0.55); g.shake(0.6); g.sfx('stomp'); } }));
     a.act(null, w + 0.9, ev.concat([[w + 0.5, () => a.tele = null]]));
+  }
+  if (p === 'capture') { // a cage of light takes one hero: mash to break out, allies mash beside them to rescue
+    const hs = alive().filter(h => !h.trapped && !h.downed); if (!hs.length) return;
+    const v = hs[Math.floor(rnd() * hs.length)];
+    a.anim.play('pray'); g.banner(v.def.name + 'が光の檻に捕まった！\n連打で救出！', 'warn'); g.sfx('roar');
+    v.trapped = 9; v.rescue = 0; v.cancelAction(); v.vx = v.vz = 0;
+    g.world.fx.pillar({ x: v.pos.x, z: v.pos.z }, 0xffd76a, 7, 1.6, 0.9);
+    g.world.fx.ring(v.pos, 0xffc83a, 0.5, 2.2, 0.7); g.shake(0.35);
+    a.act(null, 1.2, []);
   }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];

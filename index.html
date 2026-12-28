@@ -11011,7 +11011,7 @@ const ROLE_SEAL = { 'アタッカー': ['攻', '#b8321c'], 'タンク': ['守', 
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 198000, atk: 362, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 188000, atk: 345, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -11023,7 +11023,7 @@ Object.assign(BOSSES, {
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。光の柱と太陽の輪で、ランタンの灯りを消しにくる。最強の相手。',
     moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
     patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs', 'sunbeams'], 2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'storm'],
-      3: ['sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'storm', 'combo'] } },
+      3: ['sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'capture', 'storm', 'combo'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -11126,6 +11126,15 @@ function newBossPattern(ai, p, t, sp, circleAt) {
       onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.3, { knock: 12 });
         g.world.fx.ring(a.pos, 0xffc83a, 1, 7, 0.55); g.shake(0.6); g.sfx('stomp'); } }));
     a.act(null, w + 0.9, ev.concat([[w + 0.5, () => a.tele = null]]));
+  }
+  if (p === 'capture') { // a cage of light takes one hero: mash to break out, allies mash beside them to rescue
+    const hs = alive().filter(h => !h.trapped && !h.downed); if (!hs.length) return;
+    const v = hs[Math.floor(rnd() * hs.length)];
+    a.anim.play('pray'); g.banner(v.def.name + 'が光の檻に捕まった！\n連打で救出！', 'warn'); g.sfx('roar');
+    v.trapped = 9; v.rescue = 0; v.cancelAction(); v.vx = v.vz = 0;
+    g.world.fx.pillar({ x: v.pos.x, z: v.pos.z }, 0xffd76a, 7, 1.6, 0.9);
+    g.world.fx.ring(v.pos, 0xffc83a, 0.5, 2.2, 0.7); g.shake(0.35);
+    a.act(null, 1.2, []);
   }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];
@@ -12095,7 +12104,8 @@ class Actor {
       if (this.lock <= 0) { this.events = []; this.state = 'idle'; }
     }
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
-    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) g.reviveTap(this); }
+    if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else g.reviveTap(this); } }
+    if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
     for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
@@ -12550,6 +12560,13 @@ class HeroAI {
     }
     const foes = g.actors.filter(o => o.team !== 0 && o.active);
     const boss = foes.find(o => o.def.boss);
+    // 1.5) rescue a trapped ally: run to them and mash
+    const trapped = g.heroes.find(h => h.trapped > 0 && h !== a);
+    if (trapped && !a.trapped) {
+      if (dist(trapped.pos, a.pos) > 2.6) this.moveTo(trapped.pos, 0.9);
+      else { inp.mx = inp.mz = 0; if ((this.mashT = (this.mashT || 0) - dt) <= 0) { this.mashT = 0.22; g.rescueTap(a, trapped); } }
+      return;
+    }
     // 2) revive downed allies
     const downed = g.heroes.filter(h => h.downed && h !== a);
     const role = a.def.ai;
@@ -13295,6 +13312,15 @@ class Game {
     for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
     return best;
   }
+  rescueTap(a, v) {
+    if (!v || v.trapped <= 0 || this.state !== 'play') return false;
+    if (a !== v && dist(a.pos, v.pos) > 3.6) return false;
+    v.rescue = (v.rescue || 0) + 0.14; this.sfx('tap');
+    this.world.fx.rise(v.pos, 0xffd76a, 3, 0.5, 0.6);
+    if (v.rescue >= 1) { v.trapped = 0; v.rescue = 0; v.invuln = Math.max(v.invuln, 1.2);
+      this.banner(v.def.name + 'を救出した！', 'big'); this.world.fx.burst(v.pos.clone().setY(1.4), 0xffe9a8, 30, 9, 3, 0.8, true); this.sfx('heal'); }
+    return true;
+  }
   reviveTap(a) {
     const h = this.nearDowned(a); if (!h || this.state !== 'play') return false;
     const zone = this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 1.5 : 1;
@@ -13347,6 +13373,13 @@ class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     for (const a of this.actors) a.update(dt);
     this.separate();
+    // light cage: mash to escape before it burns
+    if (this.state === 'play') for (const h of this.heroes) if (h.trapped > 0) {
+      h.trapped -= dt; h.vx = h.vz = 0;
+      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, 0xffc83a, 1.4, 1.7, 0.5); this.floatText(h, '救出 ' + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
+      if (h.trapped <= 0 && h.rescue < 1) { h.rescue = 0; this.banner(h.def.name + 'は光に焼かれた！', 'warn');
+        const keep = h.invuln; h.invuln = 0; this.damage(h, this.boss ? this.boss.atk * 1.5 : 300, this.boss, { knock: 8, from: this.boss ? this.boss.pos : h.pos }); h.invuln = Math.max(h.invuln, keep); }
+    }
     // revive gauge: filled by tapping the revive button next to a fallen ally, it drains when nobody taps
     if (this.state === 'play') for (const h of this.heroes) if (h.downed) {
       if (h.reviveT > 0) h.reviveT -= dt; else h.revive = Math.max(0, h.revive - dt * 0.15);
@@ -13468,7 +13501,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mi: this.mission ? this.mission.id : undefined, ms: this.mission ? this.mission.snap() : undefined, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
-      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0);
+      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0) | (a.trapped > 0 ? 512 : 0);
     const row = [a.id, KINDS.indexOf(a.kind), q10(a.pos.x), q10(a.pos.z), Math.round(a.facing * 100), Math.round(a.hp), a.maxHp, fl,
       a.anim.action ? ANIM_NAMES.indexOf(a.anim.aname) : -1, a.anim.seq || 0, a.anim.loopName ? ANIM_NAMES.indexOf(a.anim.loopName) : -1];
     if (a.isHero) row.push(Math.round(a.gauge), Math.round(a.revive * 100));
@@ -13527,7 +13560,7 @@ class MirrorGame extends Game {
       a.tx = x / 10; a.tz = z / 10; a.tf = f / 100;
       const prevHp = a.hp; a.hp = hp; a.maxHp = maxHp;
       a.alive = !!(fl & 1); a.downed = !!(fl & 2); a.stun = fl & 4 ? 1 : 0; a.taunt = fl & 8 ? 1 : 0; a.breakStun = fl & 16 ? 1 : 0; a.enraged = !!(fl & 32);
-      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0;
+      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0; a.trapped = fl & 512 ? 1 : 0;
       if (a.isHero) { a.gauge = gauge || 0; a.revive = (rev || 0) / 100; }
       if (a.def.boss) { a.breakVal = (row[11] || 0) / 100; a.spGauge = row[12] || 0; }
       if (sq !== a.lastSeq) { a.lastSeq = sq; if (an >= 0) a.anim.play(ANIM_NAMES[an]); }
@@ -14291,7 +14324,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '1ea8f5a0f7', BUILD_AT = 1798443279760; // filled in by build.mjs
+const BUILD = '0892e10ab0', BUILD_AT = 1798443386322; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;

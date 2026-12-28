@@ -289,6 +289,15 @@ class Game {
     for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
     return best;
   }
+  rescueTap(a, v) {
+    if (!v || v.trapped <= 0 || this.state !== 'play') return false;
+    if (a !== v && dist(a.pos, v.pos) > 3.6) return false;
+    v.rescue = (v.rescue || 0) + 0.14; this.sfx('tap');
+    this.world.fx.rise(v.pos, 0xffd76a, 3, 0.5, 0.6);
+    if (v.rescue >= 1) { v.trapped = 0; v.rescue = 0; v.invuln = Math.max(v.invuln, 1.2);
+      this.banner(v.def.name + 'を救出した！', 'big'); this.world.fx.burst(v.pos.clone().setY(1.4), 0xffe9a8, 30, 9, 3, 0.8, true); this.sfx('heal'); }
+    return true;
+  }
   reviveTap(a) {
     const h = this.nearDowned(a); if (!h || this.state !== 'play') return false;
     const zone = this.zones.some(z => z.heal && dist(z, h.pos) < z.r) ? 1.5 : 1;
@@ -341,6 +350,13 @@ class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     for (const a of this.actors) a.update(dt);
     this.separate();
+    // light cage: mash to escape before it burns
+    if (this.state === 'play') for (const h of this.heroes) if (h.trapped > 0) {
+      h.trapped -= dt; h.vx = h.vz = 0;
+      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, 0xffc83a, 1.4, 1.7, 0.5); this.floatText(h, '救出 ' + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
+      if (h.trapped <= 0 && h.rescue < 1) { h.rescue = 0; this.banner(h.def.name + 'は光に焼かれた！', 'warn');
+        const keep = h.invuln; h.invuln = 0; this.damage(h, this.boss ? this.boss.atk * 1.5 : 300, this.boss, { knock: 8, from: this.boss ? this.boss.pos : h.pos }); h.invuln = Math.max(h.invuln, keep); }
+    }
     // revive gauge: filled by tapping the revive button next to a fallen ally, it drains when nobody taps
     if (this.state === 'play') for (const h of this.heroes) if (h.downed) {
       if (h.reviveT > 0) h.reviveT -= dt; else h.revive = Math.max(0, h.revive - dt * 0.15);
