@@ -391,13 +391,13 @@ class Telegraph {
     this.game = game; this.t = 0; this.done = false;
     const s = game.world.scene;
     const color = opts.color || 0xff3355;
-    const mk = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; return m; };
+    const mk = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opts.alpha || 0.28, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; return m; };
     let outerGeo, innerGeo;
     if (this.shape === 'circle') { outerGeo = new THREE.CircleGeometry(this.r, 40); innerGeo = outerGeo; }
     if (this.shape === 'cone') { outerGeo = new THREE.CircleGeometry(this.r, 30, Math.PI / 2 - this.ang / 2, this.ang); innerGeo = outerGeo; }
     if (this.shape === 'donut') { outerGeo = new THREE.RingGeometry(this.r0, this.r, 48); innerGeo = outerGeo; }
     if (this.shape === 'line') { outerGeo = new THREE.PlaneGeometry(this.w, this.len); outerGeo.translate(0, this.len / 2, 0); innerGeo = outerGeo; }
-    this.outer = mk(outerGeo); this.inner = mk(innerGeo); this.inner.material.opacity = 0.45;
+    this.outer = mk(outerGeo); this.inner = mk(innerGeo); this.inner.material.opacity = (opts.alpha || 0.28) + 0.25;
     this.edge = null;
     const g = this.group = new THREE.Group();
     g.add(this.outer); g.add(this.inner);

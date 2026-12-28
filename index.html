@@ -11020,7 +11020,7 @@ Object.assign(BOSSES, {
   gantetsu: { stars: 3, rec: 5, stage: 'peak', title: '山をゆらす荒縄の鬼', color: '#c8452e', fx: 0xffa24a, desc: '四股をふんで地面をゆらし、岩を投げる。動きは重いが、一発が大きい。',
     moves: ['四股の地ひびき', '岩なげ', '肩からの突進', '岩の雨'], mat: 'horn', mat2: 'crystal',
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
-  akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ。時間差の攻撃は水色→黄色→ピンクの順に来る。最強の相手。',
+  akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ。時間差の攻撃は青→黄色→赤の順に来る。最強の相手。',
     moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
     patterns: { 1: ['spinbeam', 'dawnpillars', 'sunbeams', 'checker'],
       2: ['spinbeam', 'reverse', 'dawnwave', 'eclipse', 'gravity', 'checker', 'gather', 'breakorb', 'stampede'],
@@ -11091,7 +11091,7 @@ function newBossPattern(ai, p, t, sp, circleAt) {
   }
   if (p === 'dawnpillars') { // pillars of light come down on every hero, twice
     a.anim.play('pray'); g.banner('光の柱', 'warn'); const ev = [], rounds = ai.phase === 3 ? 3 : 2;
-    for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: [0x35e0ff, 0xffe14a, 0xff2ad4][k] || 0xff3a2a }); g.sfx('enemyShot'); }]);
+    for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: [0x0066ff, 0xffcc00, 0xff0044][k] || 0xff0044, alpha: 0.5 }); g.sfx('enemyShot'); }]);
     a.act(null, rounds * 1.15 + 0.8, ev);
   }
   if (p === 'dawnjudge') { // the boss special: first it gathers light, then the whole arena burns; only a just dodge avoids it
@@ -11125,7 +11125,7 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     a.anim.setLoop('windup'); g.banner('八方光線', 'warn'); const w = 1.25 * sp, base = rr(0, TAU); a.tele = [];
     for (let round = 0; round < 2; round++) for (let k = 0; k < 8; k++)
       a.tele.push(g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: base + k / 8 * TAU + round * TAU / 16, len: 18, w: 2.2,
-        delay: w + round * 1.15, hurts: 0, layer: round, color: [0x35e0ff, 0xffe14a][round] || 0xff3a2a,
+        delay: w + round * 1.15, hurts: 0, layer: round, color: [0x0066ff, 0xffcc00][round] || 0xff0044, alpha: 0.5,
         onFire: tl => { g.teleHit(tl, a, 1.05, { knock: 7 }); g.world.fx.slash(a.pos, tl.facing, 0xffd76a, 9, false, 1.2); if (!k) g.sfx('heavy'); } }));
     a.act(null, w + 2.2, [[w + 1.8, () => { a.anim.setLoop(null); a.tele = null; }]]);
   }
@@ -11151,7 +11151,7 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     for (let round = 0; round < 2; round++) {
       for (let ix = -2; ix <= 2; ix++) for (let iz = -2; iz <= 2; iz++) {
         if ((ix + iz + round) % 2 !== 0) continue;
-        a.tele.push(circleAt(ix * 6.4, iz * 6.4, 3.6, 1.5 * sp + round * 1.5, 1.05, { layer: round, color: [0x35e0ff, 0xffe14a][round] || 0xff3a2a }));
+        a.tele.push(circleAt(ix * 6.4, iz * 6.4, 3.6, 1.5 * sp + round * 1.5, 1.05, { layer: round, color: [0x0066ff, 0xffcc00][round] || 0xff0044, alpha: 0.5 }));
       }
     }
     a.act(null, 1.5 * sp + 2.4, [[1.5 * sp + 1.9, () => { a.anim.setLoop(null); a.tele = null; }]]);
@@ -11167,7 +11167,7 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     g.banner('橙の獣の突進！ 横へ避けて', 'warn'); const ev = [], lanes = [t.pos.x, rr(-9, 9), rr(-9, 9)];
     lanes.forEach((x, k) => {
       ev.push([k * 1.5, () => { a.pos.x = clamp(x, -14, 14); a.pos.z = k % 2 ? 15 : -15; a.faceTo({ x: a.pos.x, z: -a.pos.z }); a.anim.setLoop('windup');
-        a.tele = [g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: a.facing, len: 32, w: 4.6, delay: 0.85 * sp, hurts: 0, layer: k, color: [0x35e0ff, 0xffe14a, 0xff2ad4][k] || 0xff3a2a,
+        a.tele = [g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: a.facing, len: 32, w: 4.6, delay: 0.85 * sp, hurts: 0, layer: k, color: [0x0066ff, 0xffcc00, 0xff0044][k] || 0xff0044, alpha: 0.5,
           onFire: tl => { g.teleHit(tl, a, 1.35, { knock: 13 }); g.shake(0.55); g.sfx('heavy'); } })]; }]);
       ev.push([k * 1.5 + 0.85 * sp, () => { a.anim.setLoop(null); a.anim.play('charge'); a.vx = Math.sin(a.facing) * 30; a.vz = Math.cos(a.facing) * 30; a.tele = null; }]);
     });
@@ -11682,13 +11682,13 @@ class Telegraph {
     this.game = game; this.t = 0; this.done = false;
     const s = game.world.scene;
     const color = opts.color || 0xff3355;
-    const mk = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; return m; };
+    const mk = geo => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opts.alpha || 0.28, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; return m; };
     let outerGeo, innerGeo;
     if (this.shape === 'circle') { outerGeo = new THREE.CircleGeometry(this.r, 40); innerGeo = outerGeo; }
     if (this.shape === 'cone') { outerGeo = new THREE.CircleGeometry(this.r, 30, Math.PI / 2 - this.ang / 2, this.ang); innerGeo = outerGeo; }
     if (this.shape === 'donut') { outerGeo = new THREE.RingGeometry(this.r0, this.r, 48); innerGeo = outerGeo; }
     if (this.shape === 'line') { outerGeo = new THREE.PlaneGeometry(this.w, this.len); outerGeo.translate(0, this.len / 2, 0); innerGeo = outerGeo; }
-    this.outer = mk(outerGeo); this.inner = mk(innerGeo); this.inner.material.opacity = 0.45;
+    this.outer = mk(outerGeo); this.inner = mk(innerGeo); this.inner.material.opacity = (opts.alpha || 0.28) + 0.25;
     this.edge = null;
     const g = this.group = new THREE.Group();
     g.add(this.outer); g.add(this.inner);
@@ -14498,7 +14498,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '9ea45c7bde', BUILD_AT = 1798449108942; // filled in by build.mjs
+const BUILD = 'e69c513fe7', BUILD_AT = 1798449134178; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
