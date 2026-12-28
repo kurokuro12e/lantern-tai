@@ -35,7 +35,7 @@ async function ctx(kind, { app = false, w = 390, h = 844, ls = null, fsMode = fa
 const open = async (p, q = '') => { await p.goto(URL0 + q); await p.waitForFunction(() => window.__app && document.getElementById('boot').classList.contains('hide'), null, { timeout: 40000, polling: 200 }); await p.evaluate(() => { const r = __app.renderer; r.__d = r.render.bind(r); r.render = () => {}; }); };
 const shot = async (p, f) => { await p.evaluate(() => { const r = __app.renderer; if (r.__d) r.render = r.__d; return new Promise(z => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(z)))); }); await p.screenshot({ path: f }); await p.evaluate(() => { const r = __app.renderer; r.__d = r.__d || r.render.bind(r); r.render = () => {}; }); };
 const vis = (p, id) => p.evaluate(i => { const e = document.getElementById(i); return !!e && !e.classList.contains('hide'); }, id);
-const SAVE = { lantern_accounts: [{ id: 1, name: 'おま', at: 1 }, { id: 2, name: 'いもうと', at: 2 }], lantern_acct: 1, lantern_howto: 1, lantern_muted: true, lantern_ctl: { mode: 'fixed', size: 1.2, x: 100, y: 120, btn: 1.1 },
+const SAVE = { lantern_accounts: [{ id: 1, name: 'たろう', at: 1 }, { id: 2, name: 'いもうと', at: 2 }], lantern_acct: 1, lantern_howto: 1, lantern_muted: true, lantern_ctl: { mode: 'fixed', size: 1.2, x: 100, y: 120, btn: 1.1 },
   lantern_u1_xp: { akari: 9000, mint: 3000 }, lantern_u1_mats: { cloth: 40 }, lantern_u1_items: ['w_glow'], lantern_u1_equip: { akari: { w: 'w_glow' } }, lantern_u1_party: ['akari', 'mint', 'sora', 'gou'], lantern_u1_best: { akari: 'A' }, lantern_u1_fcode: 'ABCDEF', lantern_u1_friends: [{ code: 'GHJKLM', name: 'とも' }], lantern_u2_xp: { yuki: 700 } };
 const saveOf = p => p.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^lantern_/.test(k) && !/_bk_/.test(k)) o[k] = localStorage.getItem(k); } return o; });
 
@@ -59,7 +59,7 @@ await A.p.evaluate(() => navigator.clipboard.writeText('こんにちは')); awai
 ok('other text is refused, nothing lost', await vis(A.p, 'move') && await vis(A.p, 'mvHand'), await A.p.textContent('#mvMsg'));
 await A.p.evaluate(c => navigator.clipboard.writeText(c), code); await A.p.click('#mvPaste'); await A.p.waitForTimeout(600); await shot(A.p, OUT + '/moved-ios.png');
 const a = await A.p.evaluate(() => ({ l: __accounts.list().map(x => x.name), cur: __accounts.current().name, sum: __accounts.list().map(x => __accounts.read(x.id)), party: __app.party, ctl: __app.ui.cs, muted: __sound.muted, fc: __app.friends.myCode() }));
-ok('both people arrive under their own names', a.l.join() === 'おま,いもうと' && a.cur === 'おま', a.l.join());
+ok('both people arrive under their own names', a.l.join() === 'たろう,いもうと' && a.cur === 'たろう', a.l.join());
 ok('levels, gear, materials, team, rank, friends', a.sum[0].xp.akari === 9000 && a.sum[0].xp.mint === 3000 && a.sum[0].mats.cloth === 40 && a.sum[0].items[0] === 'w_glow' && a.sum[0].equip.akari.w === 'w_glow' && a.sum[0].best.akari === 'A' && a.sum[0].friends[0].code === 'GHJKLM' && a.sum[1].xp.yuki === 700 && a.party.join() === 'akari,mint,sora,gou' && a.fc === 'ABCDEF');
 ok('settings', a.ctl.mode === 'fixed' && a.ctl.size === 1.2 && a.muted === true);
 await A.p.waitForTimeout(3000); // the worker takes over and keeps what was read
