@@ -83,6 +83,7 @@ class Game {
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
     this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
+    if (this.bossKind === 'akebo') this.waves = this.waves.filter(w => w.boss); // the final boss: straight into the boss fight, no waves
     const mdef = MISSIONS[opts.mission];
     this.world.setStage(mdef ? 'town' : BOSSES[this.bossKind].stage);
     if (mdef) { this.mission = new Mission(this, opts.mission); this.timeLimit = mdef.time + 8; this.waves = []; }

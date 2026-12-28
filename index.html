@@ -13035,6 +13035,7 @@ class Game {
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
     this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
+    if (this.bossKind === 'akebo') this.waves = this.waves.filter(w => w.boss); // the final boss: straight into the boss fight, no waves
     const mdef = MISSIONS[opts.mission];
     this.world.setStage(mdef ? 'town' : BOSSES[this.bossKind].stage);
     if (mdef) { this.mission = new Mission(this, opts.mission); this.timeLimit = mdef.time + 8; this.waves = []; }
@@ -14230,7 +14231,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '599fae7aac', BUILD_AT = 1798442686717; // filled in by build.mjs
+const BUILD = '56ec0e8197', BUILD_AT = 1798442783906; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
