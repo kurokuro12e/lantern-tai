@@ -87,13 +87,22 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     for (let k = 0; k < rounds; k++) ev.push([k * 1.15, () => { for (const h of alive()) circleAt(h.pos.x, h.pos.z, 2.7, 1.05, 1.15, { layer: k % 4, color: 0xffc83a }); g.sfx('enemyShot'); }]);
     a.act(null, rounds * 1.15 + 0.8, ev);
   }
-  if (p === 'dawnjudge') { // the boss special: the whole arena in light; only a just dodge avoids it
-    a.anim.setLoop('windup'); g.banner('必殺技「暁の審判」\n赤い光はジャスト回避！', 'warn'); g.sfx('roar'); const w = 2.4 * sp; a.tele = [];
-    a.tele.push(g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0xff2a2a, just: true,
-      onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.4, { knock: 10, just: true });
-        g.world.fx.ring(a.pos, 0xffd76a, 2, 18, 0.9); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffe9a8, 16, 4, 1.0);
-        g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 70, 18, 4, 1.2, true); g.shake(0.8); g.sfx('stomp'); } }));
-    a.act(null, w + 1.0, [[w + 0.6, () => a.tele = null]]);
+  if (p === 'dawnjudge') { // the boss special: first it gathers light, then the whole arena burns; only a just dodge avoids it
+    a.anim.setLoop('pray'); g.banner('必殺技を溜めている…！', 'warn'); g.sfx('roar'); const charge = 1.7, w = 2.4 * sp; a.tele = [];
+    const ev = [];
+    for (let k = 0; k < 6; k++) ev.push([k * charge / 6, () => { // light is pulled into the god
+      g.world.fx.ring(a.pos, 0xff2a2a, 9 - k, 2.5, 0.45);
+      g.world.fx.burst(a.pos.clone().setY(3.2), 0xff6a4a, 16 + k * 5, 5 + k, 2, 0.7, true);
+      g.shake(0.12 + k * 0.05); g.sfx('warn');
+    }]);
+    ev.push([charge, () => {
+      a.anim.setLoop('windup'); g.banner('必殺技「暁の審判」\n赤い光はジャスト回避！', 'warn'); g.sfx('roar');
+      a.tele = [g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0xff2a2a, just: true,
+        onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.teleHit(tl, a, 1.4, { knock: 10, just: true });
+          g.world.fx.ring(a.pos, 0xffd76a, 2, 18, 0.9); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffe9a8, 16, 4, 1.0);
+          g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 70, 18, 4, 1.2, true); g.shake(0.8); g.sfx('stomp'); } })];
+    }]);
+    a.act(null, charge + w + 1.0, ev.concat([[charge + w + 0.6, () => a.tele = null]]));
   }
   if (p === 'eclipse') { // the sun is covered: everywhere burns except two small pools of shadow
     a.anim.setLoop('windup'); g.banner('日食！ 緑の影の中へ', 'warn'); const w = 2.0 * sp, ev = []; a.tele = [];
