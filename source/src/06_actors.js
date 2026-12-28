@@ -723,7 +723,7 @@ class BossAI extends EnemyAI {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
       if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3;
         if (a.kind === 'akebo' && !a.form2) { // second form: the dawn god shows its true shape and will not fall yet
-          a.hp = Math.round(a.maxHp * 0.60); a.atk *= 1.45; a.radius *= 1.55; akeboForm2(a);
+          a.hp = Math.round(a.maxHp * 0.35); a.atk *= 1.5; a.radius *= 1.55; a.spd *= 1.4; akeboForm2(a);
           g.banner('暁照大神アケボノ\n真の姿を現した！', 'boss'); g.rec('2');
           g.world.fx.ring(a.pos, 0xffc83a, 2, 16, 1.0); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffd76a, 14, 3.2, 0.9);
           g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 60, 16, 4, 1.1, true); g.shake(0.7);
@@ -742,7 +742,7 @@ class BossAI extends EnemyAI {
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
     a.facing = angLerp(a.facing, angTo(a.pos, t.pos), Math.min(1, dt * 3));
   }
-  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.85 : 1); }
+  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.62 : 1); }
   roar() {
     const a = this.a, g = a.game;
     a.cancelAction();
@@ -801,7 +801,7 @@ class BossAI extends EnemyAI {
   pattern() {
     const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? 1.25 : 1);
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.45 : 0.75) : 1);
     this.run(p);
   }
   run(p) {

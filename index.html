@@ -11012,7 +11012,7 @@ const ROLE_SEAL = { 'アタッカー': ['攻', '#b8321c'], 'タンク': ['守', 
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 350000, atk: 530, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 195000, atk: 505, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -12899,7 +12899,7 @@ class BossAI extends EnemyAI {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
       if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3;
         if (a.kind === 'akebo' && !a.form2) { // second form: the dawn god shows its true shape and will not fall yet
-          a.hp = Math.round(a.maxHp * 0.60); a.atk *= 1.45; a.radius *= 1.55; akeboForm2(a);
+          a.hp = Math.round(a.maxHp * 0.35); a.atk *= 1.5; a.radius *= 1.55; a.spd *= 1.4; akeboForm2(a);
           g.banner('暁照大神アケボノ\n真の姿を現した！', 'boss'); g.rec('2');
           g.world.fx.ring(a.pos, 0xffc83a, 2, 16, 1.0); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffd76a, 14, 3.2, 0.9);
           g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 60, 16, 4, 1.1, true); g.shake(0.7);
@@ -12918,7 +12918,7 @@ class BossAI extends EnemyAI {
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
     a.facing = angLerp(a.facing, angTo(a.pos, t.pos), Math.min(1, dt * 3));
   }
-  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.85 : 1); }
+  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.62 : 1); }
   roar() {
     const a = this.a, g = a.game;
     a.cancelAction();
@@ -12977,7 +12977,7 @@ class BossAI extends EnemyAI {
   pattern() {
     const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? 1.25 : 1);
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.45 : 0.75) : 1);
     this.run(p);
   }
   run(p) {
@@ -14515,7 +14515,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'b20e8e5512', BUILD_AT = 1798458157942; // filled in by build.mjs
+const BUILD = '9a733f19ec', BUILD_AT = 1798458194363; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
