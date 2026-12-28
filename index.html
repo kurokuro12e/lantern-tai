@@ -11011,7 +11011,7 @@ const ROLE_SEAL = { 'アタッカー': ['攻', '#b8321c'], 'タンク': ['守', 
 Object.assign(ENEMIES, {
   hisame: { name: '氷梅御前ヒサメ', hp: 98000, atk: 255, spd: 3.6, radius: 1.5, range: 5.0, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
   gantetsu: { name: '荒縄のガンテツ', hp: 76000, atk: 225, spd: 2.9, radius: 2.0, range: 4.8, windup: 1.05, cd: 1.6, gauge: 0, armor: true, boss: true },
-  akebo: { name: '暁照大神アケボノ', hp: 188000, atk: 345, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
+  akebo: { name: '暁照大神アケボノ', hp: 215000, atk: 378, spd: 3.8, radius: 2.1, range: 5.2, windup: 0.9, cd: 1.35, gauge: 0, armor: true, boss: true },
 });
 Object.assign(BOSSES, {
   hisame: { stars: 4, rec: 13, stage: 'peak', title: '吹雪をまとう梅の御前', color: '#7fb4ea', fx: 0xa8dcff, desc: '音もなくすべって近づき、梅の花びらと氷の柱でかこむ。足元の青い印から早めにはなれよう。',
@@ -12289,6 +12289,19 @@ class Actor {
     if (this.alive) grp.position.y = 0;
     if (!grp.visible && this.lock <= 0) grp.visible = true;
     grp.rotation.y = this.facing;
+    if (this.form2) { // the beast breathes, sways and stamps: it should feel alive and heavy
+      const t = this.game.time, sp = Math.hypot(this.vx, this.vz);
+      grp.position.y = Math.abs(Math.sin(t * (2.2 + sp * 0.9))) * (0.08 + sp * 0.05);
+      grp.rotation.x = Math.sin(t * 2.2) * 0.045 - (this.lock > 0 ? 0.1 : 0);
+      grp.rotation.z = Math.sin(t * (1.6 + sp * 0.7)) * (0.05 + sp * 0.02);
+      const br = 1.6 * (1 + Math.sin(t * 1.8) * 0.018);
+      if (grp.scale.x > 1.2) grp.scale.set(br, br * (1 + Math.sin(t * 1.8) * 0.012), br);
+      if ((this.beastFx = (this.beastFx || 0) - 0.016) <= 0) { this.beastFx = 0.55;
+        this.game.world.fx.ring(this.pos, 0xffa020, 2.6, 4.6, 0.7);
+        this.game.world.fx.rise(this.pos, 0xffc83a, 5, 1.6, 1.1);
+        if (sp > 1.2) this.game.shake(0.12);
+      }
+    }
     this.shadowMesh.position.x = this.pos.x; this.shadowMesh.position.z = this.pos.z;
     if (this.ringMesh) {
       this.ringMesh.position.set(this.pos.x, 0.04, this.pos.z);
@@ -14476,7 +14489,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'e2e4566cbf', BUILD_AT = 1798447744083; // filled in by build.mjs
+const BUILD = 'd0e749bb7b', BUILD_AT = 1798448883542; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;

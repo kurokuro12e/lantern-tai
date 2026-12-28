@@ -129,6 +129,19 @@ class Actor {
     if (this.alive) grp.position.y = 0;
     if (!grp.visible && this.lock <= 0) grp.visible = true;
     grp.rotation.y = this.facing;
+    if (this.form2) { // the beast breathes, sways and stamps: it should feel alive and heavy
+      const t = this.game.time, sp = Math.hypot(this.vx, this.vz);
+      grp.position.y = Math.abs(Math.sin(t * (2.2 + sp * 0.9))) * (0.08 + sp * 0.05);
+      grp.rotation.x = Math.sin(t * 2.2) * 0.045 - (this.lock > 0 ? 0.1 : 0);
+      grp.rotation.z = Math.sin(t * (1.6 + sp * 0.7)) * (0.05 + sp * 0.02);
+      const br = 1.6 * (1 + Math.sin(t * 1.8) * 0.018);
+      if (grp.scale.x > 1.2) grp.scale.set(br, br * (1 + Math.sin(t * 1.8) * 0.012), br);
+      if ((this.beastFx = (this.beastFx || 0) - 0.016) <= 0) { this.beastFx = 0.55;
+        this.game.world.fx.ring(this.pos, 0xffa020, 2.6, 4.6, 0.7);
+        this.game.world.fx.rise(this.pos, 0xffc83a, 5, 1.6, 1.1);
+        if (sp > 1.2) this.game.shake(0.12);
+      }
+    }
     this.shadowMesh.position.x = this.pos.x; this.shadowMesh.position.z = this.pos.z;
     if (this.ringMesh) {
       this.ringMesh.position.set(this.pos.x, 0.04, this.pos.z);
