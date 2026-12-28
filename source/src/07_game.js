@@ -353,7 +353,7 @@ class Game {
     // light cage: mash to escape before it burns
     if (this.state === 'play') for (const h of this.heroes) if (h.trapped > 0) {
       h.trapped -= dt; h.vx = h.vz = 0;
-      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, 0xffc83a, 1.4, 1.7, 0.5); this.floatText(h, '救出 ' + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
+      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, 0xb46aff, 1.4, 1.7, 0.5); this.floatText(h, '救出 ' + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
       if (h.trapped <= 0 && h.rescue < 1) { h.rescue = 0; this.banner(h.def.name + 'は光に焼かれた！', 'warn');
         const keep = h.invuln; h.invuln = 0; this.damage(h, this.boss ? this.boss.atk * 1.5 : 300, this.boss, { knock: 8, from: this.boss ? this.boss.pos : h.pos }); h.invuln = Math.max(h.invuln, keep); }
     }
