@@ -717,13 +717,13 @@ class BossAI extends EnemyAI {
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.patternCd -= dt; if (this.tauntT > 0) this.tauntT -= dt;
-    if (a.kind === 'akebo' && a.alive) { this.spGauge = Math.min(100, this.spGauge + dt * (this.phase === 3 ? 2.0 : 1.35)); a.spGauge = this.spGauge; }
+    if (a.kind === 'akebo' && a.alive) { this.spGauge = Math.min(100, this.spGauge + dt * (this.phase === 3 ? 2.8 : 1.9)); a.spGauge = this.spGauge; }
     a.breakT -= dt; if (a.breakT <= 0 && a.breakVal > 0) a.breakVal = Math.max(0, a.breakVal - a.breakMax * 0.03 * dt);
     if (a.lock <= 0) {
       if (this.phase === 1 && a.hp < a.maxHp * 0.66) { this.phase = 2; a.enraged = true; g.banner(this.name + 'が本気を出した！\n新しい技に注意', 'boss'); this.roar(); this.patternCd = 1.2; return; }
       if (this.phase === 2 && a.hp < a.maxHp * 0.33) { this.phase = 3;
         if (a.kind === 'akebo' && !a.form2) { // second form: the dawn god shows its true shape and will not fall yet
-          a.hp = Math.round(a.maxHp * 0.50); a.atk *= 1.3; a.radius *= 1.55; akeboForm2(a);
+          a.hp = Math.round(a.maxHp * 0.60); a.atk *= 1.45; a.radius *= 1.55; akeboForm2(a);
           g.banner('暁照大神アケボノ\n真の姿を現した！', 'boss'); g.rec('2');
           g.world.fx.ring(a.pos, 0xffc83a, 2, 16, 1.0); g.world.fx.pillar({ x: a.pos.x, z: a.pos.z }, 0xffd76a, 14, 3.2, 0.9);
           g.world.fx.burst(a.pos.clone().setY(3), 0xffe9a8, 60, 16, 4, 1.1, true); g.shake(0.7);
