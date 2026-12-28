@@ -42,7 +42,9 @@ for sx in (-1,1):
     cone('ear',(sx*0.95,-2.0,2.45),0.3,1.7,ORANGE,(math.radians(18),0,math.radians(sx*52)))
     for yy in (-1.45,1.8):
         ball('thigh',(sx*0.92,yy,1.45),(0.52,0.62,0.72),CREAM)
-        cyl('leg',(sx*0.85,yy,0.85),0.38,1.8,CREAM)
+        cyl('upperleg',(sx*0.88,yy+0.18,1.25),0.36,1.25,CREAM,(math.radians(24),0,0))
+        ball('knee',(sx*0.88,yy-0.12,0.78),(0.4,0.42,0.4),PALE)
+        cyl('lowerleg',(sx*0.88,yy-0.28,0.42),0.28,0.85,CREAM,(math.radians(-16),0,0))
         ball('paw',(sx*0.85,yy-0.3,0.24),(0.5,0.78,0.3),PALE)
         for k in (-1,0,1):
             cone('claw',(sx*0.85+k*0.28,yy-1.18,0.16),0.12,1.3,RED,(math.radians(-102),0,0))

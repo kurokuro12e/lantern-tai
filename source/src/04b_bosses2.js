@@ -279,5 +279,5 @@ function swapAkeboBeast(a) {
   if (!a || !akeboBeastScene || akeboBeastScene === 'loading') return;
   const g = a.model.group;
   while (g.children.length) g.remove(g.children[0]);
-  g.scale.setScalar(1.35); g.add(akeboBeastScene.clone(true));
+  g.scale.setScalar(1.6); g.add(akeboBeastScene.clone(true));
 }
