@@ -29,21 +29,26 @@ def cyl(name, loc, r, depth, material, rot=(0,0,0)):
 # Blender: -Y is front after glTF export (faces +Z in three.js)
 ball('body',(0,0.35,1.8),(1.3,2.7,1.05),CREAM)
 ball('chest',(0,-1.35,1.7),(1.25,1.35,1.05),PALE)
-ball('head',(0,-2.45,1.6),(0.88,1.25,0.82),PALE)
-ball('muzzle',(0,-3.45,1.3),(0.5,0.85,0.42),CREAM)
+ball('head',(0,-2.45,1.65),(0.82,1.3,0.78),PALE)
+ball('muzzle',(0,-3.55,1.32),(0.44,0.95,0.38),CREAM)
+ball('jaw',(0,-3.35,0.95),(0.4,0.8,0.3),CREAM)
+cone('brow',(0,-3.05,2.18),0.5,1.15,GOLD,(__import__('math').radians(-72),0,0))
 ball('nose',(0,-4.2,1.42),(0.22,0.16,0.16),DARK)
 for sx in (-1,1):
-    ball('eye',(sx*0.4,-3.25,1.95),(0.15,0.1,0.15),RED)
-    cone('horn',(sx*0.68,-2.0,3.15),0.17,2.6,GOLD,(math.radians(-28),0,math.radians(sx*24)))
+    ball('eye',(sx*0.42,-3.28,1.98),(0.17,0.09,0.12),RED)
+    cone('cheek',(sx*0.88,-2.65,1.55),0.16,1.25,ORANGE,(math.radians(65),0,math.radians(sx*58)))
+    cone('browhorn',(sx*0.45,-3.15,2.32),0.11,0.95,GOLD,(math.radians(-38),0,math.radians(sx*18)))
+    cone('horn',(sx*0.68,-1.85,3.2),0.16,3.0,GOLD,(math.radians(24),0,math.radians(sx*26)))
     cone('ear',(sx*0.95,-2.0,2.45),0.3,1.7,ORANGE,(math.radians(18),0,math.radians(sx*52)))
     for yy in (-1.45,1.8):
-        cyl('leg',(sx*0.85,yy,0.9),0.3,1.85,CREAM)
-        ball('paw',(sx*0.85,yy-0.25,0.22),(0.42,0.68,0.26),PALE)
+        ball('thigh',(sx*0.92,yy,1.45),(0.52,0.62,0.72),CREAM)
+        cyl('leg',(sx*0.85,yy,0.85),0.38,1.8,CREAM)
+        ball('paw',(sx*0.85,yy-0.3,0.24),(0.5,0.78,0.3),PALE)
         for k in (-1,0,1):
-            cone('claw',(sx*0.85+k*0.24,yy-1.0,0.14),0.09,0.95,RED,(math.radians(-102),0,0))
+            cone('claw',(sx*0.85+k*0.28,yy-1.18,0.16),0.12,1.3,RED,(math.radians(-102),0,0))
 for sx in (-1,1):
     for k in range(3):
-        cone('fang',(sx*(0.18+k*0.16),-3.95+k*0.22,0.92),0.07,0.55,PALE,(math.radians(180),0,0))
+        cone('fang',(sx*(0.16+k*0.15),-4.05+k*0.24,0.9),0.08,0.8,PALE,(math.radians(180),0,0))
 for k in range(7):
     cone('mane',(0,-1.45+k*0.6,3.15-abs(k-3)*0.08),0.22,1.7,ORANGE,(math.radians(28),0,0))
 bpy.ops.mesh.primitive_torus_add(major_radius=1.45, minor_radius=0.15, major_segments=40, minor_segments=12, location=(0,1.15,3.2), rotation=(math.radians(90),0,0))
