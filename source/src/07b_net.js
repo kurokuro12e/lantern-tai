@@ -170,6 +170,7 @@ class MirrorGame extends Game {
     if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, Shots.styleAt(e[4] ?? 2), false, e[5] ? { life: e[5] / 100, height: e[6] / 10, scale: e[7] / 100 } : {});
     if (t === 'k') Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
     if (t === 'm') this.safeMark(e[2] / 10, e[3] / 10, e[4] / 10, e[5] / 10, e[6] / 100, false);
+    if (t === 'v') this.spawnDrop(MAT_ORDER[e[2]] || 'cloth', { x: e[3] / 10, z: e[4] / 10 });
   }
   mirrorStep(dt) {
     this.time += dt;

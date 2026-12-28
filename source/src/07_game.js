@@ -27,6 +27,17 @@ class Game {
   hitstop(t) { this.hitstopT = Math.max(this.hitstopT, t); }
   banner(text, kind) { this.ui && this.ui.banner(text, kind); this.rec('n', text, kind || ''); }
   floatText(a, text, kind) { this.ui && this.ui.floatText(a.pos.x, a.heightY + 0.3, a.pos.z, text, kind); this.rec('d', r1(a.pos.x), r1(a.heightY + 0.3), r1(a.pos.z), text, kind || 'buff'); }
+  // dropped materials are visible in the field, each with its own shape and colour
+  spawnDrop(kind, pos, n = 1) {
+    if (!MATS[kind]) return;
+    for (let i = 0; i < Math.min(n, 8); i++) {
+      const p = { x: pos.x + (rnd() - 0.5) * 1.6, z: pos.z + (rnd() - 0.5) * 1.6 };
+      this.world.fx.drop(kind, p, () => { let best = null, bd = 1e9;
+        for (const h of this.heroes) if (h.active) { const d = dist(h.pos, p); if (d < bd) { bd = d; best = h; } }
+        return best ? best.pos : null; });
+      this.rec('v', MAT_ORDER.indexOf(kind), Math.round(p.x * 10), Math.round(p.z * 10));
+    }
+  }
   swapTo(h, slot = 0) {
     const p = this.players[slot];
     if (!h || h === p || !h.active || this.state !== 'play' || this.players.includes(h)) return false;
@@ -137,6 +148,11 @@ class Game {
       loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
       loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
+    if (win) { // the prize materials burst out where the boss fell (or around the party, for a mission)
+      const at = this.boss && !this.mission ? this.boss.pos : (this.player ? this.player.pos : { x: 0, z: 0 });
+      for (const k of MAT_ORDER) { const n = loot[k] | 0; if (n > 0 && (this.mission || (k !== 'cloth' && k !== 'fang'))) this.spawnDrop(k, at, Math.min(n, 4)); }
+      this.sfx('heal');
+    }
     const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
     const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
     this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
@@ -251,7 +267,8 @@ class Game {
     this.world.fx.burst(new THREE.Vector3(t.pos.x, 1, t.pos.z), 0xb48cff, t.def.boss ? 60 : 18, t.def.boss ? 10 : 4, 3, 0.9, true);
     this.world.fx.rise(t.pos, 0xe0d0ff, 10, 0.8, 1.2);
     if (src && src.isHero) this.addGauge(src, t.def.gauge * GAUGE.kill, 'kill');
-    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') this.loot.fang++; else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) this.loot.cloth++; }
+    if (this.loot && this.state === 'play') { if (t.kind === 'dossun') { this.loot.fang++; this.spawnDrop('fang', t.pos); }
+      else if (!t.def.boss && t.kind !== 'kage' && rnd() < 0.4 && !(this.mission && this.loot.cloth >= 12)) { this.loot.cloth++; this.spawnDrop('cloth', t.pos); } }
     for (const h of this.heroes) if (h.active && h !== src) this.addGauge(h, t.def.gauge * GAUGE.share, 'share');
     if (t.def.boss) {
       this.hitstop(0.35); this.shake(1);
