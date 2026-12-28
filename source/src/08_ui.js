@@ -438,7 +438,7 @@ class UI {
     $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
-    this.revShown = null; $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    this.revShown = null; this.stQ = -1; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -470,6 +470,14 @@ class UI {
       const near = game.state === 'play' && !!game.nearDowned(p);
       if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
+      // stamina for running: the ring around the dash button, and a small wheel beside the character while it is not full
+      const st = Math.max(0, Math.min(1, (p.stamina ?? STAMINA.max) / STAMINA.max)), sq = Math.round(st * 50), tired = !!p.tired, low = !tired && st < 0.35;
+      if (sq !== this.stQ || tired !== this.stTired) { const bd = $('bDash'), w = $('stamW'); bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));
+        bd.classList.toggle('tired', tired); bd.classList.toggle('low', low); w.classList.toggle('tired', tired); w.classList.toggle('low', low); this.stQ = sq; this.stTired = tired; }
+      this.stFull = st >= 1 && !tired ? (this.stFull || 0) + dt : 0;
+      const showW = game.state === 'play' && p.active && this.stFull < 0.8;
+      if (showW !== this.stShown) { $('stamW').classList.toggle('hide', !showW && this.stFull > 1.2); $('stamW').classList.toggle('fade', !showW); this.stShown = showW; }
+      if (showW) { this.v3.set(p.pos.x, p.heightY * 0.55, p.pos.z).project(cam); $('stamW').style.transform = `translate(${((this.v3.x * 0.5 + 0.5) * innerWidth + 30).toFixed(0)}px,${((-this.v3.y * 0.5 + 0.5) * innerHeight).toFixed(0)}px)`; }
       // the skill: seconds left while it cools, then a pop and a ring the moment it is ready again
       const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
       if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }

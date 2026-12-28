@@ -1,8 +1,11 @@
 // ===== actors: heroes, ghosts, boss =====
 let ACTOR_ID = 0;
+// running: about 3 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
+const STAMINA = { max: 100, drain: 32, regen: 30, delay: 0.45, ready: 33 };
 class Actor {
   constructor(game, kind, team, x, z) {
     this.id = ++ACTOR_ID; this.game = game; this.kind = kind; this.team = team;
+    this.stamina = STAMINA.max; this.tired = false; this.restT = 0;
     const isHero = team === 0;
     this.def = isHero ? HEROES[kind] : ENEMIES[kind];
     const mdef = isHero ? heroModelDef(kind, game.gear && game.gear[kind]) : MODELS[kind];
@@ -91,8 +94,13 @@ class Actor {
     }
     // no damage while a special move plays out
     if (this.specialGuard) { if (this.lock > 0 && this.state === 'special') this.invuln = Math.max(this.invuln, 0.1); else this.specialGuard = false; }
-    // movement (holding dash runs faster when not attacking)
-    const dashing = this.isHero && inp.dash && this.lock <= 0;
+    // movement (holding dash runs faster when not attacking); running uses stamina, which comes back when not running
+    const wantRun = this.isHero && inp.dash && this.lock <= 0 && Math.hypot(inp.mx, inp.mz) > 0.3;
+    const dashing = wantRun && !this.tired && this.stamina > 0;
+    if (this.isHero) {
+      if (dashing) { this.stamina = Math.max(0, this.stamina - STAMINA.drain * dt); this.restT = STAMINA.delay; if (this.stamina <= 0) { this.tired = true; if (this.isPlayer) g.floatText(this, 'へとへと', 'miss'); } }
+      else { if (this.restT > 0) this.restT -= dt; else this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.regen * (this.tired ? 0.8 : 1) * dt); if (this.tired && this.stamina >= STAMINA.ready) this.tired = false; }
+    }
     const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
     if (dashing && Math.hypot(inp.mx, inp.mz) > 0.3 && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); }
     let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz);

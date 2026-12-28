@@ -441,6 +441,14 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 #objArrow i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.95),rgba(224,150,40,.9));box-shadow:0 0 14px rgba(255,190,90,.8),0 0 0 2px #3a2408}
 #objArrow i::after{content:"";position:absolute;left:50%;top:-11px;margin-left:-8px;border:8px solid transparent;border-bottom:12px solid #ffd86a;transform-origin:50% 33px;transform:rotate(var(--a,0deg))}
 #objArrow b{position:relative;font:400 20px/1 var(--brush);color:#3a2408}
+/* stamina: a ring around the dash button and a small wheel beside your character while it is not full */
+#bDash .stam{position:absolute;inset:0;z-index:0;border-radius:50%;background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(255,240,210,.12) 0);
+-webkit-mask:radial-gradient(circle,transparent 57%,#000 59%);mask:radial-gradient(circle,transparent 57%,#000 59%)}
+#bDash.low .stam{--sc:#ffc94a}#bDash.tired .stam{--sc:#ff6a4a;animation:tiredB .5s ease-in-out infinite}#bDash.tired .ico{opacity:.4}
+@keyframes tiredB{50%{opacity:.45}}
+#stamW{position:fixed;left:0;top:0;z-index:8;pointer-events:none;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;transition:opacity .3s;
+background:conic-gradient(var(--sc,#9fe86a) calc(var(--s,1)*360deg),rgba(20,14,8,.55) 0);-webkit-mask:radial-gradient(circle,transparent 46%,#000 50%);mask:radial-gradient(circle,transparent 46%,#000 50%);filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+#stamW.low{--sc:#ffc94a}#stamW.tired{--sc:#ff6a4a}#stamW.fade{opacity:0}
 @media (prefers-reduced-motion:reduce){.seal,#bSp.ready .ico,#bSp.ready .flame,.ab.rdy,#banner.on{animation:none}}
 </style>
 </head>
@@ -486,7 +494,7 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
     <div class="ab" id="bSp"><div class="gauge"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M12 6h8M12 26h8M16 2v4" class="s2"/><ellipse cx="16" cy="16" rx="8.5" ry="10" class="s2 fl"/><path d="M10 11h12M8.5 16h15M10 21h12" class="s1"/><path d="M16 11c2.5 2.5 2.8 4.6 1.4 6.4-.9 1.1-2 1.4-2.8 1.4 1-1.6.2-2.6-.6-3.3-.6 1.4-1.8 1.8-1.8 3.3-1.5-2.3-.7-5.2 3.8-7.8z" class="f flame"/></svg><small>奥義</small></span><em class="ok">OK</em></div>
     <div class="ab" id="bRoll"><div class="cd"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 16m-1.5 0a1.5 1.5 0 1 1 3 0a4.5 4.5 0 1 1-9 0a7.5 7.5 0 1 1 15 0a10.5 10.5 0 0 1-12 10.4" class="s2"/></svg><small>かいひ</small></span></div>
     <div class="ab" id="bSwap"><div class="cd"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 13a9 9 0 0 1 16-4l2 2" class="s2"/><path d="M26 6v6h-6" class="s2"/><path d="M25 19a9 9 0 0 1-16 4l-2-2" class="s2"/><path d="M6 26v-6h6" class="s2"/></svg><small>こうたい</small></span></div>
-    <div class="ab" id="bDash"><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 10h9M2 16h11M4 22h9" class="s2"/><path d="M16 8l8 8-8 8M22 8l8 8-8 8" class="s2"/></svg><small>ダッシュ</small></span></div>
+    <div class="ab" id="bDash"><div class="stam"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 10h9M2 16h11M4 22h9" class="s2"/><path d="M16 8l8 8-8 8M22 8l8 8-8 8" class="s2"/></svg><small>ダッシュ</small></span></div>
     <div class="ab hide" id="bRev"><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V11M10 16l6-6 6 6" class="s3"/><path d="M8 5l1 2.4 2.4 1-2.4 1L8 12l-1-2.6-2.4-1 2.4-1zM24 4l.8 1.8 1.8.8-1.8.8L24 9l-.8-1.6-1.8-.8 1.8-.8z" class="f"/></svg><small>連打で起こす</small></span></div>
     <div class="ab" id="bSk"><div class="cd"></div><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 4h12v24l-6-3-6 3z" class="s2 fl"/><path d="M16 9l1.6 3.4 3.6.4-2.7 2.4.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.7-2.4 3.6-.4z" class="f"/></svg><small id="skName">わざ</small></span><em class="sec" id="skSec"></em></div>
     <div class="ab" id="bAtk"><span><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25C12 18 17 12 26 5" class="s3"/><path d="M4 18C9 13 13 9 19 4" class="s2"/><path d="M12 28C17 23 21 18 28 12" class="s2"/><circle cx="26" cy="5" r="2.2" class="f"/></svg><small>こうげき</small></span></div>
@@ -496,6 +504,7 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
 <div id="banner"></div>
 <div id="cutin"><div class="strip"></div><div class="lines"></div><img id="cutFace" alt=""><div class="tx"><small id="cutWho"></small><b id="cutMove"></b></div></div>
 <div id="flash"></div>
+<div id="stamW" class="hide"><i></i></div>
 <div id="objArrow" class="hide"><i></i><b></b></div>
 <div id="bossIntro" class="hide"><div class="bi-band"></div><div class="bi-tx"><small id="biTitle"></small><b id="biName"></b><i id="biStars"></i></div></div>
 <div id="hurt"></div>
@@ -508,7 +517,7 @@ border-top:3px solid var(--bc,#c8361e);border-bottom:3px solid var(--bc,#c8361e)
     <span class="k">技</span><p>キャラごとの技。使うとしばらく待ち時間があります。</p>
     <span class="k">奥義</span><p>まわりの輪がたまると光ります。強力な大技で、出している間は無敵です。</p>
     <span class="k">避</span><p>短い間むてきになってころがります。赤い円や扇形は敵の攻撃予告です。</p>
-    <span class="k">走</span><p>押している間、速く走れます（攻撃中は使えません）。</p>
+    <span class="k">走</span><p>押している間、速く走れます（攻撃中は使えません）。走るとスタミナ（ボタンのまわりと自分の横の輪）が減り、走らないと戻ります。空になると、少し戻るまで走れません。</p>
     <span class="k">替</span><p>交代ボタンか、左上の仲間の名札をタップすると操作するキャラを切りかえ。倒れたときも仲間に切りかえられます。</p>
     <span class="k">蘇</span><p>倒れた仲間のそばに行くと「蘇」ボタンが出ます。連打してゲージをためると起き上がります。</p>
     <span class="k">工房</span><p>おばけやボスが落とす素材で装備を作り、チーム画面の「装備」でつけられます。</p>
@@ -9265,9 +9274,12 @@ const Shots = (() => {
 
 // ===== actors: heroes, ghosts, boss =====
 let ACTOR_ID = 0;
+// running: about 3 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
+const STAMINA = { max: 100, drain: 32, regen: 30, delay: 0.45, ready: 33 };
 class Actor {
   constructor(game, kind, team, x, z) {
     this.id = ++ACTOR_ID; this.game = game; this.kind = kind; this.team = team;
+    this.stamina = STAMINA.max; this.tired = false; this.restT = 0;
     const isHero = team === 0;
     this.def = isHero ? HEROES[kind] : ENEMIES[kind];
     const mdef = isHero ? heroModelDef(kind, game.gear && game.gear[kind]) : MODELS[kind];
@@ -9356,8 +9368,13 @@ class Actor {
     }
     // no damage while a special move plays out
     if (this.specialGuard) { if (this.lock > 0 && this.state === 'special') this.invuln = Math.max(this.invuln, 0.1); else this.specialGuard = false; }
-    // movement (holding dash runs faster when not attacking)
-    const dashing = this.isHero && inp.dash && this.lock <= 0;
+    // movement (holding dash runs faster when not attacking); running uses stamina, which comes back when not running
+    const wantRun = this.isHero && inp.dash && this.lock <= 0 && Math.hypot(inp.mx, inp.mz) > 0.3;
+    const dashing = wantRun && !this.tired && this.stamina > 0;
+    if (this.isHero) {
+      if (dashing) { this.stamina = Math.max(0, this.stamina - STAMINA.drain * dt); this.restT = STAMINA.delay; if (this.stamina <= 0) { this.tired = true; if (this.isPlayer) g.floatText(this, 'へとへと', 'miss'); } }
+      else { if (this.restT > 0) this.restT -= dt; else this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.regen * (this.tired ? 0.8 : 1) * dt); if (this.tired && this.stamina >= STAMINA.ready) this.tired = false; }
+    }
     const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
     if (dashing && Math.hypot(inp.mx, inp.mz) > 0.3 && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); }
     let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz);
@@ -10483,7 +10500,7 @@ class Game {
     return true;
   }
   reviveHero(h, frac, src) {
-    h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.anim.action = null; h.anim.play('victory');
+    h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.stamina = STAMINA.max; h.tired = false; h.anim.action = null; h.anim.play('victory');
     h.anim.action = null;
     if (src) { src.stats.revives++; }
     this.world.fx.pillar(h.pos, 0xffe8a0, 5, 0.8, 0.7); this.world.fx.rise(h.pos, 0xffe8a0, 12, 0.6, 1);
@@ -10653,7 +10670,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     if (a.def.boss) row.push(Math.round((a.breakStun > 0 ? 1 : a.breakVal / a.breakMax) * 100));
     s.a.push(row);
   }
-  if (me) s.mc = [q10(Math.max(0, me.cd.skill)), q10(me.skillCd), q10(Math.max(0, me.cd.roll)), q10(Math.max(0, this.swapCds[1] || 0))];
+  if (me) s.mc = [q10(Math.max(0, me.cd.skill)), q10(me.skillCd), q10(Math.max(0, me.cd.roll)), q10(Math.max(0, this.swapCds[1] || 0)), Math.round(me.stamina ?? STAMINA.max) * (me.tired ? -1 : 1)];
   for (const t of this.telegraphs) if (!t.done) s.t.push([t.id, SHAPES.indexOf(t.shape), q10(t.x), q10(t.z), Math.round((t.facing || 0) * 100),
     q10(t.r || t.len || 0), q10(t.shape === 'cone' ? t.ang : t.shape === 'donut' ? t.r0 : t.shape === 'line' ? t.w : 0), t.color || 0, q10(t.t), q10(t.delay), t.layer || 0]);
   for (const z of this.zones) s.z.push([z.id, q10(z.x), q10(z.z), q10(z.r), z.color]);
@@ -10678,11 +10695,11 @@ class MirrorGame extends Game {
   reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) Shots.release(p.shape); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
     if (s.bk && typeof loadBossBody === 'function' && !s.mi) loadBossBody(s.bk); // the host's boss: read its painted body before it appears
-    if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
-    if (this.mission && s.ms) this.mission.apply(s.ms);
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
+    if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
+    if (this.mission && s.ms) this.mission.apply(s.ms);
     this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
     // the friend's phone follows the host: battle music from the start, the boss track when the boss is out
     if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music('boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
@@ -10720,7 +10737,7 @@ class MirrorGame extends Game {
     const me = this.byId.get(s.me);
     const changed = me && this.players[0] !== me;
     this.players[0] = me || null;
-    if (me && Array.isArray(s.mc)) { me.cd.skill = s.mc[0] / 10; me.skillCd = Math.max(0.1, s.mc[1] / 10); me.cd.roll = s.mc[2] / 10; this.swapCds[0] = s.mc[3] / 10; }
+    if (me && Array.isArray(s.mc)) { me.cd.skill = s.mc[0] / 10; me.skillCd = Math.max(0.1, s.mc[1] / 10); me.cd.roll = s.mc[2] / 10; this.swapCds[0] = s.mc[3] / 10; if (s.mc[4] !== undefined) { me.stamina = Math.abs(s.mc[4]); me.tired = s.mc[4] < 0 || (s.mc[4] === 0); } }
     if (changed && this.ui && this.ui.pm) this.ui.onSwap(me, true);
     // telegraphs
     const tseen = new Set();
@@ -11800,7 +11817,7 @@ class UI {
     $('party').innerHTML = game.heroes.map(h => `<div class="pm ${h === game.player ? 'me' : h.isPlayer ? 'p2' : ''} ${owner(h) ? 'named' : ''}" id="pm_${h.kind}" style="--c:${h.def.color}"><div class="face">${this.thumbImg(h.kind) || `<b>${h.def.name[0]}</b>`}</div><div><div class="nm"><span>${h.def.name}${owner(h) ? `<em>${esc(cleanName(owner(h)))}</em>` : ''}</span><small>Lv${h.lv || 1}</small></div><div class="hp"><i class="lag"></i><i class="cur"></i></div><div class="sh"><i></i></div></div></div>`).join('');
     this.pm = {}; game.heroes.forEach(h => { const el = $('pm_' + h.kind); this.pm[h.kind] = { el, hp: el.querySelector('.hp .cur'), lag: el.querySelector('.hp .lag'), g: el.querySelector('.sh i'), lw: -1, lg: -1, low: null, down: null }; });
     $('skName').textContent = game.player.def.skill.length > 5 ? game.player.def.skill.slice(0, 5) : game.player.def.skill;
-    this.revShown = null; $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
+    this.revShown = null; this.stQ = -1; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
     $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = '';
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
@@ -11832,6 +11849,14 @@ class UI {
       const near = game.state === 'play' && !!game.nearDowned(p);
       if (near !== this.revShown) { $('bRev').classList.toggle('hide', !near); this.revShown = near; }
       $('bSk').style.setProperty('--p', Math.max(0, p.cd.skill / p.skillCd).toFixed(3));
+      // stamina for running: the ring around the dash button, and a small wheel beside the character while it is not full
+      const st = Math.max(0, Math.min(1, (p.stamina ?? STAMINA.max) / STAMINA.max)), sq = Math.round(st * 50), tired = !!p.tired, low = !tired && st < 0.35;
+      if (sq !== this.stQ || tired !== this.stTired) { const bd = $('bDash'), w = $('stamW'); bd.style.setProperty('--s', (sq / 50).toFixed(2)); w.style.setProperty('--s', (sq / 50).toFixed(2));
+        bd.classList.toggle('tired', tired); bd.classList.toggle('low', low); w.classList.toggle('tired', tired); w.classList.toggle('low', low); this.stQ = sq; this.stTired = tired; }
+      this.stFull = st >= 1 && !tired ? (this.stFull || 0) + dt : 0;
+      const showW = game.state === 'play' && p.active && this.stFull < 0.8;
+      if (showW !== this.stShown) { $('stamW').classList.toggle('hide', !showW && this.stFull > 1.2); $('stamW').classList.toggle('fade', !showW); this.stShown = showW; }
+      if (showW) { this.v3.set(p.pos.x, p.heightY * 0.55, p.pos.z).project(cam); $('stamW').style.transform = `translate(${((this.v3.x * 0.5 + 0.5) * innerWidth + 30).toFixed(0)}px,${((-this.v3.y * 0.5 + 0.5) * innerHeight).toFixed(0)}px)`; }
       // the skill: seconds left while it cools, then a pop and a ring the moment it is ready again
       const sec = p.cd.skill > 0 ? Math.ceil(p.cd.skill) : 0;
       if (sec !== this.skSec) { const b = $('bSk'); $('skSec').textContent = sec || ''; b.classList.toggle('cooling', sec > 0); if (!sec && this.skSec > 0) this.popBtn(b); this.skSec = sec; }

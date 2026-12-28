@@ -272,7 +272,7 @@ class Game {
     return true;
   }
   reviveHero(h, frac, src) {
-    h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.anim.action = null; h.anim.play('victory');
+    h.downed = false; h.hp = Math.max(1, h.maxHp * frac); h.invuln = 1.5; h.stamina = STAMINA.max; h.tired = false; h.anim.action = null; h.anim.play('victory');
     h.anim.action = null;
     if (src) { src.stats.revives++; }
     this.world.fx.pillar(h.pos, 0xffe8a0, 5, 0.8, 0.7); this.world.fx.rise(h.pos, 0xffe8a0, 12, 0.6, 1);

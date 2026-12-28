@@ -45,7 +45,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     if (a.def.boss) row.push(Math.round((a.breakStun > 0 ? 1 : a.breakVal / a.breakMax) * 100));
     s.a.push(row);
   }
-  if (me) s.mc = [q10(Math.max(0, me.cd.skill)), q10(me.skillCd), q10(Math.max(0, me.cd.roll)), q10(Math.max(0, this.swapCds[1] || 0))];
+  if (me) s.mc = [q10(Math.max(0, me.cd.skill)), q10(me.skillCd), q10(Math.max(0, me.cd.roll)), q10(Math.max(0, this.swapCds[1] || 0)), Math.round(me.stamina ?? STAMINA.max) * (me.tired ? -1 : 1)];
   for (const t of this.telegraphs) if (!t.done) s.t.push([t.id, SHAPES.indexOf(t.shape), q10(t.x), q10(t.z), Math.round((t.facing || 0) * 100),
     q10(t.r || t.len || 0), q10(t.shape === 'cone' ? t.ang : t.shape === 'donut' ? t.r0 : t.shape === 'line' ? t.w : 0), t.color || 0, q10(t.t), q10(t.delay), t.layer || 0]);
   for (const z of this.zones) s.z.push([z.id, q10(z.x), q10(z.z), q10(z.r), z.color]);
@@ -70,11 +70,11 @@ class MirrorGame extends Game {
   reset() { this.clear(); this.byId.clear(); this.teleById.clear(); for (const p of this.projById.values()) Shots.release(p.shape); this.projById.clear(); this.zoneById.clear(); this.boss = null; this.result = null; this.lastSeq = 0; this.players = []; this.musicMode = null; }
   apply(s, now) {
     if (s.bk && typeof loadBossBody === 'function' && !s.mi) loadBossBody(s.bk); // the host's boss: read its painted body before it appears
-    if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
-    if (this.mission && s.ms) this.mission.apply(s.ms);
     if (!s || !Array.isArray(s.a)) return;
     this.lastSnapAt = now;
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
+    if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
+    if (this.mission && s.ms) this.mission.apply(s.ms);
     this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
     // the friend's phone follows the host: battle music from the start, the boss track when the boss is out
     if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music('boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
@@ -112,7 +112,7 @@ class MirrorGame extends Game {
     const me = this.byId.get(s.me);
     const changed = me && this.players[0] !== me;
     this.players[0] = me || null;
-    if (me && Array.isArray(s.mc)) { me.cd.skill = s.mc[0] / 10; me.skillCd = Math.max(0.1, s.mc[1] / 10); me.cd.roll = s.mc[2] / 10; this.swapCds[0] = s.mc[3] / 10; }
+    if (me && Array.isArray(s.mc)) { me.cd.skill = s.mc[0] / 10; me.skillCd = Math.max(0.1, s.mc[1] / 10); me.cd.roll = s.mc[2] / 10; this.swapCds[0] = s.mc[3] / 10; if (s.mc[4] !== undefined) { me.stamina = Math.abs(s.mc[4]); me.tired = s.mc[4] < 0 || (s.mc[4] === 0); } }
     if (changed && this.ui && this.ui.pm) this.ui.onSwap(me, true);
     // telegraphs
     const tseen = new Set();
