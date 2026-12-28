@@ -1,0 +1,5 @@
+// node fr.mjs id n [w] out : n evenly spread frames of one cut (or several, comma separated)
+import { execSync } from 'child_process'; import { open } from './lib.mjs'; import fs from 'fs';
+const [, , ids, n, w, out, cols] = process.argv; const { p, close } = await open(`?w=${w}`); const cuts = await p.evaluate(() => window.boot()); fs.rmSync('out/st_' + ids, { recursive: true, force: true }); fs.mkdirSync('out/st_' + ids, { recursive: true }); let q = 0;
+for (const id of ids.split(',')) { const [, a, b] = cuts.find(c => c[0] === id); for (let i = 0; i < +n; i++) { const f = Math.round(a + (b - 1 - a) * (+n > 1 ? i / (n - 1) : .5)); await p.evaluate(f => window.still(f), f); fs.writeFileSync(`out/st_${ids}/${String(q++).padStart(3, 0)}.png`, Buffer.from((await p.evaluate(() => document.getElementById('c').toDataURL('image/png'))).split(',')[1], 'base64')); } }
+await close(); execSync(`ffmpeg -y -loglevel error -i out/st_${ids}/%03d.png -vf tile=${cols}x${Math.ceil(q / cols)} -frames:v 1 ${out}`);

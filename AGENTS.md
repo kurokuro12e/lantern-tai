@@ -49,7 +49,7 @@
 | `source/test/` | テスト |
 | `models/*.glb` | 絵から作った3Dの体（7つ）。組み立てもここを読む |
 | `index.html` `sw.js` `version.json` `manifest.webmanifest` `icons/` | **組み立てで出来た公開用。手で直さない** |
-| `tools/` | 曲、効果音、3Dキャラを作り直すときの道具。ゲームには入らない |
+| `tools/` | 曲、効果音、3Dキャラを作り直す道具と、画面の写真を撮る道具。使い方は `tools/README.md`。ゲームには入らない |
 
 `source/src` は `import` を使わず、**ファイル名の順につないで1つにする**。同じ名前の定数や関数を2つのファイルに作ると壊れる。`08` より前のファイルは画面なしのテストでも動くので、`document` や `window` を使うときは `HAS_DOM` で守る。
 

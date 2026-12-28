@@ -1,0 +1,15 @@
+{
+  "name": "lantern-tai-tools",
+  "private": true,
+  "type": "module",
+  "description": "Only for remaking sounds and taking pictures of the game. The game itself does not need any of this.",
+  "dependencies": {
+    "@fontsource/yuji-syuku": "6.0.0",
+    "@fontsource/zen-kaku-gothic-new": "6.0.0",
+    "@sparticuz/chromium": "158.0.1",
+    "node-web-audio-api": "2.3.0",
+    "puppeteer-core": "26.3.0",
+    "three": "0.170.0",
+    "tone": "14.7.77"
+  }
+}

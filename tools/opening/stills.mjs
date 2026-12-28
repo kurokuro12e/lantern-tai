@@ -1,0 +1,5 @@
+// node stills.mjs w out.png f1 f2 ... : contact sheet of film frames
+import { open } from './lib.mjs'; import fs from 'fs'; import { execSync } from 'child_process';
+const [, , w, out, ...F] = process.argv; const { p, close } = await open('?w=' + w); await p.evaluate(() => window.boot()); const L = [];
+for (const f of F) { const ms = await p.evaluate(f => window.still(f), +f); const n = `out/f_${f}.png`; fs.writeFileSync(n, Buffer.from((await p.evaluate(() => document.getElementById('c').toDataURL('image/png'))).split(',')[1], 'base64')); L.push(n); process.stdout.write(f + ':' + ms + ' '); }
+await close(); const c = Math.min(L.length, +(process.env.COLS || 6)); execSync(`ffmpeg -y -loglevel error ${L.map(n => '-i ' + n).join(' ')} -filter_complex "${L.map((_, i) => `[${i}]scale=${process.env.TW || 320}:-2[a${i}]`).join(';')};${L.map((_, i) => `[a${i}]`).join('')}xstack=inputs=${L.length}:layout=${L.map((_, i) => `${i % c ? Array.from({ length: i % c }, () => 'w0').join('+') : 0}_${Math.floor(i / c) ? Array.from({ length: Math.floor(i / c) }, () => 'h0').join('+') : 0}`).join('|')}:fill=black" ${out}`); console.log();

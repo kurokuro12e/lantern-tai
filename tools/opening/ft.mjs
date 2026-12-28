@@ -1,0 +1,1 @@
+import { open } from './lib.mjs'; const { p, close } = await open(); const u = p.url().replace('index.html', 'src/fonts_test.html'); await p.setViewport({ width: 1000, height: 800 }); await p.goto(u); await p.evaluate(() => document.fonts.ready); await new Promise(r => setTimeout(r, 500)); await p.screenshot({ path: 'out/fonts.png' }); await close();

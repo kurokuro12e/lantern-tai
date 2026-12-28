@@ -1,0 +1,39 @@
+// torn lantern: springy small steps, the paper body bends like an accordion, the tongue is the weapon
+const LANTERN = {
+  P: { thigh: 0.127, shin: 0.182, foot: [0.09, 0.05, 0.12], torso: 0.5, neck: 0.1, headR: 0.2, handR: 0.07, upper: 0.13, fore: 0.17, shoulderW: 0.27, bodyW: 0.28, bodyD: 0.28 },
+  scale: 1, height: 1.5, outline: 0.009,
+  gait: { cadence: 1.15, bounce: 1.8, waddle: 0.1, arm: 0.9, sway: 1.5 },
+  idle: { knees: 0.35, wide: 0.06, head: [0, 0, 0], chest: [0.04, 0, 0], armR: [-0.35, 0, -0.1], foreR: [-0.6, 0, 0], armL: [-0.35, 0, 0.1], foreL: [-0.6, 0, 0] },
+  clips: { idle: { dur: 3.3, loop: true, blend: 0.8 }, walk: { speed: 1.4, gait: true, loop: true }, run: { speed: 3.8, gait: true, loop: true }, windup: { setLoop: 'windup' }, attack: { action: 'lunge' }, spit: { action: 'throw' }, hit: { action: 'hit' }, stun: { setLoop: 'stun' } },
+  soft: { chains: [
+    { bones: ['tongue1', 'tongue2', 'tongue3', 'tongue4'], stretch: 'tongueLen', stiff: 60, damp: 5.5, gain: 1.1, drag: -0.03, limit: 0.55, wave: { pitch: 0.05, side: 0.10, speed: 2.4, lag: 0.8 } },
+    { bones: ['handle'], stiff: 95, damp: 4.5, gain: 1.5, drag: 0.05, limit: 0.7 },
+    { bones: ['tassel1', 'tassel2'], stiff: 55, damp: 4, gain: 1.4, drag: 0.1, limit: 1.0, wave: { side: 0.05, speed: 1.6 } } ] },
+};
+const T4 = (a, b, c, d) => ({ tongue1: [a, 0, 0], tongue2: [b, 0, 0], tongue3: [c, 0, 0], tongue4: [d, 0, 0] });
+const LANTERN_ANIMS = {
+  // leans back with the tongue rolled up, trembling
+  windup: { dur: 0.5, loop: true, keys: [
+    [0, { rootRX: -0.2, rootY: -0.04, spine: [-0.12, 0, 0.03], chest: [-0.14, 0, 0.03], armL: [-0.3, 0, 0.9], armR: [-0.3, 0, -0.9], foreL: [-1.1, 0, 0], foreR: [-1.1, 0, 0], thighL: [-0.35, 0, 0.1], thighR: [-0.35, 0, -0.1], shinL: [0.9, 0, 0], shinR: [0.9, 0, 0], footL: [-0.35, 0, 0], footR: [-0.35, 0, 0], ...T4(-0.5, -0.8, -1.0, -1.0) }],
+    [0.5, { rootRX: -0.23, rootY: -0.055, spine: [-0.13, 0, -0.03], chest: [-0.16, 0, -0.03], armL: [-0.35, 0, 1.0], armR: [-0.35, 0, -1.0], foreL: [-1.2, 0, 0], foreR: [-1.2, 0, 0], thighL: [-0.38, 0, 0.1], thighR: [-0.38, 0, -0.1], shinL: [0.98, 0, 0], shinR: [0.98, 0, 0], footL: [-0.38, 0, 0], footR: [-0.38, 0, 0], ...T4(-0.55, -0.9, -1.1, -1.1) }],
+    [1, { rootRX: -0.2, rootY: -0.04, spine: [-0.12, 0, 0.03], chest: [-0.14, 0, 0.03], armL: [-0.3, 0, 0.9], armR: [-0.3, 0, -0.9], foreL: [-1.1, 0, 0], foreR: [-1.1, 0, 0], thighL: [-0.35, 0, 0.1], thighR: [-0.35, 0, -0.1], shinL: [0.9, 0, 0], shinR: [0.9, 0, 0], footL: [-0.35, 0, 0], footR: [-0.35, 0, 0], ...T4(-0.5, -0.8, -1.0, -1.0) }]] },
+  // tongue lash: the hit lands at 0.35 of the way
+  lunge: { dur: 0.45, keys: [
+    [0, { tongueLen: [0, 0, 0], rootRX: -0.15, chest: [-0.1, 0.15, 0], ...T4(-0.4, -0.7, -0.9, -0.9), armL: [0.2, 0, 0.7], armR: [0.2, 0, -0.7] }],
+    [0.35, { rootRX: 0.16, rootY: 0.03, spine: [0.05, 0, 0], chest: [0.03, -0.1, 0], ...T4(-1.62, -0.1, 0.05, 0.05), tongueLen: [1.5, 0, 0], armL: [0.7, 0, 0.9], armR: [0.7, 0, -0.9], thighL: [-0.7, 0, 0], shinL: [0.4, 0, 0], thighR: [0.4, 0, 0] }],
+    [0.6, { rootRX: 0.16, spine: [0.05, 0, 0], chest: [0.03, -0.05, 0], ...T4(-1.4, 0.1, 0.25, 0.3), tongueLen: [1.0, 0, 0], armL: [0.5, 0, 0.8], armR: [0.5, 0, -0.8], thighL: [-0.5, 0, 0], shinL: [0.35, 0, 0], thighR: [0.3, 0, 0] }],
+    [1, { rootRX: 0.05, ...T4(-0.3, 0.1, 0.1, 0), tongueLen: [0, 0, 0] }]] },
+  // spits a flame: puffs up, then leans in with the tongue flicked aside
+  throw: { dur: 0.45, keys: [
+    [0, { rootRX: -0.2, chest: [-0.15, 0, 0], ...T4(-0.3, -0.5, -0.6, -0.6) }],
+    [0.4, { rootRX: 0.26, chest: [0.12, 0, 0], tongue1: [-0.35, 0, 0.45], tongue2: [-0.1, 0, 0.4], tongue3: [0, 0, 0.3], tongue4: [0, 0, 0.3], armL: [0.5, 0, 0.8], armR: [0.5, 0, -0.8] }],
+    [1, { rootRX: 0.03 }]] },
+  hit: { dur: 0.34, keys: [
+    [0, { rootRX: -0.32, spine: [-0.14, 0, 0.1], chest: [-0.22, 0.2, 0.1], armL: [-0.7, 0, 0.9], armR: [-0.7, 0, -0.9], ...T4(-0.7, -0.4, -0.2, 0) }],
+    [0.45, { rootRX: -0.12, spine: [0.05, 0, -0.06], chest: [0.08, 0.05, -0.08], armL: [-0.4, 0, 0.5], armR: [-0.4, 0, -0.5] }],
+    [1, {}]] },
+  stun: { dur: 1.1, loop: true, keys: [
+    [0, { spine: [0.14, 0, 0.1], chest: [0.2, 0, 0.14], rootY: -0.05, armL: [0.3, 0, 0], armR: [0.3, 0, 0] }],
+    [0.5, { spine: [0.14, 0, -0.1], chest: [0.2, 0, -0.14], rootY: -0.06, armL: [0.3, 0, 0], armR: [0.3, 0, 0] }],
+    [1, { spine: [0.14, 0, 0.1], chest: [0.2, 0, 0.14], rootY: -0.05, armL: [0.3, 0, 0], armR: [0.3, 0, 0] }]] },
+};

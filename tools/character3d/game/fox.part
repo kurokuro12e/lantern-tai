@@ -1,0 +1,67 @@
+// silver nine-tailed fox: low and light on the feet, fights with claws; each tail follows on its own, a little later than the next
+const FOX_TAILS = [[0.55, 0.83], [0.88, 0.47], [0.98, 0.18], [1, 0], [-0.36, 0.93], [-0.68, 0.73], [-0.96, 0.27], [-0.99, 0.12], [-0.9, -0.44]];
+const FOX = {
+  P: { thigh: 0.3, shin: 0.324, foot: [0.1, 0.1, 0.17], torso: 0.45, neck: 0.07, headR: 0.2, handR: 0.09, upper: 0.317, fore: 0.223, shoulderW: 0.26, bodyW: 0.24, bodyD: 0.18 },
+  scale: 1, height: 1.58, outline: 0.007, lean: 0.06,
+  gait: { cadence: 1.0, bounce: 1.1, sway: 1.1, arm: 0.8, crouch: 0.32 },
+  idle: { wide: 0.2, knees: 0.3, weight: 0.25, head: [0.02, 0.1, 0.03], chest: [0.07, -0.08, 0], armR: [-0.12, 0, -0.08], foreR: [-0.35, 0, 0], armL: [0.05, 0, 0.1], foreL: [-0.4, 0, 0] },
+  clips: { idle: { dur: 3.6, loop: true, blend: 0.9 }, walk: { speed: 1.8, gait: true, loop: true }, run: { speed: 6.4, gait: true, loop: true }, slash1: { action: 'slash1' }, slash2: { action: 'slash2' }, slash3: { action: 'slash3' }, dash: { action: 'dash' }, spin: { action: 'spin' }, evade: { action: 'roll' }, hit: { action: 'hit' }, victory: { setLoop: 'victory' }, stun: { setLoop: 'stun' }, down: { action: 'down' } },
+  soft: { chains: [
+    ...FOX_TAILS.map((d, k) => ({ bones: [1, 2, 3, 4].map(i => `t${k + 1}_${i}`), dir: d, pose: 'tails', stiff: 58 - (k * 5) % 17, damp: 6.2, gain: 0.8, drag: 0.085, limit: 0.5, wave: { pitch: 0.055, side: 0.05, speed: 1.35 + (k * 0.37) % 0.5, phase: k * 1.9, lag: 0.75 } })),
+    { bones: ['coatL1', 'coatL2'], stiff: 70, damp: 6, gain: 0.9, drag: 0.07, limit: 0.7, wave: { pitch: 0.02, side: 0.02, speed: 1.6 } },
+    { bones: ['coatR1', 'coatR2'], stiff: 66, damp: 6, gain: 0.9, drag: 0.07, limit: 0.7, wave: { pitch: 0.02, side: 0.02, speed: 1.5, phase: 1 } },
+    { bones: ['coatB1', 'coatB2'], stiff: 62, damp: 6, gain: 0.9, drag: 0.09, limit: 0.8, wave: { pitch: 0.03, speed: 1.4, phase: 2 } } ] },
+};
+// tails: [swept back (+) or forward (-), raised (+) or lowered (-)]
+const LOWL = { thighL: [-0.85, 0, 0.14], shinL: [0.95, 0, 0], footL: [-0.25, 0, -0.1], thighR: [0.42, 0, -0.12], shinR: [0.5, 0, 0], footR: [-0.35, 0, 0.1] };
+const LOWR = { thighR: [-0.85, 0, -0.14], shinR: [0.95, 0, 0], footR: [-0.25, 0, 0.1], thighL: [0.42, 0, 0.12], shinL: [0.5, 0, 0], footL: [-0.35, 0, -0.1] };
+const FOX_ANIMS = {
+  // right claw, rising from the hip across the body
+  slash1: { dur: 0.32, keys: [
+    [0, { armR: [0.35, 0, -0.75], foreR: [-0.9, 0, 0], armL: [-0.5, 0, 0.2], foreL: [-0.8, 0, 0], chest: [0.1, 0.65, 0], spine: [0.05, 0.25, 0], head: [-0.05, -0.75, 0], rootRX: 0.08, rootY: -0.05, tails: [0.25, -0.1] }],
+    [0.3, { ...LOWL, armR: [-1.75, 0, 0.55], foreR: [-0.25, 0, 0], handR: [-0.3, 0, 0], armL: [0.6, 0, 0.45], foreL: [-0.7, 0, 0], chest: [0.12, -0.65, 0], spine: [0.08, -0.25, 0], head: [-0.2, 0.75, 0], rootRX: 0.2, rootY: -0.1, tails: [-0.1, 0.25] }],
+    [0.6, { ...LOWL, armR: [-1.95, 0, 0.75], foreR: [-0.5, 0, 0], armL: [0.55, 0, 0.45], foreL: [-0.8, 0, 0], chest: [0.1, -0.7, 0], spine: [0.06, -0.28, 0], head: [-0.2, 0.8, 0], rootRX: 0.17, rootY: -0.1, tails: [0.0, 0.3] }],
+    [1, { armR: [-1.2, 0, 0.4], foreR: [-0.7, 0, 0], armL: [0.3, 0, 0.35], foreL: [-0.8, 0, 0], chest: [0.08, -0.4, 0], head: [-0.1, 0.4, 0], rootRX: 0.1, rootY: -0.05 }]] },
+  // left claw, straight after it
+  slash2: { dur: 0.32, keys: [
+    [0, { armL: [-0.6, 0, 0.9], foreL: [-0.9, 0, 0], armR: [-1.0, 0, 0.4], foreR: [-0.8, 0, 0], chest: [0.08, -0.65, 0], spine: [0.05, -0.25, 0], head: [-0.05, 0.75, 0], rootRX: 0.1, rootY: -0.05, tails: [0.2, 0.1] }],
+    [0.3, { ...LOWR, armL: [-1.5, 0, -0.6], foreL: [-0.2, 0, 0], handL: [-0.3, 0, 0], armR: [0.6, 0, -0.45], foreR: [-0.7, 0, 0], chest: [0.15, 0.7, 0], spine: [0.08, 0.25, 0], head: [-0.22, -0.8, 0], rootRX: 0.22, rootY: -0.1, tails: [-0.1, -0.2] }],
+    [0.6, { ...LOWR, armL: [-1.1, 0, -0.7], foreL: [-0.45, 0, 0], armR: [0.55, 0, -0.45], foreR: [-0.8, 0, 0], chest: [0.15, 0.72, 0], spine: [0.08, 0.28, 0], head: [-0.22, -0.85, 0], rootRX: 0.19, rootY: -0.1, tails: [0.05, -0.25] }],
+    [1, { armL: [-0.8, 0, -0.3], foreL: [-0.7, 0, 0], armR: [0.3, 0, -0.35], foreR: [-0.8, 0, 0], chest: [0.08, 0.4, 0], head: [-0.1, -0.4, 0], rootRX: 0.1, rootY: -0.05 }]] },
+  // leaps, then both claws come down and all nine tails whip forward over the shoulders
+  slash3: { dur: 0.5, keys: [
+    [0, { armR: [-2.3, 0, -0.35], armL: [-2.3, 0, 0.35], foreR: [-0.9, 0, 0], foreL: [-0.9, 0, 0], chest: [-0.25, 0, 0], spine: [-0.12, 0, 0], head: [0.1, 0, 0], rootY: 0.05, thighL: [-0.7, 0, 0.1], shinL: [1.1, 0, 0], thighR: [-0.2, 0, -0.1], shinR: [0.8, 0, 0], tails: [0.5, 0.3] }],
+    [0.28, { armR: [-2.65, 0, -0.35], armL: [-2.65, 0, 0.35], foreR: [-0.7, 0, 0], foreL: [-0.7, 0, 0], chest: [-0.38, 0, 0], spine: [-0.18, 0, 0], head: [0.15, 0, 0], rootY: 0.34, thighL: [-1.0, 0, 0.12], shinL: [1.5, 0, 0], thighR: [-0.4, 0, -0.12], shinR: [1.2, 0, 0], footL: [0.4, 0, 0], footR: [0.5, 0, 0], tails: [0.75, 0.4] }],
+    [0.48, { ...LOWL, armR: [-0.95, 0, 0.12], armL: [-0.95, 0, -0.12], foreR: [-0.1, 0, 0], foreL: [-0.1, 0, 0], chest: [0.38, 0, 0], spine: [0.25, 0, 0], head: [-0.5, 0, 0], rootRX: 0.28, rootY: -0.14, tails: [-1.0, 0.45] }],
+    [0.7, { ...LOWL, armR: [-0.8, 0, 0.1], armL: [-0.8, 0, -0.1], foreR: [-0.2, 0, 0], foreL: [-0.2, 0, 0], chest: [0.33, 0, 0], spine: [0.2, 0, 0], head: [-0.42, 0, 0], rootRX: 0.24, rootY: -0.14, tails: [-0.75, 0.2] }],
+    [1, { armR: [-0.4, 0, 0], armL: [-0.4, 0, 0], chest: [0.12, 0, 0], rootRX: 0.08, rootY: -0.05, tails: [0, 0] }]] },
+  // a low, straight rush with the tails streaming behind
+  dash: { dur: 0.4, keys: [
+    [0, { ...LOWL, rootRX: 0.45, rootY: -0.12, chest: [0.2, 0, 0], spine: [0.1, 0, 0], head: [-0.75, 0, 0], armR: [0.9, 0, -0.3], armL: [0.9, 0, 0.3], foreR: [-0.2, 0, 0], foreL: [-0.2, 0, 0], tails: [0.9, 0.1] }],
+    [0.6, { ...LOWR, rootRX: 0.5, rootY: -0.12, chest: [0.22, 0, 0], spine: [0.1, 0, 0], head: [-0.8, 0, 0], armR: [1.0, 0, -0.35], armL: [1.0, 0, 0.35], foreR: [-0.15, 0, 0], foreL: [-0.15, 0, 0], tails: [1.15, 0.05] }],
+    [1, { ...LOWL, rootRX: 0.25, rootY: -0.1, chest: [0.12, 0, 0], head: [-0.4, 0, 0], armR: [-1.4, 0, 0.2], foreR: [-0.3, 0, 0], armL: [0.7, 0, 0.3], tails: [0.4, 0.1] }]] },
+  // special: spins with the nine tails spread like blades
+  spin: { dur: 2.2, keys: [
+    [0, { rootRY: 0, rootY: -0.06, armR: [-0.5, 0, -1.0], armL: [-0.5, 0, 1.0], foreR: [-0.4, 0, 0], foreL: [-0.4, 0, 0], chest: [0.1, 0, 0], tails: [0, 0], thighL: [-0.5, 0, 0.2], shinL: [0.8, 0, 0], thighR: [0, 0, -0.2], shinR: [0.4, 0, 0] }],
+    [0.12, { rootRY: 5.28, rootY: 0.1, armR: [-0.35, 0, -1.25], armL: [-0.35, 0, 1.25], foreR: [-0.15, 0, 0], foreL: [-0.15, 0, 0], chest: [0.08, 0, 0], tails: [0.2, -0.35], thighL: [-0.7, 0, 0.12], shinL: [1.2, 0, 0], thighR: [0.05, 0, -0.08], shinR: [0.25, 0, 0], footR: [0.5, 0, 0] }],
+    [0.88, { rootRY: 38.7, rootY: 0.1, armR: [-0.35, 0, -1.25], armL: [-0.35, 0, 1.25], foreR: [-0.15, 0, 0], foreL: [-0.15, 0, 0], chest: [0.08, 0, 0], tails: [0.2, -0.35], thighL: [-0.7, 0, 0.12], shinL: [1.2, 0, 0], thighR: [0.05, 0, -0.08], shinR: [0.25, 0, 0], footR: [0.5, 0, 0] }],
+    [1, { rootRY: 43.98, ...LOWL, rootY: -0.12, armR: [0.3, 0, -0.7], armL: [-1.0, 0, 0.3], foreR: [-0.5, 0, 0], foreL: [-0.5, 0, 0], rootRX: 0.12, tails: [-0.2, 0.3] }]] },
+  // sidesteps like smoke instead of rolling: sinks low, the tails close around the body
+  roll: { dur: 0.42, keys: [
+    [0, { ...LOWL, rootRX: 0.3, rootY: -0.12, rootRY: 0, head: [-0.45, 0, 0], armR: [0.4, 0, -0.2], armL: [-0.8, 0, -0.2], foreL: [-1.0, 0, 0], tails: [0.4, -0.2] }],
+    [0.5, { ...LOWR, rootRX: 0.42, rootY: -0.17, rootRY: 3.4, chest: [0.25, 0, 0], head: [-0.4, 0, 0], armR: [-0.7, 0, 0.3], armL: [-0.7, 0, -0.3], foreR: [-1.2, 0, 0], foreL: [-1.2, 0, 0], tails: [-0.9, -0.1] }],
+    [1, { rootRY: 6.2832, rootY: -0.06, rootRX: 0.1, tails: [0.2, 0] }]] },
+  hit: { dur: 0.3, keys: [
+    [0, { chest: [-0.35, 0.2, 0], spine: [-0.15, 0, 0], head: [-0.3, -0.25, 0.1], armL: [-0.5, 0, 0.6], armR: [-0.5, 0, -0.6], rootRX: -0.16, tails: [-0.4, 0.2] }], [1, {}]] },
+  stun: { dur: 1.2, loop: true, keys: [
+    [0, { chest: [0.3, 0, 0.08], spine: [0.15, 0, 0], head: [0.35, 0, 0.18], armL: [-0.2, 0, 0.05], armR: [-0.2, 0, -0.05], rootY: -0.08, tails: [0.1, -0.6] }],
+    [0.5, { chest: [0.32, 0, -0.08], spine: [0.15, 0, 0], head: [0.38, 0, -0.18], armL: [-0.2, 0, 0.05], armR: [-0.2, 0, -0.05], rootY: -0.1, tails: [0.1, -0.65] }],
+    [1, { chest: [0.3, 0, 0.08], spine: [0.15, 0, 0], head: [0.35, 0, 0.18], armL: [-0.2, 0, 0.05], armR: [-0.2, 0, -0.05], rootY: -0.08, tails: [0.1, -0.6] }]] },
+  down: { dur: 0.7, hold: true, keys: [
+    [0, { rootRX: 0.1, chest: [0.2, 0, 0] }],
+    [1, { thighL: [-1.35, 0, 0.2], shinL: [2.2, 0, 0], footL: [0.5, 0, 0], thighR: [-1.2, 0, -0.2], shinR: [2.25, 0, 0], footR: [0.6, 0, 0], rootY: -0.36, chest: [0.55, 0, 0], spine: [0.35, 0, 0], head: [0.35, 0, 0], armL: [-0.75, 0, 0.1], armR: [-0.75, 0, -0.1], tails: [0.1, -0.8] }]] },
+  victory: { dur: 1.6, loop: true, keys: [
+    [0, { armR: [-1.0, 0, 0.35], foreR: [-1.9, 0, 0], armL: [0.1, 0, 0.25], foreL: [-0.5, 0, 0], chest: [-0.1, -0.15, 0], head: [-0.12, 0.2, 0.06], tails: [-0.15, 0.25] }],
+    [0.5, { armR: [-1.08, 0, 0.35], foreR: [-1.95, 0, 0], armL: [0.1, 0, 0.28], foreL: [-0.5, 0, 0], chest: [-0.14, -0.15, 0], head: [-0.18, 0.2, 0.06], rootY: 0.015, tails: [-0.05, 0.4] }],
+    [1, { armR: [-1.0, 0, 0.35], foreR: [-1.9, 0, 0], armL: [0.1, 0, 0.25], foreL: [-0.5, 0, 0], chest: [-0.1, -0.15, 0], head: [-0.12, 0.2, 0.06], tails: [-0.15, 0.25] }]] },
+};

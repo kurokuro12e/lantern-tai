@@ -1,0 +1,71 @@
+// snow woman boss: glides just above the ground. Slow, wide sleeves, long hair that arrives late; she never hurries.
+const YUKI = {
+  P: { thigh: 0.38, shin: 0.38, foot: [0.1, 0.08, 0.2], torso: 0.5, neck: 0.06, headR: 0.17, handR: 0.07, upper: 0.26, fore: 0.25, shoulderW: 0.15, bodyW: 0.17, bodyD: 0.14 },
+  scale: 2.55, height: 1.74, outline: 0.006, style: 'ghost', lean: 0.02,
+  gait: { float: true },
+  idle: { head: [0.04, 0.06, 0.05] },
+  clips: { idle: { dur: 4.8, loop: true, blend: 1.2 }, walk: { speed: 1.6, loop: true, dur: 4.8, blend: 1.2 }, run: { speed: 4.5, loop: true, dur: 4.8, blend: 1.2 }, windup: { setLoop: 'windup' }, sweep: { action: 'sweep' }, slam: { action: 'slam' }, charge: { action: 'lunge' }, icicles: { action: 'throw' }, roar: { action: 'roar' }, pray: { action: 'pray' }, hit: { action: 'hit' }, stun: { setLoop: 'stun' }, down: { action: 'down', tail: 0.4 } },
+  soft: { chains: [
+    { bones: ['hairC1', 'hairC2', 'hairC3', 'hairC4'], level: 0.45, stiff: 34, damp: 5.2, gain: 0.7, drag: 0.13, limit: 0.45, wave: { pitch: 0.05, side: 0.035, speed: 1.25, lag: 0.8 } },
+    { bones: ['hairL1', 'hairL2', 'hairL3', 'hairL4'], level: 0.45, stiff: 32, damp: 5, gain: 0.7, drag: 0.13, limit: 0.45, wave: { pitch: 0.05, side: 0.05, speed: 1.15, phase: 1.2, lag: 0.8 } },
+    { bones: ['hairR1', 'hairR2', 'hairR3', 'hairR4'], level: 0.45, stiff: 33, damp: 5, gain: 0.7, drag: 0.13, limit: 0.45, wave: { pitch: 0.05, side: 0.05, speed: 1.2, phase: 2.7, lag: 0.8 } },
+    { bones: ['slvL1', 'slvL2'], level: 0.8, stiff: 42, damp: 5.2, gain: 0.8, drag: 0.09, limit: 0.55, wave: { pitch: 0.04, side: 0.03, speed: 1.3, phase: 0.5 } },
+    { bones: ['slvR1', 'slvR2'], level: 0.8, stiff: 41, damp: 5.2, gain: 0.8, drag: 0.09, limit: 0.55, wave: { pitch: 0.04, side: 0.03, speed: 1.25, phase: 2 } },
+    { bones: ['sash1', 'sash2'], level: 0.6, stiff: 46, damp: 4.4, gain: 1, drag: 0.03, limit: 0.5, wave: { pitch: 0.02, side: 0.04, speed: 1.5 } },
+    { bones: ['sk1', 'sk2', 'sk3'], level: 0.5, stiff: 48, damp: 6.5, gain: 0.45, drag: 0.075, limit: 0.32, wave: { pitch: 0.028, side: 0.022, speed: 1.1, lag: 0.7 } } ] },
+};
+const YUKI_ANIMS = {
+  // both palms rise slowly while the cold gathers
+  windup: { dur: 1.6, loop: true, keys: [
+    [0, { armR: [-0.95, 0, -0.1], armL: [-0.95, 0, 0.1], foreR: [-0.7, 0, 0], foreL: [-0.7, 0, 0], handR: [-0.3, 0, 0], handL: [-0.3, 0, 0], chest: [-0.06, 0, 0], head: [0.12, 0, 0.04], rootY: 0.13 }],
+    [0.5, { armR: [-1.12, 0, -0.16], armL: [-1.12, 0, 0.16], foreR: [-0.8, 0, 0], foreL: [-0.8, 0, 0], handR: [-0.45, 0, 0], handL: [-0.45, 0, 0], chest: [-0.1, 0, 0], head: [0.16, 0, -0.04], rootY: 0.17 }],
+    [1, { armR: [-0.95, 0, -0.1], armL: [-0.95, 0, 0.1], foreR: [-0.7, 0, 0], foreL: [-0.7, 0, 0], handR: [-0.3, 0, 0], handL: [-0.3, 0, 0], chest: [-0.06, 0, 0], head: [0.12, 0, 0.04], rootY: 0.13 }]] },
+  // one long sweep of the sleeve, the body turning with it
+  sweep: { dur: 0.7, keys: [
+    [0, { armR: [-0.9, 0, -0.85], foreR: [-0.3, 0, 0], armL: [-0.3, 0, 0.1], foreL: [-0.6, 0, 0], chest: [0, 0.6, 0], spine: [0, 0.3, 0], head: [0, -0.7, 0], rootY: 0.12 }],
+    [0.4, { armR: [-1.45, 0, 0.6], foreR: [-0.1, 0, 0], handR: [0.2, 0, 0], armL: [0.3, 0, 0.4], foreL: [-0.4, 0, 0], chest: [0.06, -0.6, 0], spine: [0.03, -0.3, 0], head: [-0.04, 0.75, 0.06], rootRX: 0.1, rootY: 0.1 }],
+    [0.7, { armR: [-1.2, 0, 0.7], foreR: [-0.3, 0, 0], handR: [0.3, 0, 0], armL: [0.25, 0, 0.35], foreL: [-0.4, 0, 0], chest: [0.05, -0.55, 0], spine: [0.03, -0.26, 0], head: [-0.03, 0.65, 0.05], rootRX: 0.07, rootY: 0.11 }],
+    [1, { armR: [-0.4, 0, 0.1], chest: [0, -0.1, 0], head: [0, 0.1, 0], rootY: 0.12 }]] },
+  // both sleeves lifted, then drawn down; pillars of ice answer
+  slam: { dur: 0.7, keys: [
+    [0, { armR: [-2.0, 0, -0.35], armL: [-2.0, 0, 0.35], foreR: [-0.4, 0, 0], foreL: [-0.4, 0, 0], chest: [-0.16, 0, 0], head: [-0.05, 0, 0], rootY: 0.22 }],
+    [0.32, { armR: [-2.4, 0, -0.45], armL: [-2.4, 0, 0.45], foreR: [-0.2, 0, 0], foreL: [-0.2, 0, 0], chest: [-0.22, 0, 0], head: [-0.08, 0, 0], rootY: 0.28 }],
+    [0.55, { armR: [-0.7, 0, -0.1], armL: [-0.7, 0, 0.1], foreR: [-0.05, 0, 0], foreL: [-0.05, 0, 0], handR: [-0.6, 0, 0], handL: [-0.6, 0, 0], chest: [0.24, 0, 0], spine: [0.1, 0, 0], head: [-0.1, 0, 0], rootY: 0.05 }],
+    [0.78, { armR: [-0.6, 0, -0.12], armL: [-0.6, 0, 0.12], foreR: [-0.1, 0, 0], foreL: [-0.1, 0, 0], handR: [-0.5, 0, 0], handL: [-0.5, 0, 0], chest: [0.18, 0, 0], spine: [0.08, 0, 0], head: [-0.06, 0, 0], rootY: 0.07 }],
+    [1, { armR: [-0.2, 0, -0.1], armL: [-0.2, 0, 0.1], chest: [0.03, 0, 0], rootY: 0.12 }]] },
+  // slides forward, arms swept back, hair streaming
+  lunge: { dur: 0.7, keys: [
+    [0, { rootRX: -0.08, rootY: 0.14, armR: [-0.6, 0, 0.1], armL: [-0.6, 0, -0.1], foreR: [-0.9, 0, 0], foreL: [-0.9, 0, 0], chest: [-0.05, 0, 0], head: [0.1, 0, 0] }],
+    [0.35, { rootRX: 0.42, rootY: 0.12, armR: [0.75, 0, -0.35], armL: [0.75, 0, 0.35], foreR: [-0.05, 0, 0], foreL: [-0.05, 0, 0], chest: [0.12, 0, 0], head: [-0.48, 0, 0] }],
+    [0.75, { rootRX: 0.34, rootY: 0.12, armR: [0.65, 0, -0.32], armL: [0.65, 0, 0.32], foreR: [-0.1, 0, 0], foreL: [-0.1, 0, 0], chest: [0.1, 0, 0], head: [-0.4, 0, 0] }],
+    [1, { rootRX: 0.05, rootY: 0.12 }]] },
+  // a flick of the fingers sends the icicles out
+  throw: { dur: 0.6, keys: [
+    [0, { armR: [-0.8, 0, 0.55], foreR: [-1.2, 0, 0], handR: [0.4, 0, 0], armL: [0.05, 0, 0.1], foreL: [-0.4, 0, 0], chest: [0.02, -0.4, 0], spine: [0, -0.15, 0], head: [0, 0.45, 0], rootY: 0.13 }],
+    [0.35, { armR: [-1.5, 0, -0.35], foreR: [-0.05, 0, 0], handR: [-0.5, 0, 0], armL: [0.2, 0, 0.25], foreL: [-0.3, 0, 0], chest: [0.05, 0.4, 0], spine: [0.02, 0.15, 0], head: [-0.03, -0.45, 0.05], rootRX: 0.08, rootY: 0.12 }],
+    [0.65, { armR: [-1.4, 0, -0.38], foreR: [-0.1, 0, 0], handR: [-0.2, 0, 0], armL: [0.18, 0, 0.25], foreL: [-0.3, 0, 0], chest: [0.04, 0.35, 0], spine: [0.02, 0.12, 0], head: [-0.02, -0.4, 0.05], rootRX: 0.06, rootY: 0.13 }],
+    [1, { armR: [-0.4, 0, -0.1], chest: [0, 0.05, 0], rootY: 0.12 }]] },
+  // no roar: she opens both arms, lifts her chin and the blizzard screams for her
+  roar: { dur: 1.3, keys: [
+    [0, { armR: [-0.9, 0, 0.5], armL: [-0.9, 0, -0.5], foreR: [-1.2, 0, 0], foreL: [-1.2, 0, 0], chest: [0.16, 0, 0], spine: [0.08, 0, 0], head: [0.3, 0, 0], rootY: 0.08 }],
+    [0.28, { armR: [-0.75, 0, -0.95], armL: [-0.75, 0, 0.95], foreR: [-0.15, 0, 0], foreL: [-0.15, 0, 0], handR: [-0.4, 0, 0], handL: [-0.4, 0, 0], chest: [-0.2, 0, 0], spine: [-0.08, 0, 0], head: [-0.16, 0, 0], rootY: 0.3 }],
+    [0.75, { armR: [-0.8, 0, -1.05], armL: [-0.8, 0, 1.05], foreR: [-0.12, 0, 0], foreL: [-0.12, 0, 0], handR: [-0.45, 0, 0], handL: [-0.45, 0, 0], chest: [-0.22, 0, 0], spine: [-0.08, 0, 0], head: [-0.18, 0, 0.05], rootY: 0.33 }],
+    [1, { armR: [-0.2, 0, -0.3], armL: [-0.2, 0, 0.3], rootY: 0.14 }]] },
+  // one hand held up as if a petal had landed on it
+  pray: { dur: 1.2, keys: [
+    [0, { armR: [-0.6, 0, 0.1], foreR: [-0.8, 0, 0], armL: [0, 0, 0.1], foreL: [-0.3, 0, 0], head: [0.15, 0, 0], rootY: 0.12 }],
+    [0.35, { armR: [-1.95, 0, -0.2], foreR: [-0.25, 0, 0], handR: [-0.6, 0, 0], armL: [-0.25, 0, 0.5], foreL: [-0.3, 0, 0], chest: [-0.12, 0.12, 0], spine: [-0.05, 0, 0], head: [-0.14, 0.1, 0.08], rootY: 0.22 }],
+    [0.75, { armR: [-2.05, 0, -0.25], foreR: [-0.2, 0, 0], handR: [-0.75, 0, 0], armL: [-0.3, 0, 0.55], foreL: [-0.3, 0, 0], chest: [-0.14, 0.1, 0], spine: [-0.05, 0, 0], head: [-0.17, 0.08, 0.1], rootY: 0.24 }],
+    [1, { armR: [-1.0, 0, -0.1], foreR: [-0.4, 0, 0], armL: [-0.1, 0, 0.3], rootY: 0.14 }]] },
+  hit: { dur: 0.4, keys: [
+    [0, { chest: [-0.18, 0.22, 0.04], spine: [-0.08, 0.1, 0], head: [-0.12, -0.3, 0.14], armL: [-0.35, 0, 0.35], armR: [-0.35, 0, -0.35], rootRX: -0.1, rootY: 0.13 }], [1, { rootY: 0.12 }]] },
+  // sinks into her own skirt, one sleeve over her face
+  stun: { dur: 1.8, loop: true, keys: [
+    [0, { chest: [0.3, 0, 0.06], spine: [0.18, 0, 0], head: [0.3, 0, 0.12], armR: [-1.0, 0, 0.5], foreR: [-1.3, 0, 0], armL: [-0.2, 0, 0], foreL: [-0.2, 0, 0], rootY: 0.05 }],
+    [0.5, { chest: [0.34, 0, -0.04], spine: [0.2, 0, 0], head: [0.34, 0, 0.04], armR: [-1.05, 0, 0.5], foreR: [-1.35, 0, 0], armL: [-0.25, 0, 0], foreL: [-0.2, 0, 0], rootY: 0.04 }],
+    [1, { chest: [0.3, 0, 0.06], spine: [0.18, 0, 0], head: [0.3, 0, 0.12], armR: [-1.0, 0, 0.5], foreR: [-1.3, 0, 0], armL: [-0.2, 0, 0], foreL: [-0.2, 0, 0], rootY: 0.05 }]] },
+  // bows lower and lower; the game fades her out
+  down: { dur: 1.1, hold: true, keys: [
+    [0, { chest: [-0.1, 0, 0], head: [-0.2, 0, 0.1], armL: [-0.3, 0, 0.4], armR: [-0.3, 0, -0.4], rootY: 0.12 }],
+    [1, { chest: [0.6, 0, 0], spine: [0.45, 0, 0], head: [0.4, 0, 0.08], armL: [-0.7, 0, 0], armR: [-0.7, 0, 0], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0], rootRX: 0.12, rootY: 0.0 }]] },
+};
