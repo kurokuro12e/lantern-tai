@@ -136,10 +136,10 @@ class Actor {
       grp.rotation.z = Math.sin(t * (1.6 + sp * 0.7)) * (0.05 + sp * 0.02);
       const br = 1.6 * (1 + Math.sin(t * 1.8) * 0.018);
       if (grp.scale.x > 1.2) grp.scale.set(br, br * (1 + Math.sin(t * 1.8) * 0.012), br);
-      if ((this.beastFx = (this.beastFx || 0) - 0.016) <= 0) { this.beastFx = 0.55;
+      if ((this.beastFx = (this.beastFx || 0) - 0.016) <= 0) { this.beastFx = 1.1;
         this.game.world.fx.ring(this.pos, 0xffa020, 2.6, 4.6, 0.7);
         this.game.world.fx.rise(this.pos, 0xffc83a, 5, 1.6, 1.1);
-        if (sp > 1.2) this.game.shake(0.12);
+        
       }
     }
     this.shadowMesh.position.x = this.pos.x; this.shadowMesh.position.z = this.pos.z;

@@ -14,7 +14,7 @@ def finish(o, material, smooth=True):
     sub=o.modifiers.new('smooth','SUBSURF'); sub.levels=1; sub.render_levels=1
     bpy.context.view_layer.objects.active=o; o.select_set(True)
     bpy.ops.object.modifier_apply(modifier='smooth')
-    dec=o.modifiers.new('light','DECIMATE'); dec.ratio=0.22; bpy.ops.object.modifier_apply(modifier='light'); o.select_set(False)
+    dec=o.modifiers.new('light','DECIMATE'); dec.ratio=0.1; bpy.ops.object.modifier_apply(modifier='light'); o.select_set(False)
     return o
 def ball(name, loc, scale, material):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, location=loc)
