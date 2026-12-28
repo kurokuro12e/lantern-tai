@@ -13513,6 +13513,12 @@ class Game {
     for (const h of this.heroes) if (h.downed && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
     return best;
   }
+  nearTrapped(a, range = 3.6) {
+    if (!a || !a.active) return null;
+    let best = null, bd = range;
+    for (const h of this.heroes) if (h.trapped > 0 && h !== a) { const d = dist(h.pos, a.pos); if (d < bd) { bd = d; best = h; } }
+    return best;
+  }
   rescueTap(a, v) {
     if (!v || v.trapped <= 0 || this.state !== 'play') return false;
     if (a !== v && dist(a.pos, v.pos) > 3.6) return false;
@@ -14537,7 +14543,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '7bc726367c', BUILD_AT = 1798469702165; // filled in by build.mjs
+const BUILD = '37d1d8adf2', BUILD_AT = 1798469722532; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
