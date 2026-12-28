@@ -398,3 +398,4 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 .clr i.on.oni{color:#e8b0ff;border-color:#9a4ac2;background:rgba(154,74,194,.22)}.seg button:disabled{opacity:.45}
 .clr i b{font-size:14px;margin-left:2px}.mv .clr{justify-content:flex-start;display:inline-flex}
 .clr i{white-space:nowrap}.bcard .clr{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap;margin:0 2px}.mv .clr{flex-wrap:wrap}
+.selrow{display:flex;gap:8px}.selrow .bossbtn{flex:1.25 1 0;min-width:0}.selrow .seg{flex:1 1 0;min-width:0}.selrow .seg button{padding:0 4px;font-size:12.5px;min-width:0}

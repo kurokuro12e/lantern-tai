@@ -418,7 +418,7 @@ class UI {
   markDiff(d) { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss, un = this.oniUnlocked(k);
     if (d === 'oni' && !un) { A.diff = 'hard'; d = 'hard'; }
     $('diff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === d);
-      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } }); }
+      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼'; } }); }
   show(screen) {
     for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
     for (const id of ['pause', 'result']) $(id).classList.add('hide');

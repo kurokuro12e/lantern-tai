@@ -251,7 +251,7 @@ class Online {
     $('onHostOnly').classList.remove('hide');
     const shownDiff = this.role === 'guest' ? ((this.want && this.want.diff) || (other && other.presence.diff) || 'normal') : this.diff;
     $('onDiff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === shownDiff);
-      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } });
+      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼'; } });
     const prop = this.proposal();
     $('onAdopt').classList.toggle('hide', !prop);
     const myBuild = this.buildNo(), otherBuild = other && other.presence.build;
