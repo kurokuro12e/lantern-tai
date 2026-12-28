@@ -73,7 +73,7 @@ class App {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, powerPreference: 'high-performance', stencil: false });
     // lighter by default on phones: a lower pixel ratio, then adjusted to how fast this device really draws
-    this.prMax = Math.min(dpr, innerWidth * innerHeight > 900000 ? 1.25 : 1.5); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
+    this.prMax = Math.min(dpr, innerWidth * innerHeight > 900000 ? 1.0 : 1.25); this.pr = this.prMax; this.renderer.setPixelRatio(this.pr);
     this.slowWin = 0; this.fastWin = 0; this.menuSkip = 0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
