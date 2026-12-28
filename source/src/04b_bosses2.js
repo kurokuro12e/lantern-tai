@@ -237,22 +237,28 @@ MODELS.akebo = Object.assign({}, MODELS.kurayami, { id: 'akebo', scale: 3.5,
 function akeboForm2(a) {
   if (!a || a.form2) return; a.form2 = true;
   const g = a.model.group;
-  const beast = new THREE.Group(); beast.rotation.x = 1.12; beast.position.y = 1.15; beast.position.z = 0.4;
-  while (g.children.length) beast.add(g.children[0]);
-  g.add(beast); g.scale.setScalar(1.55); a.heightY *= 1.2;
-  const mat = c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x442200 });
-  const disc = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.16, 10, 36), mat(0xffc83a));
-  disc.position.set(0, 2.6, -0.7); g.add(disc);
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 14), mat(0xffd76a));
-  sun.position.copy(disc.position); g.add(sun);
-  for (const sx of [-1, 1]) { // front beast legs with claws
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.9, 10), mat(0xf0dfae));
-    leg.position.set(sx * 0.85, 0.95, 1.15); g.add(leg);
-    for (let k = -1; k <= 1; k++) { const claw = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 8), mat(0xc83a1e));
-      claw.position.set(sx * 0.85 + k * 0.24, 0.12, 1.55); claw.rotation.x = Math.PI / 2.3; g.add(claw); }
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.5, 10), mat(0xd9b44a));
-    horn.position.set(sx * 0.75, 2.35, 1.7); horn.rotation.z = sx * -0.5; horn.rotation.x = -0.5; g.add(horn);
+  while (g.children.length) g.remove(g.children[0]);
+  g.scale.setScalar(1.35); a.heightY = 2.6;
+  const mat = c => new THREE.MeshLambertMaterial({ color: c, emissive: 0x332200 });
+  const add = (geo, c, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); g.add(m); return m;
+  };
+  add(new THREE.SphereGeometry(1.55, 24, 18), 0xf2e3ba, 0, 1.75, -0.3, 0, 0, 0, 1.05, 0.82, 1.55); // long body
+  add(new THREE.SphereGeometry(1.05, 22, 16), 0xf7ecd2, 0, 1.55, 1.95, 0, 0, 0, 1, 0.9, 1.05); // head low at the front
+  add(new THREE.SphereGeometry(0.52, 16, 12), 0xe8c878, 0, 1.25, 2.85, 0, 0, 0, 1.15, 0.75, 1); // muzzle
+  for (const sx of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.17, 12, 10), 0xff2a2a, sx * 0.42, 1.85, 2.78); // red eyes
+    add(new THREE.ConeGeometry(0.2, 1.7, 10), 0xd9b44a, sx * 0.72, 2.75, 1.75, -0.55, 0, sx * -0.45); // horns
+    add(new THREE.ConeGeometry(0.34, 1.15, 10), 0xe8a020, sx * 1.05, 2.25, 1.55, 0.3, 0, sx * -0.9); // ears
+    for (const zz of [1.25, -1.55]) { // four legs
+      add(new THREE.CylinderGeometry(0.34, 0.42, 1.75, 12), 0xe9d5a4, sx * 0.95, 0.88, zz);
+      add(new THREE.SphereGeometry(0.46, 14, 10), 0xf7ecd2, sx * 0.95, 0.22, zz + 0.18, 0, 0, 0, 1, 0.55, 1.25); // paw
+      for (let k = -1; k <= 1; k++) add(new THREE.ConeGeometry(0.11, 0.55, 8), 0xc83a1e, sx * 0.95 + k * 0.26, 0.14, zz + 0.72, Math.PI / 2.3);
+    }
   }
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.6, 10), mat(0xe8c878));
-  tail.position.set(0, 1.7, -2.2); tail.rotation.x = -2.2; g.add(tail);
+  for (let k = 0; k < 7; k++) add(new THREE.ConeGeometry(0.24, 1.0, 8), 0xe8a020, 0, 2.85 - Math.abs(k - 3) * 0.07, 1.2 - k * 0.55, -0.5); // mane spikes
+  add(new THREE.TorusGeometry(1.45, 0.15, 10, 36), 0xffc83a, 0, 3.15, -1.15);
+  add(new THREE.SphereGeometry(0.8, 18, 14), 0xffd76a, 0, 3.15, -1.15); // sun on its back
+  add(new THREE.ConeGeometry(0.34, 2.8, 10), 0xe8c878, 0, 2.0, -3.15, -2.15); // tail
+  add(new THREE.SphereGeometry(0.42, 14, 10), 0xffa020, 0, 2.75, -4.15);
 }
