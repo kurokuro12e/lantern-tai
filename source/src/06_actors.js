@@ -523,6 +523,8 @@ class HeroAI {
     const a = this.a, g = a.game, inp = a.input;
     this.t += dt; this.decide -= dt;
     inp.attack = false;
+    // 0) white light: stand still no matter what — dodging it would burn the ally
+    if (g.freezeT > 0) { inp.mx = inp.mz = 0; inp.roll = false; return; }
     // 1) dodge danger
     let danger = null;
     // allies react with a human-like delay and are not perfect
@@ -550,7 +552,6 @@ class HeroAI {
     }
     const foes = g.actors.filter(o => o.team !== 0 && o.active);
     const boss = foes.find(o => o.def.boss);
-    if (g.freezeT > 0) { inp.mx = inp.mz = 0; inp.attack = false; return; }
     if (g.gatherSpot && dist(g.gatherSpot, a.pos) > 2.4) { this.moveTo(g.gatherSpot, 0.9); return; }
     if (g.breakOrb && g.breakOrb.alive) { const o = g.breakOrb;
       if (dist(o.pos, a.pos) > (a.def.rangeAI || 2.2)) this.moveTo(o.pos, 0.9);

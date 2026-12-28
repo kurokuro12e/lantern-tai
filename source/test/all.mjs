@@ -8,6 +8,7 @@ const TESTS = {
   save: { say: '記録', ok: t => /ALL OK/.test(t) && !/SOME FAILED/.test(t) },
   net: { say: '2人プレイの同期', ok: t => /host result true/.test(t) && /mirror state result/.test(t) && /errors 0\b/.test(t) },
   drop: { say: '落ちた素材', ok: t => /DROP OK/.test(t) && !/FAIL/.test(t) },
+  freeze: { say: '白い光で仲間が止まる', ok: t => /FREEZE OK/.test(t) && !/FAIL/.test(t) },
   dom: { say: '1人で一通り遊ぶ', retry: 1, ok: t => /result visible true/.test(t) && /errors 0 \[\]/.test(t) },
   dom2: { say: '2人で一通り遊ぶ', retry: 1, ok: t => /guest result true/.test(t) && /rematch: guest mode mirror/.test(t) && /errors host \[\] guest \[\]/.test(t) },
   dom3: { say: '2人で遊ぶ（公開用のページ）', retry: 1, ok: t => /guest result true/.test(t) && /rematch: guest mode mirror/.test(t) && /errors host \[\] guest \[\]/.test(t) },
