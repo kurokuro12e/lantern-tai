@@ -350,6 +350,15 @@ class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     for (const a of this.actors) a.update(dt);
     this.separate();
+    // white light: moving burns
+    if (this.state === 'play' && this.freezeT > 0) {
+      this.freezeT -= dt;
+      for (const h of this.heroes) if (h.active && Math.hypot(h.input.mx, h.input.mz) > 0.35 && (h.freezeTick = (h.freezeTick || 0) - dt) <= 0) {
+        h.freezeTick = 0.55; const keep = h.invuln; h.invuln = 0;
+        this.damage(h, this.freezeBoss ? this.freezeBoss.atk * 0.35 : 160, this.freezeBoss, { from: h.pos }); h.invuln = Math.max(h.invuln, keep);
+        this.floatText(h, '動いた！', 'hurt');
+      }
+    }
     // light cage: mash to escape before it burns
     if (this.state === 'play') for (const h of this.heroes) if (h.trapped > 0) {
       h.trapped -= dt; h.vx = h.vz = 0;

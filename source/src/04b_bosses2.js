@@ -15,9 +15,9 @@ Object.assign(BOSSES, {
     patterns: { 1: ['sweep', 'slam', 'shiko', 'charge', 'rocks'], 2: ['sweep', 'slam', 'shiko', 'charge', 'rocks', 'ring', 'rockfall'], 3: ['slam', 'shiko', 'charge', 'rocks', 'rockfall', 'ring', 'combo'] } },
   akebo: { stars: 6, rec: 25, stage: 'keep', title: '夜明けそのもの', color: '#e8a020', fx: 0xffc83a, desc: '夜の町に夜明けを告げる大神。色で見分けよう。金は離れる、赤はジャスト回避、紫は捕まる・引き寄せ、青は緑の安全地帯へ、橙は横へ避ける。最強の相手。',
     moves: ['太陽の輪', '光の柱', '夜明けの波', '日食', '八方光線', '引力の渦', '必殺技「暁の審判」'], mat: 'dawn', mat2: 'gold',
-    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'charge', 'orbs', 'sunbeams', 'checker', 'sunorb'],
-      2: ['sweep', 'sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'checker', 'sunorb', 'stampede', 'storm'],
-      3: ['sunring', 'dawnpillars', 'dawnwave', 'eclipse', 'sunbeams', 'gravity', 'capture', 'checker', 'sunorb', 'stampede', 'orbring', 'storm', 'combo'] } },
+    patterns: { 1: ['sweep', 'sunring', 'dawnpillars', 'sunbeams', 'checker', 'freeze'],
+      2: ['sunring', 'dawnwave', 'eclipse', 'gravity', 'checker', 'freeze', 'gather', 'breakorb', 'stampede'],
+      3: ['sunring', 'eclipse', 'gravity', 'capture', 'freeze', 'gather', 'breakorb', 'stampede', 'orbring', 'combo'] } },
 });
 
 function newBossPattern(ai, p, t, sp, circleAt) {
@@ -163,6 +163,35 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     ev.push([1.5, () => { for (let k = 0; k < 16; k++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: k / 16 * TAU, speed: 8.5, radius: 0.65, range: 26, mult: 0.8, color: 0xffc83a, size: 0.65, style: 'flame', knock: 6 }); g.sfx('enemyShot'); }]);
     ev.push([2.2, () => { for (let k = 0; k < 16; k++) g.projectile({ owner: a, pos: a.pos.clone().setY(2.2), ang: (k + 0.5) / 16 * TAU, speed: 8.5, radius: 0.65, range: 26, mult: 0.8, color: 0xffa020, size: 0.65, style: 'flame', knock: 6 }); }]);
     a.act(null, 3.0, ev);
+  }
+  if (p === 'freeze') { // the god stares: moving while the white light is on burns you. Stop.
+    a.anim.setLoop('windup'); g.banner('白い光！ 動くな', 'warn'); g.sfx('roar');
+    g.freezeT = 2.6; g.freezeBoss = a;
+    a.act(null, 3.0, [[2.6, () => a.anim.setLoop(null)]]);
+  }
+  if (p === 'gather') { // one small pool of shadow: everyone must be inside it together
+    a.anim.setLoop('windup'); const x = rr(-8, 8), z = rr(-8, 8), w = 2.6 * sp;
+    g.banner('緑の影に全員集まれ！', 'warn'); g.gatherSpot = { x, z, t: w };
+    g.safeMark && g.safeMark(x, z, 0, 3.6, w);
+    a.tele = [g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0x3a7aff,
+      onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.gatherSpot = null;
+        for (const h of alive()) if (Math.hypot(h.pos.x - x, h.pos.z - z) > 3.6) g.damage(h, a.atk * 1.2, a, { knock: 6, from: { x: a.pos.x, z: a.pos.z } });
+        g.world.fx.ring(a.pos, 0x6aa8ff, 2, 18, 0.8); g.shake(0.5); g.sfx('stomp'); } })];
+    a.act(null, w + 0.9, [[w + 0.5, () => a.tele = null]]);
+  }
+  if (p === 'breakorb') { // a second small sun charges up: break it by attacking before it bursts
+    a.anim.play('pray'); g.banner('小さい太陽を壊せ！', 'warn'); g.sfx('roar');
+    const orb = g.spawnEnemy('dossun', clamp(a.pos.x + rr(-7, 7), -13, 13), clamp(a.pos.z + rr(-7, 7), -13, 13));
+    orb.hp = orb.maxHp = Math.round(a.maxHp * 0.035); orb.atk = 0; orb.isOrb = true; orb.ai = null; orb.lock = 99;
+    g.breakOrb = orb;
+    g.world.fx.pillar({ x: orb.pos.x, z: orb.pos.z }, 0xffc83a, 9, 2.0, 0.9);
+    a.act(null, 1.2, [[6.5, () => {
+      if (orb.alive) { g.banner('太陽が爆発した！', 'warn'); orb.hp = 0; orb.alive = false;
+        for (const h of alive()) g.damage(h, a.atk * 1.35, a, { knock: 10, from: orb.pos });
+        g.world.fx.ring(orb.pos, 0xffc83a, 1, 15, 0.9); g.shake(0.7); g.sfx('stomp');
+      } else g.banner('太陽を壊した！', 'big');
+      if (g.breakOrb === orb) g.breakOrb = null;
+    }]]);
   }
   if (p === 'dawnwave') { // a wall of dawn sweeps across the arena; the gap is where to stand
     a.anim.setLoop('windup'); g.banner('夜明けの波', 'warn'); const w = 1.4 * sp, gap = rr(-9, 9); a.tele = [];

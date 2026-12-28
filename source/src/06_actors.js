@@ -536,6 +536,12 @@ class HeroAI {
     }
     const foes = g.actors.filter(o => o.team !== 0 && o.active);
     const boss = foes.find(o => o.def.boss);
+    if (g.freezeT > 0) { inp.mx = inp.mz = 0; inp.attack = false; return; }
+    if (g.gatherSpot && dist(g.gatherSpot, a.pos) > 2.4) { this.moveTo(g.gatherSpot, 0.9); return; }
+    if (g.breakOrb && g.breakOrb.alive) { const o = g.breakOrb;
+      if (dist(o.pos, a.pos) > (a.def.rangeAI || 2.2)) this.moveTo(o.pos, 0.9);
+      else { a.faceTo(o.pos); inp.attack = true; }
+      return; }
     // 1.5) rescue a trapped ally: run to them and mash
     const trapped = g.heroes.find(h => h.trapped > 0 && h !== a);
     if (trapped && !a.trapped) {
@@ -771,7 +777,7 @@ class BossAI extends EnemyAI {
   pattern() {
     const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : 1);
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? 1.25 : 1);
     this.run(p);
   }
   run(p) {
