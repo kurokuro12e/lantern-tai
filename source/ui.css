@@ -383,3 +383,11 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 }
 @media (max-height:430px) and (orientation:landscape){ #btns{transform:scale(calc(.85 * var(--bs,1)))}.big{min-height:46px}.big.alt{min-height:44px}#goSelect{min-height:52px}.crest{min-height:50px}.stats i{display:none}.stats{gap:2px;padding:6px 9px}.hside .ghost{min-height:40px}.roster{gap:6px}.bossbtn{min-height:44px} }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* two-player: QR invite, ready, stamps, connection state */
+#onQr{display:flex;align-items:center;gap:12px;margin:6px 0}#onQr svg{width:112px;height:112px;background:#fff;padding:6px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)}#onQr p{margin:0;font-size:12px;text-align:left;color:var(--sub)}
+#onReady.on{color:var(--ink);background:var(--paper);box-shadow:0 0 18px rgba(255,176,74,.45)}
+#netStat{position:absolute;left:50%;top:calc(54px + var(--sat));transform:translateX(-50%);font:700 11px var(--body);color:var(--cream);text-shadow:0 1px 3px #000;white-space:nowrap;z-index:5}
+#stamps{position:fixed;left:50%;bottom:calc(124px + var(--sab));transform:translateX(-50%);z-index:13;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+#stamps button{min-height:40px;padding:0 14px;border-radius:999px;color:var(--cream);background:var(--lacq);box-shadow:inset 0 0 0 1px var(--line);font:700 14px var(--body)}
+#stampBtn{position:fixed;right:calc(10px + var(--sar));bottom:calc(176px + var(--sab));z-index:13;border-radius:999px}

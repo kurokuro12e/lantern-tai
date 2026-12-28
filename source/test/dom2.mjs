@@ -53,7 +53,7 @@ B.w.document.querySelector('#onHeroes button[data-k="lulu"]').click(); await tic
 console.log('host members:', A.$('onMembers').textContent, '| go disabled', A.$('onGo').disabled);
 console.log('host lobby info:', A.$('onInfo').textContent.slice(0, 50), '| mate:', A.$('onMate').textContent.slice(0, 40));
 console.log('guest lobby info:', B.$('onInfo').textContent.slice(0, 30), '| mate:', B.$('onMate').textContent.slice(0, 30), '| guest 3D focus', B.app.lobbyFocus);
-A.$('onGo').click(); await tick(30);
+A.$('onReady').click(); B.$('onReady').click(); await tick(5); A.$('onGo').click(); await tick(30);
 console.log('host mode', A.app.mode, 'guest mode', B.app.mode, 'guest HUD', B.vis('hud'), 'guest player', B.app.game.player && B.app.game.player.kind, 'actors on guest', B.app.game.actors.length);
 // guest holds attack + presses skill
 const ev = (type, id) => { const e = new B.w.Event(type, { bubbles: true, cancelable: true }); e.pointerId = id; e.clientX = 300; e.clientY = 700; return e; };

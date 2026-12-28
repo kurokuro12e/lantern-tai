@@ -50,11 +50,14 @@ class PeerRoom {
   }
 }
 // ===== two-phone lobby and connection (browser only) =====
+const STAMPS = [['thanks', 'ありがとう'], ['help', 'たすけて'], ['special', '奥義いくよ'], ['come', 'こっち来て']];
 class Online {
   constructor(app) {
     this.app = app; this.room = null; this.named = null; this.role = null; this.code = '';
     this.hero = app.party[0] || 'akari'; this.diff = 'normal'; this.boss = app.boss || 'kurayami'; this.mission = app.mission || null; this.ai = []; this.cnt = { s: 0, p: 0, r: 0, w: 0, wt: 0 };
     this.lastSend = 0; this.lastIn = 0; this.lastHostPresence = null; this.hostSeenAt = 0; this.guestSeenAt = 0; this.gid = 0; this.guestKind = null;
+    this.readyFlag = false; this.want = null; this.againWish = false; this.lobbyWish = false;
+    this.stampN = 0; this.stampId = ''; this.seenStampN = 0; this.netText = ''; this.hostLostAt = 0; this.hostLostShown = false;
     this.ready = (async () => {
       try {
         if (STANDALONE) this.room = window.Peer ? new PeerRoom(window.Peer) : null;
@@ -76,7 +79,13 @@ class Online {
     tap('onClose2', () => { $('online').classList.add('hide'); this.app.lobbyFocus = null; });
     tap('onShare', () => this.shareLink());
     tap('onBoss', () => this.app.ui.openBoss('online'));
-    $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.diff = b.dataset.d; this.renderLobby(); this.sendLobby(); }));
+    tap('onReady', () => this.setReady(!this.readyFlag));
+    tap('onAdopt', () => this.adoptProposal());
+    tap('onUpdate', () => { if (this.app.pwa && this.app.pwa.newer) this.app.pwa.update(); else location.reload(); });
+    tap('onLast', async () => { const m = this.lastMate(); if (!m) return; this.msg(m.name + ' を招待しています…');
+      const err = await this.app.friends.inviteFriend(m.code); this.msg(err || (m.name + ' に招待を送りました。参加を待っています。')); if (!err && this.named) this.showLobby(); });
+    $('onDiff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui');
+      if (this.role === 'guest') this.propose({ diff: b.dataset.d }); else { this.diff = b.dataset.d; this.readyFlag = false; this.renderLobby(); this.sendLobby(); } }));
   }
   open() {
     $('online').classList.remove('hide');
@@ -84,7 +93,9 @@ class Online {
     this.ready.then(r => { if (!r && !this.named) this.msg(STANDALONE ? '通信の部品を読みこめませんでした。電波のよい所でページを開き直してください。' : 'このページでは2台プレイの接続が使えません。共有されたページを、Claudeにログインした状態で開いてください。'); });
   }
   msg(t) { $('onMsg').textContent = t || ''; }
-  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null; }
+  lastMate() { const m = store.get('lastmate', null); return m && /^[A-Z2-9]{6}$/.test(m.code || '') && this.app.friends && this.app.friends.available() ? m : null; }
+  showStart() { $('onStart').classList.remove('hide'); $('onLobby').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
+    const m = this.lastMate(), b = $('onLast'); if (b) { b.classList.toggle('hide', !m); if (m) b.textContent = '前回の' + (cleanName(m.name) || 'なかま') + 'を招待'; } }
   showLobby() { $('onStart').classList.add('hide'); $('onLobby').classList.remove('hide'); $('online').classList.add('lobby'); this.preview(); this.renderLobby(); }
   preview() { // show the chosen character in 3D beside the lobby panel
     if (this.app.mode !== 'title') return;
@@ -100,6 +111,7 @@ class Online {
       return false;
     }
     this.role = role; this.code = code; this.hostSeenAt = this.guestSeenAt = performance.now();
+    this.readyFlag = false; this.want = null; this.againWish = false; this.lobbyWish = false; this.seenStampN = 0; this.hostLostAt = 0; this.hostLostShown = false;
     this.unsub = this.named.onPeers(() => this.onPeers());
     this.sendLobby();
     this.showLobby();
@@ -121,16 +133,54 @@ class Online {
     try { this.unsub && this.unsub(); } catch (e) {}
     try { n && await n.leave(); } catch (e) {}
     if (this.app.mode === 'mirror' || (this.app.mode === 'play' && this.app.game.netLog)) { this.app.game.disableNet && this.app.game.disableNet(); this.app.toTitle(); }
+    this.setNetText(''); this.app.ui.showStamps(false);
     this.showStart(); this.msg('');
   }
   // ---------- presence ----------
+  buildNo() { return typeof BUILD !== 'undefined' ? BUILD : ''; }
+  commonPresence() {
+    return { ready: this.readyFlag, build: this.buildNo(), ag: this.againWish, lb: this.lobbyWish,
+      stmp: this.stampN ? { n: this.stampN, id: this.stampId } : null,
+      fc: this.app.friends && this.app.friends.available() ? this.app.friends.myCode() : '' };
+  }
   sendLobby() {
     if (!this.named) return;
     const gear = this.app.ui.gearFor()[this.hero] || [];
     const nm = (Accounts.current() || {}).name || '';
-    const p = this.role === 'host' ? { r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, mi: this.mission, ai: this.aiPicks(), nm, s: null } : { r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null };
+    const p = this.role === 'host'
+      ? Object.assign({ r: 'host', st: 'lobby', hero: this.hero, lv: levelOf(this.hero).lv, diff: this.diff, boss: this.boss, mi: this.mission, ai: this.aiPicks(), nm, s: null }, this.commonPresence())
+      : Object.assign({ r: 'guest', hero: this.hero, gear, lv: levelOf(this.hero).lv, nm, in: null, want: this.want }, this.commonPresence());
     this.named.presence(p).catch(() => {});
   }
+  sendCommon() { if (this.named) this.named.presence(this.commonPresence()).catch(() => {}); }
+  setReady(v) { this.readyFlag = !!v; this.sendLobby(); this.renderLobby(); }
+  propose(patch) { this.want = Object.assign({}, this.want || { boss: this.boss, mi: this.mission, diff: this.diff }, patch); this.readyFlag = false; this.sendLobby(); this.renderLobby(); }
+  proposal() { const g = this.role === 'host' ? this.guestPeer() : null, w = g && g.presence.want;
+    if (!w || typeof w !== 'object') return null;
+    const boss = BOSSES[w.boss] ? w.boss : this.boss, mi = MISSIONS[w.mi] ? w.mi : null, diff = w.diff === 'hard' ? 'hard' : 'normal';
+    return (boss === this.boss && mi === this.mission && diff === this.diff) ? null : { boss, mi, diff }; }
+  adoptProposal() { const p = this.proposal(); if (!p) return; this.boss = p.boss; this.mission = p.mi; this.diff = p.diff; this.readyFlag = false; this.sendLobby(); this.renderLobby(); }
+  sendStamp(id) { if (!this.named || !STAMPS.some(s => s[0] === id)) return; this.stampId = id; this.stampN++; this.sendCommon();
+    const label = STAMPS.find(s => s[0] === id)[1]; this.app.ui.banner('あなた：' + label, 'small'); }
+  checkStamp(other) {
+    const s = other && other.presence && other.presence.stmp;
+    if (!s || !(s.n > this.seenStampN)) return;
+    this.seenStampN = s.n;
+    const found = STAMPS.find(x => x[0] === s.id); if (!found) return;
+    const who = cleanName(other.presence.nm) || 'なかま';
+    this.app.ui.banner(who + '：' + found[1], 'small'); Sound.play('ui');
+  }
+  toggleWish(kind) {
+    if (kind === 'again') { this.againWish = !this.againWish; if (this.againWish) this.lobbyWish = false; }
+    else { this.lobbyWish = !this.lobbyWish; if (this.lobbyWish) this.againWish = false; }
+    this.sendCommon(); this.app.ui.renderResultWish();
+  }
+  rememberMate(other) {
+    const fc = other && other.presence && other.presence.fc;
+    if (/^[A-Z2-9]{6}$/.test(fc || '') && this.app.friends && fc !== this.app.friends.myCode())
+      store.set('lastmate', { code: fc, name: cleanName(other.presence.nm) || 'なかま' });
+  }
+  setNetText(t) { if (t === this.netText) return; this.netText = t; const el = $('netStat'); if (el) { el.textContent = t; el.classList.toggle('hide', !t); } }
   // the two AI allies the host picks: never the host's or the friend's own character, filled in if left empty
   aiPicks(mate) {
     mate = mate || (this.guestPeer() && this.guestPeer().presence.hero);
@@ -141,7 +191,12 @@ class Online {
   others() { return this.named ? this.named.peers().filter(p => !p.sameTab && p.kind === 'viewer') : []; }
   hostPeer() { return this.others().find(p => p.presence && p.presence.r === 'host'); }
   guestPeer() { return this.others().find(p => p.presence && p.presence.r === 'guest'); }
-  onPeers() { if (!$('online').classList.contains('hide')) this.renderLobby(); }
+  onPeers() {
+    const other = this.role === 'host' ? this.guestPeer() : this.hostPeer();
+    this.checkStamp(other); this.rememberMate(other);
+    if (!$('online').classList.contains('hide')) this.renderLobby();
+    if (this.role === 'host') this.app.ui.renderResultWish();
+  }
   inviteUrl() { return location.origin + location.pathname + '?room=' + this.code; }
   shareLink() {
     const url = this.inviteUrl();
@@ -155,18 +210,30 @@ class Online {
     $('onCodeShow').textContent = this.code;
     $('onShare').classList.toggle('hide', !(STANDALONE && this.role === 'host'));
     const other = this.role === 'host' ? this.guestPeer() : this.hostPeer();
+    // invite QR: the friend just points their camera at this screen
+    const qrEl = $('onQr'), showQr = STANDALONE && this.role === 'host' && !other && typeof qrcode !== 'undefined';
+    qrEl.classList.toggle('hide', !showQr);
+    if (showQr && this.qrFor !== this.code) {
+      this.qrFor = this.code;
+      try { const qr = qrcode(0, 'M'); qr.addData(this.inviteUrl()); qr.make();
+        qrEl.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }) + '<p>友だちのスマホのカメラで読み取ると、そのまま参加できます。</p>';
+      } catch (e) { qrEl.classList.add('hide'); }
+    }
+    $('onConn').textContent = other ? '● つながっています' : (this.role === 'host' ? '○ なかまの参加を待っています' : '○ ホストを探しています');
     const oh = other && HEROES[other.presence.hero] ? HEROES[other.presence.hero].name : null;
     const mate = other && HEROES[other.presence.hero] ? other.presence.hero : null;
     const memo = (k, who, lv) => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       const src = this.app.pv.thumb(k); return `${src ? `<img class="mf" alt="" style="--c:${h.color}" src="${src}">` : `<span class="rseal" style="--rc:${rc}">${seal}</span>`}<div><small>${who}</small><b>${h.name}</b> Lv${lv}</div>`; };
     const myName = esc((Accounts.current() || {}).name || 'あなた'), otherName = other ? esc(cleanName(other.presence.nm) || (this.role === 'host' ? 'なかま' : 'ホスト')) : '';
     const aiNow = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
-    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName, levelOf(this.hero).lv)}</div>` +
-      `<div class="mem">${mate ? memo(mate, otherName, clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>` +
+    $('onMembers').innerHTML = `<div class="mem you">${memo(this.hero, myName + (this.readyFlag ? '・準備OK' : ''), levelOf(this.hero).lv)}</div>` +
+      `<div class="mem">${mate ? memo(mate, otherName + (other.presence.ready ? '・準備OK' : ''), clamp(other.presence.lv | 0 || 1, 1, MAX_LV)) : other ? `${otherName}: えらび中` : (this.role === 'host' ? 'なかまの参加を待っています…' : 'ホストを探しています…')}</div>` +
       aiNow.map((k, i) => `<button class="mem ai" data-ai="1" ${this.role === 'host' ? '' : 'disabled'}>${memo(k, 'AI' + (i + 1), levelOf(k).lv)}${this.role === 'host' ? '<i>変える</i>' : ''}</button>`).join('');
     $('onMembers').querySelectorAll('[data-ai]').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.aiOpen = !this.aiOpen; this.renderLobby(); }));
     const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
-    $('onBoss').innerHTML = this.app.ui.bossLabel(this.mission ? 'm:' + this.mission : this.boss);
+    const shownMi = this.role === 'guest' && this.want ? this.want.mi : this.role === 'guest' && other ? other.presence.mi : this.mission;
+    const shownBoss = this.role === 'guest' && this.want ? this.want.boss : bk || this.boss;
+    $('onBoss').innerHTML = (this.role === 'guest' ? '提案：' : '') + this.app.ui.bossLabel(shownMi ? 'm:' + shownMi : shownBoss);
     const ai = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
     $('onAiHead').textContent = 'AIの仲間をえらぶ（2人まで・タップで入れかえ）';
     $('onAiHead').classList.toggle('hide', !(this.aiOpen && this.role === 'host')); $('onAi').classList.toggle('hide', !(this.aiOpen && this.role === 'host'));
@@ -174,27 +241,41 @@ class Online {
       return `<button class="aichip ${on ? 'on' : ''}" data-k="${k}" style="--rc:${rc}" ${used || this.role !== 'host' ? 'disabled' : ''}><span class="rs">${seal}</span>${h.name}${used ? '<small>' + (k === this.hero ? 'あなた' : 'なかま') + '</small>' : ''}</button>`; }).join('');
     if (this.role === 'host') $('onAi').querySelectorAll('.aichip:not([disabled])').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); const k = b.dataset.k;
       let cur = this.aiPicks(mate); if (cur.includes(k)) cur = cur.filter(x => x !== k); else cur = [cur[1], k].filter(Boolean);
-      this.ai = cur; this.renderLobby(); this.sendLobby(); }));
+      this.ai = cur; this.readyFlag = false; this.renderLobby(); this.sendLobby(); }));
     $('onHeroes').innerHTML = HERO_ORDER.map(k => { const h = HEROES[k], [seal, rc] = ROLE_SEAL[h.role];
       return `<button class="card ${k === this.hero ? 'on focus' : ''}" data-k="${k}" style="--c:${h.color};--rc:${rc}">${this.app.ui.thumbImg(k)}<span class="rs">${seal}</span><span class="lv">Lv${levelOf(k).lv}</span><b>${h.name}</b>${k === mate ? '<span class="ord on">なかま</span>' : ''}</button>`; }).join('');
-    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
+    $('onHeroes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.play('ui'); if (this.hero !== b.dataset.k) this.readyFlag = false; this.hero = b.dataset.k; this.preview(); this.renderLobby(); this.sendLobby(); }));
     this.app.ui.renderInfo(this.hero, 'onInfo');
     $('onMate').innerHTML = '';
     $('onMateHead').classList.add('hide');
-    $('onHostOnly').classList.toggle('hide', this.role !== 'host');
-    $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
+    $('onHostOnly').classList.remove('hide');
+    const shownDiff = this.role === 'guest' ? ((this.want && this.want.diff) || (other && other.presence.diff) || 'normal') : this.diff;
+    $('onDiff').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.d === shownDiff));
+    const prop = this.proposal();
+    $('onAdopt').classList.toggle('hide', !prop);
+    const myBuild = this.buildNo(), otherBuild = other && other.presence.build;
+    const versionDiff = !!(myBuild && otherBuild && myBuild !== otherBuild);
+    $('onUpdate').classList.toggle('hide', !versionDiff);
+    const readyBtn = $('onReady');
+    readyBtn.classList.toggle('on', this.readyFlag);
+    readyBtn.textContent = this.readyFlag ? '準備OK！' : '準備OK';
     const go = $('onGo'); go.classList.toggle('hide', this.role !== 'host');
+    const bothReady = this.readyFlag && !!(other && other.presence.ready);
     let status = '';
     if (this.role === 'host') {
-      if (!other) status = '友だちのスマホで同じページを開き、「ふたりで遊ぶ」からこのコードを入れてもらってください。';
+      if (!other) status = '友だちのスマホでQRコードを読み取るか、招待リンクを開くか、このコードを入れてもらってください。';
       else if (other.presence.hero === this.hero) status = 'なかまと同じキャラです。どちらかが別のキャラをえらんでください。';
-      else status = `準備OK。${this.mission ? 'ミッション「' + MISSIONS[this.mission].name + '」' : '相手は' + ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
-      go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero];
+      else if (prop) status = `なかまの提案: ${prop.mi ? 'ミッション「' + MISSIONS[prop.mi].name + '」' : '相手は' + ENEMIES[prop.boss].name}・${prop.diff === 'hard' ? 'むずかしい' : 'ふつう'}。「提案を採用する」で変えられます。`;
+      else if (!bothReady) status = 'キャラと相手を決めたら、2人とも「準備OK」を押してください。';
+      else status = `2人とも準備OK。${this.mission ? 'ミッション「' + MISSIONS[this.mission].name + '」' : '相手は' + ENEMIES[this.boss].name}。残り2人はAIの仲間になります。`;
+      go.disabled = !other || other.presence.hero === this.hero || !HEROES[other.presence.hero] || !bothReady;
     } else {
       const hp = other && other.presence;
       status = !other ? 'コードが合っているか確認してください。ホストがルームを作ると表示されます。' : hp.hero === this.hero ? 'ホストと同じキャラです。別のキャラをえらんでください。' :
-        `ホストが出発するのを待っています（相手: ${bk ? ENEMIES[bk].name : '未定'}・${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
+        this.want ? '提案をホストに送りました。決めるのはホストです。キャラが決まったら「準備OK」を押してください。' :
+        `相手や難易度は下から提案できます。キャラが決まったら「準備OK」を押してください（相手: ${bk ? ENEMIES[bk].name : '未定'}・${hp.diff === 'hard' ? 'むずかしい' : 'ふつう'}）`;
     }
+    if (versionDiff) status += ' 2台でゲームの版が違います。古いほうを更新すると安定します。';
     $('onStatus').textContent = status;
   }
   // ---------- host: start and run ----------
@@ -209,13 +290,17 @@ class Online {
     this.guestKind = gh; this.gid = (this.gid + 1) % 1000000 || 1; this.app.game._remoteLast = null;
     $('online').classList.add('hide'); $('online').classList.remove('lobby'); this.app.lobbyFocus = null;
     const names = [cleanName((Accounts.current() || {}).name) || 'ホスト', cleanName(g.presence.nm) || 'なかま'];
+    this.rememberMate(g); this.readyFlag = false; this.againWish = false; this.lobbyWish = false;
     this.app.beginPlay({ party, leader: this.hero, diff: this.diff, gear, guestHero: gh, levels, boss: this.boss, mission: this.mission, names });
     this.app.game.enableNet();
+    this.app.ui.showStamps(true); this.setNetText('● つながっています');
     this.guestSeenAt = performance.now();
   }
   hostTick(now) {
     const game = this.app.game; if (!this.named || this.role !== 'host' || !game.netLog) return;
     const gp = this.guestPeer();
+    this.checkStamp(gp);
+    this.setNetText(gp ? '● つながっています' : '○ なかま待ち（AIが代わりに戦っています）');
     if (gp) {
       this.guestSeenAt = now;
       if (game.state === 'play') {
@@ -235,18 +320,23 @@ class Online {
     if (now - this.lastSend > 80) {
       this.lastSend = now;
       const s = game.snapshot(this.gid);
-      this.named.presence({ r: 'host', st: game.state === 'play' ? 'play' : 'result', hero: this.hero, diff: this.diff, s }).catch(() => {});
+      this.named.presence(Object.assign({ r: 'host', st: game.state === 'play' ? 'play' : 'result', hero: this.hero, diff: this.diff, s }, this.commonPresence())).catch(() => {});
     }
   }
-  backToLobby() { // host after a result
-    this.app.game.disableNet(); this.app.toTitle(); this.sendLobby(); this.open();
+  backToLobby() { // host after a result: the same pair and party stay together
+    this.readyFlag = false; this.againWish = false; this.lobbyWish = false;
+    this.app.game.disableNet(); this.app.toTitle(); this.setNetText(''); this.app.ui.showStamps(false); this.sendLobby(); this.open();
   }
   // ---------- guest: follow and send input ----------
   guestTick(now) {
     if (!this.named || this.role !== 'guest') return;
     const hp = this.hostPeer();
+    this.checkStamp(hp);
     if (hp) {
+      if (this.hostLostAt && this.app.mode === 'mirror') this.app.ui.banner('ホストともどってきました！', 'small');
+      this.hostLostAt = 0; this.hostLostShown = false;
       this.hostSeenAt = now;
+      this.setNetText(this.app.mode === 'mirror' ? '● つながっています' : '');
       const pr = hp.presence;
       if (pr !== this.lastHostPresence) {
         this.lastHostPresence = pr;
@@ -255,13 +345,22 @@ class Online {
           const m = this.app.game;
           const newGame = pr.s.g !== m.gid;
           m.apply(pr.s, now);
-          if (newGame) { this.app.ui.setupHUD(m); this.app.ui.show('play'); $('result').classList.add('hide'); $('online').classList.add('hide'); }
-        } else if (pr.st === 'lobby' && this.app.mode === 'mirror') { this.app.toTitle(); this.open(); }
+          if (newGame) { this.readyFlag = false; this.againWish = false; this.lobbyWish = false; this.rememberMate(hp);
+            this.app.ui.setupHUD(m); this.app.ui.show('play'); this.app.ui.showStamps(true); $('result').classList.add('hide'); $('online').classList.add('hide'); }
+        } else if (pr.st === 'lobby' && this.app.mode === 'mirror') { this.readyFlag = false; this.againWish = false; this.lobbyWish = false;
+          this.app.toTitle(); this.setNetText(''); this.app.ui.showStamps(false); this.sendLobby(); this.open(); }
         else if (!$('online').classList.contains('hide')) this.renderLobby();
       }
-    } else if (now - this.hostSeenAt > 6000 && this.app.mode === 'mirror') {
-      this.app.ui.banner('ホストとの接続が切れました', 'warn');
-      this.app.toTitle(); this.open();
+    } else if (this.app.mode === 'mirror') {
+      // do not throw the guest out at once: wait for the host to come back
+      if (!this.hostLostAt) this.hostLostAt = now;
+      const left = Math.max(0, Math.ceil((30000 - (now - this.hostLostAt)) / 1000));
+      this.setNetText('○ ホストの再接続を待っています（あと' + left + '秒）');
+      if (!this.hostLostShown) { this.hostLostShown = true; this.app.ui.banner('ホストとの接続が切れました。再接続を待っています', 'warn'); }
+      if (now - this.hostLostAt > 30000) {
+        this.hostLostAt = 0; this.app.ui.banner('ホストとつながりませんでした', 'warn');
+        this.app.toTitle(); this.setNetText(''); this.app.ui.showStamps(false); this.open();
+      }
     }
     if (this.app.mode === 'mirror' && now - this.lastIn > 60) {
       this.lastIn = now;
@@ -269,7 +368,7 @@ class Online {
       if (p) {
         if (p.input.taps) { c.v = (c.v || 0) + Math.min(6, p.input.taps); p.input.taps = 0; }
         if (p.input.skill) { c.s++; p.input.skill = false; } if (p.input.special) { c.p++; p.input.special = false; } if (p.input.roll) { c.r++; p.input.roll = false; }
-        this.named.presence({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, d: p.input.dash ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }).catch(() => {});
+        this.named.presence(Object.assign({ in: { mx: Math.round(p.input.mx * 100) / 100, mz: Math.round(p.input.mz * 100) / 100, a: p.input.attack ? 1 : 0, d: p.input.dash ? 1 : 0, s: c.s, p: c.p, r: c.r, w: c.w, wt: c.wt, v: c.v || 0 } }, this.commonPresence())).catch(() => {});
       }
     }
   }

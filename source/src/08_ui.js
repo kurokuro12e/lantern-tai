@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 // saves live on this device only. Progress (levels, gear, materials, team) is kept per account,
 // so several people can share one phone; each phone in two-player keeps its own.
-const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed'];
+const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed', 'lastmate'];
 const SAVE_VER = 3;
 const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
@@ -281,7 +281,11 @@ class UI {
     return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
   bossLabel(k) { const r = this.recInfo(k), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
   markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
-  openBoss(from) { this.bossFrom = from || 'select'; const src = from === 'online' ? this.app.online : this.app; this.bossPick = src.mission ? 'm:' + src.mission : src.boss; this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide');
+  openBoss(from) { this.bossFrom = from || 'select'; const on = this.app.online;
+    if (from === 'online' && on.role === 'guest') { const hp = on.hostPeer() && on.hostPeer().presence, w = on.want;
+      this.bossPick = w ? (w.mi ? 'm:' + w.mi : w.boss) : hp ? (hp.mi ? 'm:' + hp.mi : hp.boss) : on.boss; }
+    else { const src = from === 'online' ? on : this.app; this.bossPick = src.mission ? 'm:' + src.mission : src.boss; }
+    this.app.pv.modal = true; this.renderBoss(); $('bossSel').classList.remove('hide');
     for (const k of BOSS_ORDER) if (!TEX_BODIES[k] && TEX_LATER.has(k)) loadBossBody(k).then(ok => ok && this.bossFace(k)); }
   bossFace(k) { if (this.app.pv.thumbs) delete this.app.pv.thumbs[k]; const im = $('bossList').querySelector(`[data-b="${k}"] img`), src = this.app.pv.thumb(k); if (im && src) im.src = src; }
   renderBoss() {
@@ -464,7 +468,8 @@ class UI {
     tap('bossBtn', () => this.openBoss('select'));
     tap('bossOk', () => { $('bossSel').classList.add('hide');
       const mi = this.bossPick.startsWith('m:') ? this.bossPick.slice(2) : null;
-      if (this.bossFrom === 'online') { A.online.mission = mi; if (!mi) A.online.boss = this.bossPick; A.online.renderLobby(); A.online.sendLobby(); }
+      if (this.bossFrom === 'online' && A.online.role === 'guest') A.online.propose(mi ? { mi } : { boss: this.bossPick, mi: null });
+      else if (this.bossFrom === 'online') { A.online.mission = mi; if (!mi) A.online.boss = this.bossPick; A.online.readyFlag = false; A.online.renderLobby(); A.online.sendLobby(); }
       else { A.mission = mi; store.set('mission', mi || ''); if (!mi) { A.boss = this.bossPick; store.set('boss', A.boss); } this.markBoss(); }
       this.closeModalStage(); });
     tap('howBtn', () => $('howto').classList.remove('hide'));
@@ -479,8 +484,14 @@ class UI {
     tap('resume', () => A.pause(false));
     tap('retry', () => A.startPlay(true));
     tap('toTitle', () => { if (A.online.active) A.online.leave(); A.toTitle(); });
-    tap('again', () => { if (A.online.active && A.online.role === 'host') A.online.startHostGame(); else A.startPlay(true); });
-    tap('change', () => { if (A.online.active && A.online.role === 'host') A.online.backToLobby(); else A.toSelect(); });
+    tap('again', () => { if (A.online.active && A.online.role === 'guest') A.online.toggleWish('again');
+      else if (A.online.active && A.online.role === 'host') A.online.startHostGame(); else A.startPlay(true); });
+    tap('change', () => { if (A.online.active && A.online.role === 'guest') A.online.toggleWish('lobby');
+      else if (A.online.active && A.online.role === 'host') A.online.backToLobby(); else A.toSelect(); });
+    tap('stampBtn', () => { const el = $('stamps'); el.classList.toggle('hide'); });
+    $('stamps').innerHTML = STAMPS.map(s => `<button data-stamp="${s[0]}">${s[1]}</button>`).join('');
+    $('stamps').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { Sound.resume(); Sound.play('ui');
+      A.online.sendStamp(b.dataset.stamp); $('stamps').classList.add('hide'); }));
     for (const id of ['muteBtn', 'muteBtn2']) tap(id, () => A.setMuted(!Sound.muted));
     const fs = $('fsBtn');
     if ((!document.fullscreenEnabled && !document.webkitFullscreenEnabled) || HomeApp.installed()) fs.classList.add('hide');
@@ -710,12 +721,27 @@ class UI {
   }
   hurtFlash() { $('hurt').classList.add('on'); this.hurtT = 0.12; }
   resFigure() { const [k, win] = this.resBest, pv = this.app.pv; pv.modal = true; pv.key = null; pv.mount($('resStage'), k, this.gearFor()[k] || [], true); if (pv.anim) pv.anim.setLoop(win ? 'wave' : null); }
+  showStamps(on) { $('stampBtn').classList.toggle('hide', !on); if (!on) $('stamps').classList.add('hide'); }
+  renderResultWish() {
+    const on = this.app.online, guest = on.active && on.role === 'guest';
+    if (guest) {
+      $('again').textContent = on.againWish ? 'もう一回したい！' : 'もう一回したい';
+      $('change').textContent = on.lobbyWish ? 'ロビーへ行きたい！' : 'ロビーへ行きたい';
+      $('resWait').textContent = '希望をホストに伝えられます。次を決めるのはホストです。';
+    } else if (on.active && on.role === 'host') {
+      const g = on.guestPeer(), p = g && g.presence;
+      $('resWait').classList.toggle('hide', !(p && (p.ag || p.lb)));
+      if (p && (p.ag || p.lb)) $('resWait').textContent = (cleanName(p.nm) || 'なかま') + 'は「' + (p.ag ? 'もう一回したい' : 'ロビーへ行きたい') + '」と言っています。';
+    }
+  }
   showResult(r, mirror) {
     if (mirror) r = sanitizeResult(r);
     const on = this.app.online && this.app.online.active, guest = on && this.app.online.role === 'guest';
-    $('again').classList.toggle('hide', guest); $('change').classList.toggle('hide', guest); $('resWait').classList.toggle('hide', !guest);
+    $('again').classList.remove('hide'); $('change').classList.remove('hide'); $('resWait').classList.toggle('hide', !on);
     $('leaveRoom').classList.toggle('hide', !on); $('craftBtn3').classList.toggle('hide', on);
-    $('change').textContent = on ? 'ロビーへ' : '隊を変える';
+    $('again').textContent = 'もう一度';
+    $('change').textContent = on && !guest ? 'ロビーへ' : '隊を変える';
+    this.renderResultWish();
     // the same result may arrive again after a reconnect: rewards are given once per result id
     const claimed = store.get('claimed', []), already = !!(r.rid && Array.isArray(claimed) && claimed.includes(r.rid));
     $('resClaim').classList.toggle('hide', !already);

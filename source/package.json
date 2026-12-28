@@ -10,10 +10,12 @@
     "test:net": "node build.mjs && node test/net.mjs",
     "publish": "node build.mjs && ./publish.sh",
     "publish:changed": "node build.mjs && node publish-if-changed.mjs",
-    "test:drop": "node build.mjs && node test/drop.mjs"
+    "test:drop": "node build.mjs && node test/drop.mjs",
+    "test:online": "node build.mjs && node test/friends.mjs"
   },
   "devDependencies": {
     "jsdom": "^27.0.1",
-    "three": "0.170.0"
+    "three": "0.170.0",
+    "qrcode-generator": "2.0.4"
   }
 }

@@ -74,6 +74,27 @@ A.w.document.querySelector(`[data-inv="${cb}"]`).click(); await tick(60);
 console.log('A in room as host', A.app.online.role, A.app.online.code, '| B invite shown', B.vis('invite'), B.$('invText').textContent.slice(0, 40));
 B.$('invJoin').click(); await tick(60);
 console.log('B joined', B.app.online.role, B.app.online.code === A.app.online.code, '| A sees guest', !!A.app.online.guestPeer());
+// phase 2: ready check, guest proposal, stamps, last mate, rematch wish
+let ok2 = true; const check2 = (name, cond) => { console.log((cond ? 'ok  ' : 'FAIL') + ' ' + name); if (!cond) ok2 = false; };
+B.app.online.hero = 'yuki'; B.app.online.sendLobby(); await tick(20);
+check2('go waits for both ready', A.$('onGo').disabled === true);
+B.app.online.propose({ boss: 'gantetsu', mi: null, diff: 'hard' }); await tick(20);
+check2('host sees guest proposal', !!A.app.online.proposal() && A.vis('onAdopt'));
+A.$('onAdopt').click(); await tick(20);
+check2('proposal adopted', A.app.online.boss === 'gantetsu' && A.app.online.diff === 'hard');
+A.app.online.diff = 'normal'; A.app.online.boss = 'kurayami'; A.app.online.sendLobby(); await tick(10);
+A.$('onReady').click(); B.$('onReady').click(); await tick(30);
+check2('both ready enables go', A.$('onGo').disabled === false);
+check2('qr library in standalone build', html.includes('QR Code Generator for JavaScript'));
+B.app.online.sendStamp('thanks'); await tick(20);
+check2('stamp reaches host', A.app.online.seenStampN === 1 && A.$('banner').textContent.includes('ありがとう'));
+A.$('onGo').click(); await tick(90);
+check2('two-player game started', A.app.mode === 'play' && B.app.mode === 'mirror');
+check2('last mate remembered', (JSON.parse(A.w.localStorage.getItem('lantern_u1_lastmate') || '{}').code === cb));
+check2('stamp button shown in game', A.vis('stampBtn') && B.vis('stampBtn'));
+B.app.online.toggleWish('again'); await tick(30);
+check2('rematch wish reaches host', !!(A.app.online.guestPeer() && A.app.online.guestPeer().presence.ag));
+console.log(ok2 ? 'PHASE2 OK' : 'PHASE2 SOME FAILED');
 // someone who is not a friend cannot invite
 const C = makeClient('c', 390, 844); await tick(5); for (let i = 0; i < 10; i++) { C.frame(); await new Promise(r => setTimeout(r, 10)); }
 await C.app.friends.say(cb, { t: 'invite', room: '1234' }); await tick(20);

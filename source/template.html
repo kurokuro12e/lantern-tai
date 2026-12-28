@@ -51,8 +51,9 @@
   <div id="party"></div>
   <div id="wavebox"><div class="w" id="waveTx">WAVE 1</div><div class="tm" id="timeTx">7:00</div></div>
   <div id="bossbar" class="hide"><div class="bh"><div class="bn">クラヤミ大王</div><div class="bp" id="bossPc"></div></div><div class="bt"><i id="bossHp"></i></div><div class="bk"><i id="bossBk"></i></div></div>
-  <div id="topr"><button class="ic" id="pauseBtn" aria-label="一時停止"><span class="pz"><i></i><i></i></span></button></div>
+  <div id="netStat" class="hide"></div><div id="topr"><button class="ic" id="pauseBtn" aria-label="一時停止"><span class="pz"><i></i><i></i></span></button></div>
 </div>
+<button id="stampBtn" class="ghost hide">スタンプ</button><div id="stamps" class="hide"></div>
 <div id="ctl" class="hide">
   <div id="stick"><div id="knob"></div></div>
   <div id="btns">
@@ -112,13 +113,13 @@
   <h2>ふたりで遊ぶ</h2>
   <div id="onStart">
     <p class="note" style="text-align:left" id="onHow">1台が「ルームを作る」を押し、もう1台が表示された4けたのコードを入れて参加します。友だちには先に、このページを上の共有ボタンから招待して、同じページを開いてもらってください。</p>
-    <div class="btns"><button class="big" id="onHost">ルームを作る</button></div>
+    <div class="btns"><button class="big" id="onHost">ルームを作る</button><button class="ghost hide" id="onLast"></button></div>
     <div class="joinrow"><input id="onCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="4けたのコード" aria-label="ルームコード"><button class="ghost" id="onJoin">参加する</button></div>
     <p class="note" id="onMsg"></p>
   </div>
   <div id="onLobby" class="hide">
     <div class="lobtop"><div class="code">ルームコード<b id="onCodeShow"></b></div><button class="ghost hide" id="onShare">招待リンクを送る</button><span class="note" id="onShareMsg"></span></div>
-    <div class="info oninfo" id="onInfo"></div>
+    <p class="note" id="onConn" style="text-align:left"></p><div id="onQr" class="hide"></div><div class="info oninfo" id="onInfo"></div>
     <div id="onMembers"></div>
     <div class="eqslot">あなたのキャラ（札をタップ）</div>
     <div class="cards" id="onHeroes"></div>
@@ -127,7 +128,7 @@
     <div class="eqslot" id="onMateHead">なかまのキャラ</div>
     <div class="mate" id="onMate"></div>
     <div class="onrow"><div id="onHostOnly"><div class="seg" id="onDiff" style="display:inline-flex"><button data-d="normal" class="on">ふつう</button><button data-d="hard">むずかしい</button></div><button class="ghost bossbtn" id="onBoss">相手</button></div><p class="note" id="onStatus" style="text-align:left"></p></div>
-    <div class="btns"><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button><button class="ghost" id="onClose2">とじる</button></div>
+    <div class="btns"><button class="ghost hide" id="onAdopt">提案を採用する</button><button class="ghost hide" id="onUpdate">新しい版に更新する</button><button class="ghost" id="onReady">準備OK</button><button class="big" id="onGo">出発する</button><button class="ghost" id="onLeave">ルームを出る</button><button class="ghost" id="onClose2">とじる</button></div>
   </div>
   <div class="btns"><button class="ghost" id="onClose">とじる</button></div>
 </div></div>

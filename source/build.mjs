@@ -30,8 +30,9 @@ if (fs.existsSync('template.html')) {
   fs.writeFileSync('dist/index.html', tpl.replace('/*__GAME__*/', () => js).replace('<script type="module">', () => `<script>${embed()}</script>\n<script type="module">`));
   // self-hosted build: link-only two-phone play over WebRTC
   fs.mkdirSync('dist/standalone', { recursive: true });
+  const qrLib = fs.existsSync('node_modules/qrcode-generator/dist/qrcode.js') ? fs.readFileSync('node_modules/qrcode-generator/dist/qrcode.js', 'utf8') : '';
   let sa = tpl.replace('/*__GAME__*/', () => js.replace('const STANDALONE = false;', 'const STANDALONE = true;'))
-    .replace('<script type="module">', '<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>\n<script type="module">')
+    .replace('<script type="module">', () => '<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>\n<script>' + qrLib + '</script>\n<script type="module">')
     .replace(/<meta name="claude:search"[^>]*>\n/, '')
     .replace('<style>', () => fs.readFileSync('pwa/head.html', 'utf8') + '<style>');
   // home-screen app: manifest, icons, service worker, and the number an open page compares itself with to notice an update
