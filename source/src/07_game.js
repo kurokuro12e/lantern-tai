@@ -1,5 +1,5 @@
 // ===== game core (simulation; runs without a DOM too) =====
-const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' }, oni: { hp: 2.1, atk: 1.9, label: '鬼むずかしい' } };
+const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' }, oni: { hp: 2.0, atk: 2.0, label: '鬼むずかしい' } };
 const WAVES = [
   { title: 'WAVE 1', sub: 'ボンボリの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
   { title: 'WAVE 2', sub: 'ヒトツガサとヤブレ灯に注意', spawns: [['kemurin', 4], ['hitotsume', 3, 1.5], ['yabure', 2, 4], ['kemurin', 3, 8]] },

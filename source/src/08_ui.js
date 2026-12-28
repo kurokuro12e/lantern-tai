@@ -289,7 +289,8 @@ class UI {
     return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
   oniUnlocked(k) { const c = (store.get('cleared', {}) || {})[k] || {}; return !!c.hard; }
   clearMark(k) { const c = (store.get('cleared', {}) || {})[k] || {};
-    return `<span class="clr"><i class="${c.normal ? 'on' : ''}">普通${c.normal ? ' ' + c.normal : ''}</i><i class="${c.hard ? 'on hard' : ''}">難しい${c.hard ? ' ' + c.hard : ''}</i>${c.hard ? `<i class="${c.oni ? 'on oni' : ''}">鬼${c.oni ? ' ' + c.oni : ''}</i>` : ''}</span>`; }
+    const m = (label, r, cls) => `<i class="${r ? 'on ' + cls : ''}">${label} ${r ? '<b>' + r + '</b>' : '未クリア'}</i>`;
+    return `<span class="clr">${m('普通', c.normal, '')}${m('難しい', c.hard, 'hard')}${c.hard ? m('鬼', c.oni, 'oni') : ''}</span>`; }
   bossLabel(k, diff) { const r = this.recInfo(k, diff), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
   markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; if ($('diff')) this.markDiff(A.diff); $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
   openBoss(from) { this.bossFrom = from || 'select'; const on = this.app.online;
@@ -308,12 +309,12 @@ class UI {
     const r = this.recInfo(k);
     if (mi) {
       const m = MISSIONS[mi], rw = Object.keys(m.reward).map(x => MATS[x].name + '×' + m.reward[x]).join('・');
-      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="mv"><span>時間</span>${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}</p><p class="mv"><span>素材</span>${rw}</p>`;
+      $('bossInfo').innerHTML = `<h3>${m.name}</h3><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p><b>${m.goal}</b></p><p>${m.desc}</p><p class="mv"><span>時間</span>${Math.floor(m.time / 60)}分${m.time % 60 ? (m.time % 60) + '秒' : ''}</p><p class="mv"><span>素材</span>${rw}</p><p class="mv"><span>記録</span>${this.clearMark(k)}</p>`;
       this.app.pv.mount($('bossStage'), (this.app.party[0] || 'akari'), null, true);
       return;
     }
     const b = BOSSES[k], e = ENEMIES[k];
-    $('bossInfo').innerHTML = `<h3>${e.name}</h3><p class="tl">${b.title}</p><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p>${b.desc}</p><p class="mv"><span>技</span>${b.moves.join('・')}</p><p class="mv pl"><span>場所</span>${STAGES[b.stage].name}</p><p class="mv"><span>素材</span>${MATS[b.mat].name}</p>`;
+    $('bossInfo').innerHTML = `<h3>${e.name}</h3><p class="tl">${b.title}</p><div class="stars"><span class="rec ${r.cls}">推奨Lv${r.rec}</span> <span class="tl">${r.text}（隊の平均Lv${this.teamLv()}）</span></div><p>${b.desc}</p><p class="mv"><span>技</span>${b.moves.join('・')}</p><p class="mv pl"><span>場所</span>${STAGES[b.stage].name}</p><p class="mv"><span>素材</span>${MATS[b.mat].name}</p><p class="mv"><span>記録</span>${this.clearMark(k)}</p>`;
     this.app.pv.mount($('bossStage'), k, null, true);
     if (!TEX_BODIES[k]) loadBossBody(k).then(ok => { if (ok && this.bossPick === k && $('bossStage').isConnected) { this.app.pv.key = null; this.app.pv.mount($('bossStage'), k, null, true); } }); // its painted body, read on first pick
   }
