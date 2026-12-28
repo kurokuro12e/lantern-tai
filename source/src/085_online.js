@@ -233,7 +233,7 @@ class Online {
     const bk = this.role === 'host' ? this.boss : (other && BOSSES[other.presence.boss] ? other.presence.boss : null);
     const shownMi = this.role === 'guest' && this.want ? this.want.mi : this.role === 'guest' && other ? other.presence.mi : this.mission;
     const shownBoss = this.role === 'guest' && this.want ? this.want.boss : bk || this.boss;
-    $('onBoss').innerHTML = (this.role === 'guest' ? '提案：' : '') + this.app.ui.bossLabel(shownMi ? 'm:' + shownMi : shownBoss);
+    $('onBoss').innerHTML = (this.role === 'guest' ? '提案：' : '') + this.app.ui.bossLabel(shownMi ? 'm:' + shownMi : shownBoss, this.role === 'guest' ? ((this.want && this.want.diff) || (other && other.presence.diff) || 'normal') : this.diff);
     const ai = this.role === 'host' ? this.aiPicks(mate) : (other && Array.isArray(other.presence.ai) ? other.presence.ai.filter(k => HEROES[k]).slice(0, 2) : []);
     $('onAiHead').textContent = 'AIの仲間をえらぶ（2人まで・タップで入れかえ）';
     $('onAiHead').classList.toggle('hide', !(this.aiOpen && this.role === 'host')); $('onAi').classList.toggle('hide', !(this.aiOpen && this.role === 'host'));

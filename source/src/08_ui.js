@@ -277,10 +277,15 @@ class UI {
   // ---------- bosses ----------
   // how strong a boss is, as the level the team should be: compared with the team's average level
   teamLv() { const p = this.app.party.length ? this.app.party : DEFAULT_PARTY; return Math.round(p.reduce((s, k) => s + levelOf(k).lv, 0) / p.length); }
-  recInfo(k) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv(), gap = b.rec - t;
-    return { rec: b.rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
-  bossLabel(k) { const r = this.recInfo(k), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
-  markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
+  // hard makes enemies about 1.4x stronger, roughly ten levels' worth, so the recommended level follows
+  curDiff() { const on = this.app.online;
+    if (this.bossFrom === 'online' && on) { if (on.role === 'guest') return (on.want && on.want.diff) || (on.hostPeer() && on.hostPeer().presence.diff) || 'normal'; return on.diff; }
+    return this.app.diff; }
+  recInfo(k, diff) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv();
+    const rec = b.rec + ((diff || this.curDiff()) === 'hard' ? 10 : 0), gap = rec - t;
+    return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
+  bossLabel(k, diff) { const r = this.recInfo(k, diff), mi = String(k).startsWith('m:'); return `<span class="bt"><small>${mi ? '任務' : '相手'} <span class="rec ${r.cls}">推奨Lv${r.rec}</span></small><b>${mi ? MISSIONS[k.slice(2)].name : ENEMIES[k].name}</b></span>${icon('next')}`; }
+  markBoss() { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss; $('bossBtn').innerHTML = this.bossLabel(k, this.app.diff); $('bossBtn').setAttribute('aria-label', A.mission ? 'ミッション: ' + MISSIONS[A.mission].name : '相手: ' + ENEMIES[k].name); }
   openBoss(from) { this.bossFrom = from || 'select'; const on = this.app.online;
     if (from === 'online' && on.role === 'guest') { const hp = on.hostPeer() && on.hostPeer().presence, w = on.want;
       this.bossPick = w ? (w.mi ? 'm:' + w.mi : w.boss) : hp ? (hp.mi ? 'm:' + hp.mi : hp.boss) : on.boss; }

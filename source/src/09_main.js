@@ -187,7 +187,7 @@ class App {
     this.party.splice(i, 1); this.party.unshift(k); store.set('party', this.party);
     this.ui.markCard(); this.focusHero(k);
   }
-  setDiff(d) { this.diff = d; this.ui.markDiff(d); }
+  setDiff(d) { this.diff = d; this.ui.markDiff(d); this.ui.markBoss(); if (!$('bossSel').classList.contains('hide')) this.ui.renderBoss(); }
   startPlay(fromModal) {
     Sound.resume();
     $('pause').classList.add('hide'); $('result').classList.add('hide');
