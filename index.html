@@ -12647,12 +12647,32 @@ class BossAI extends EnemyAI {
     for (let i = 0; i < 3; i++) { const ang = a.facing + (i - 1) * 1.2; g.spawnEnemy('kemurin', a.pos.x + Math.sin(ang) * 5, a.pos.z + Math.cos(ang) * 5); }
     if (this.phase >= 2) g.spawnEnemy(a.kind === 'raigou' ? 'dossun' : 'hitotsume', -a.pos.x * 0.5, -a.pos.z * 0.5 + 6);
   }
+  // each boss's everyday attack is its own: shadow claws, a ground slam, a drum shockwave, petal fans, a quick-draw line
   claw(t) {
-    const a = this.a, g = a.game, w = 0.85 * this.speed();
+    const a = this.a, g = a.game, w = 0.85 * this.speed(), kind = a.kind;
     a.faceTo(t.pos); a.cd.atk = 1.7 * this.speed();
     a.anim.setLoop('windup');
-    a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 6.0, ang: 1.6, delay: w, hurts: 0,
-      onFire: tl => { a.anim.setLoop(null); a.anim.play('sweep'); g.teleHit(tl, a, 0.9, { knock: 6 }); g.world.fx.slash(a.pos, a.facing, 0xffe14a, 5.5, false, 2.0); g.sfx('heavy'); } })];
+    const done = () => { a.anim.setLoop(null); };
+    if (kind === 'gantetsu') { // both fists into the ground in front
+      const c = a.forward(3.2);
+      a.tele = [g.telegraph({ owner: a, shape: 'circle', x: c.x, z: c.z, r: 4.2, delay: w, hurts: 0, color: 0xffa24a,
+        onFire: tl => { done(); a.anim.play('slam'); g.teleHit(tl, a, 1.0, { knock: 9 }); g.world.fx.ring(c, 0xffa24a, 0.5, 4.4, 0.45); g.world.fx.burst(c.clone().setY(0.3), 0xa08070, 20, 6, 3, 0.7); g.shake(0.45); g.sfx('stomp'); } })];
+    } else if (kind === 'raigou') { // one drum beat: a shockwave ring, safe right beside him
+      a.tele = [g.telegraph({ owner: a, shape: 'donut', x: a.pos.x, z: a.pos.z, r0: 2.2, r: 7.5, delay: w, hurts: 0, color: 0xffe04a,
+        onFire: tl => { done(); a.anim.play('roar'); g.teleHit(tl, a, 0.85, { knock: 7, stun: 0.25 }); g.world.fx.ring(a.pos, 0xfff06a, 2, 7.5, 0.45); g.shake(0.35); g.sfx('stomp'); } })];
+    } else if (kind === 'hisame') { // a fan of plum petals that chills whoever it catches
+      a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 7.5, ang: 1.1, delay: w, hurts: 0, color: 0xa8dcff,
+        onFire: tl => { done(); a.anim.play('sweep'); g.teleHit(tl, a, 0.8, { knock: 3, slow: 1.6 });
+          for (let i = -2; i <= 2; i++) g.projectile({ owner: a, pos: a.forward(0.8).setY(1.4), ang: a.facing + i * 0.22, speed: 9, radius: 0.4, range: 8, mult: 0, color: 0xffc8dd, size: 0.4, style: 'petal' });
+          g.sfx('enemyShot'); } })];
+    } else if (kind === 'yasha') { // a short quick-draw: a thin line, then he is at its end
+      const f = a.facing, len = 9, ex = clamp(a.pos.x + Math.sin(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2), ez = clamp(a.pos.z + Math.cos(f) * (len - 2), -ARENA_R + 2, ARENA_R - 2);
+      a.tele = [g.telegraph({ owner: a, shape: 'line', x: a.pos.x, z: a.pos.z, facing: f, len, w: 2.0, delay: w * 0.8, hurts: 0, color: 0xff2a2a,
+        onFire: tl => { done(); a.anim.play('sweep'); g.teleHit(tl, a, 0.95, { knock: 6 }); a.pos.x = ex; a.pos.z = ez; g.world.fx.slash(a.pos, f + Math.PI, 0xff4a3a, 4, false, 1.4); g.sfx('heavy'); } })];
+    } else { // kurayami: three shadow claws in a fan
+      a.tele = [-0.45, 0, 0.45].map((off, i) => g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing + off, r: 6.5, ang: 0.55, delay: w, hurts: 0, color: 0x9a6aff, layer: i,
+        onFire: tl => { if (!i) { done(); a.anim.play('sweep'); g.sfx('heavy'); } g.teleHit(tl, a, 0.75, { knock: 5 }); g.world.fx.slash(a.pos, a.facing + off, 0x9a6aff, 6, false, 1.2); } }));
+    }
     a.act(null, w + 0.5, [[w, () => a.tele = null]], { state: 'attack' });
   }
   pattern() {
@@ -12669,7 +12689,7 @@ class BossAI extends EnemyAI {
     if (p === 'sweep') {
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 1.15 * sp;
       a.tele = [g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 9, ang: 2.4, delay: w, hurts: 0,
-        onFire: tl => { a.anim.setLoop(null); a.anim.play('sweep'); g.teleHit(tl, a, 1.3, { knock: 9 }); g.world.fx.slash(a.pos, a.facing, 0xffe14a, 8, false, 1.5); g.shake(0.4); g.sfx('heavy'); } })];
+        onFire: tl => { a.anim.setLoop(null); a.anim.play('sweep'); g.teleHit(tl, a, 1.3, { knock: 9 }); g.world.fx.slash(a.pos, a.facing, this.fxc, 8, false, 1.5); g.shake(0.4); g.sfx('heavy'); } })];
       a.act(null, w + 0.7, [[w, () => a.tele = null]]);
     }
     if (p === 'slam') {
@@ -14162,7 +14182,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'd25b8209c9', BUILD_AT = 1798437998067; // filled in by build.mjs
+const BUILD = 'a5dda4aab5', BUILD_AT = 1798438332781; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
