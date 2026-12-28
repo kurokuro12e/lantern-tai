@@ -1,4 +1,5 @@
 // ランタン隊 service worker. Built by build.mjs, which fills in the two lines below.
+// Before changing this file, read AGENTS.md (chapter 6): what an installed app keeps and how it notices an update.
 // - The page itself always comes from the network when there is one, so an update is never held back;
 //   the saved copy is used only without a connection (or when the network does not answer in time).
 // - Heavy files (3D bodies, three.js, Tone.js, PeerJS, fonts) are kept after the first read. Their addresses carry
