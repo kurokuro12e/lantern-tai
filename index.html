@@ -10961,7 +10961,7 @@ const ENEMIES = {
   kage: { name: 'カゲ武者', hp: 2600, atk: 150, spd: 4.5, radius: 1.2, range: 3, windup: 1.0, cd: 2, gauge: 10, armor: true },
   kurayami: { name: 'クラヤミ大王', hp: 57000, atk: 190, spd: 3.2, radius: 1.8, range: 4.5, windup: 1.0, cd: 1.6, gauge: 0, armor: true, boss: true },
   raigou: { name: '雷鼓将ライゴウ', hp: 88000, atk: 230, spd: 3.4, radius: 1.9, range: 4.8, windup: 0.95, cd: 1.5, gauge: 0, armor: true, boss: true },
-  yasha: { name: '朱鬼丸シュキマル', hp: 118000, atk: 280, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
+  yasha: { name: '朱鬼丸シュキマル', hp: 118000, atk: 300, spd: 4.4, radius: 1.5, range: 4.5, windup: 0.8, cd: 1.3, gauge: 0, armor: true, boss: true },
 };
 // bosses you can choose to fight, with how hard they are and what they do
 const BOSSES = {
@@ -13208,8 +13208,8 @@ class BossAI extends EnemyAI {
     }
     if (p === 'flameWave') { // crimson fire fans out in waves
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 0.7 * sp, waves = this.phase >= 2 ? 3 : 2, ev = [];
-      for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos); const hit = new Set(); // one wave burns a hero once: up close all nine flames used to land together and could fell a hero from full health
-        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 1.0, hit, color: 0xff4a2a, size: 0.5, style: 'flame' });
+      for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos);
+        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5, style: 'flame' });
         g.sfx('enemyShot'); }]);
       a.act(null, w + waves * 0.45 + 0.3, ev);
     }
@@ -14039,7 +14039,7 @@ class Mission {
   }
   // ---- the bar under the timer ----
   bar() {
-    if (this.id === 'akari') { const n = this.lamps.filter(l => l.lit).length; return { name: `灯り ${n} / 5`, frac: n / 5 }; }
+    if (this.id === 'akari') { let n = 0; for (const l of this.lamps) if (l.lit) n++; return { name: `灯り ${n} / 5`, frac: n / 5 }; } // counted in place: the HUD asks every frame
     if (this.id === 'maigo') return { name: '迷子の提灯', frac: this.obj.hp / this.obj.maxHp, sub: Math.min(1, this.progress()) };
     return { name: '大灯籠', frac: this.obj.hp / this.obj.maxHp };
   }
@@ -14073,9 +14073,11 @@ class Mission {
       if (this.id !== 'toro' && this.t >= this.def.time) this.fail('時間切れ…');
       if (this.id === 'akari') {
         for (const l of this.lamps) if (!l.lit) {
-          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 3.0);
+          // counted in place, no new arrays every frame (lighter on phones)
+          let hs = 0; for (const h of g.heroes) if (h.active && dist(h.pos, l.pos) < 1.9) hs++;
+          let haunted = false; for (const e of g.actors) if (e.team === 1 && e.active && dist(e.pos, l.pos) < 3.0) { haunted = true; break; }
           l.haunted = haunted;
-          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 4.2 * (1 + (hs - 1) * 0.3)); if (l.prog >= 1) { l.lit = true; l.active = true; l.fl = 2; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
+          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 4.2 * (1 + (hs - 1) * 0.3)); if (l.prog >= 1) { l.lit = true; l.active = true; l.fl = 2; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); let n = 0; for (const x of this.lamps) if (x.lit) n++; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
           else l.prog = Math.max(0, l.prog - dt * 0.25);
         }
         if (this.lamps.every(l => l.lit)) this.win('町に灯りがもどった！');
@@ -14583,7 +14585,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = 'ca66ff8c4c', BUILD_AT = 1798531908126; // filled in by build.mjs
+const BUILD = '374b9985ad', BUILD_AT = 1798531951004; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;

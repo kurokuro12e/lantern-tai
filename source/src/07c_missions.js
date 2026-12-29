@@ -131,7 +131,7 @@ class Mission {
   }
   // ---- the bar under the timer ----
   bar() {
-    if (this.id === 'akari') { const n = this.lamps.filter(l => l.lit).length; return { name: `灯り ${n} / 5`, frac: n / 5 }; }
+    if (this.id === 'akari') { let n = 0; for (const l of this.lamps) if (l.lit) n++; return { name: `灯り ${n} / 5`, frac: n / 5 }; } // counted in place: the HUD asks every frame
     if (this.id === 'maigo') return { name: '迷子の提灯', frac: this.obj.hp / this.obj.maxHp, sub: Math.min(1, this.progress()) };
     return { name: '大灯籠', frac: this.obj.hp / this.obj.maxHp };
   }
@@ -165,9 +165,11 @@ class Mission {
       if (this.id !== 'toro' && this.t >= this.def.time) this.fail('時間切れ…');
       if (this.id === 'akari') {
         for (const l of this.lamps) if (!l.lit) {
-          const hs = g.heroes.filter(h => h.active && dist(h.pos, l.pos) < 1.9).length, haunted = g.actors.some(e => e.team === 1 && e.active && dist(e.pos, l.pos) < 3.0);
+          // counted in place, no new arrays every frame (lighter on phones)
+          let hs = 0; for (const h of g.heroes) if (h.active && dist(h.pos, l.pos) < 1.9) hs++;
+          let haunted = false; for (const e of g.actors) if (e.team === 1 && e.active && dist(e.pos, l.pos) < 3.0) { haunted = true; break; }
           l.haunted = haunted;
-          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 4.2 * (1 + (hs - 1) * 0.3)); if (l.prog >= 1) { l.lit = true; l.active = true; l.fl = 2; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); const n = this.lamps.filter(x => x.lit).length; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
+          if (hs && !haunted) { l.prog = Math.min(1, l.prog + dt / 4.2 * (1 + (hs - 1) * 0.3)); if (l.prog >= 1) { l.lit = true; l.active = true; l.fl = 2; g.sfx('heal'); g.world.fx.pillar(l.pos, 0xffd27a, 5, 0.5, 0.6); let n = 0; for (const x of this.lamps) if (x.lit) n++; if (n < 5) g.banner(`灯りがともった！ ${n} / 5`, 'small'); } }
           else l.prog = Math.max(0, l.prog - dt * 0.25);
         }
         if (this.lamps.every(l => l.lit)) this.win('町に灯りがもどった！');
