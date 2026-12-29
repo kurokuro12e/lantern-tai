@@ -59,17 +59,19 @@ function makeClient(label, W, H) {
 }
 const A = makeClient('host', 844, 390), B = makeClient('guest', 390, 844);
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { A.frame(); B.frame(); if (i % 10 === 0) await new Promise(r => setTimeout(r, 8)); } };
+// the two pages talk through real timers, so a busy machine needs longer: wait for what a person would see, up to 5 s
+const until = async (f, ms = 5000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await tick(1); return f(); };
 await tick(5);
 A.w.localStorage.setItem('lantern_howto', '1'); B.w.localStorage.setItem('lantern_howto', '1');
-A.$('goOnline').click(); await tick(2); A.$('onHost').click(); await tick(10);
+A.$('goOnline').click(); await tick(2); A.$('onHost').click(); await tick(10); await until(() => A.vis('onLobby'));
 const code = A.$('onCodeShow').textContent; console.log('host code', code, 'lobby', A.vis('onLobby'));
-B.$('goOnline').click(); await tick(2); B.$('onCode').value = code; B.$('onJoin').click(); await tick(10);
+B.$('goOnline').click(); await tick(2); B.$('onCode').value = code; B.$('onJoin').click(); await tick(10); await until(() => B.vis('onLobby'));
 console.log('guest lobby', B.vis('onLobby'), 'guest status:', B.$('onStatus').textContent);
-B.w.document.querySelector('#onHeroes button[data-k="lulu"]').click(); await tick(5);
+B.w.document.querySelector('#onHeroes button[data-k="lulu"]').click(); await tick(5); await until(() => A.app.online.guestPeer() && B.app.online.hostPeer());
 console.log('host members:', A.$('onMembers').textContent, '| go disabled', A.$('onGo').disabled);
 console.log('host lobby info:', A.$('onInfo').textContent.slice(0, 50), '| mate:', A.$('onMate').textContent.slice(0, 40));
 console.log('guest lobby info:', B.$('onInfo').textContent.slice(0, 30), '| mate:', B.$('onMate').textContent.slice(0, 30), '| guest 3D focus', B.app.lobbyFocus);
-A.$('onReady').click(); B.$('onReady').click(); await tick(5); A.$('onGo').click(); await tick(30);
+A.$('onReady').click(); B.$('onReady').click(); await tick(5); await until(() => !A.$('onGo').disabled); A.$('onGo').click(); await tick(30); await until(() => B.app.mode === 'mirror' && B.app.game.player);
 console.log('host mode', A.app.mode, 'guest mode', B.app.mode, 'guest HUD', B.vis('hud'), 'guest player', B.app.game.player && B.app.game.player.kind, 'actors on guest', B.app.game.actors.length);
 // guest holds attack + presses skill
 const ev = (type, id) => { const e = new B.w.Event(type, { bubbles: true, cancelable: true }); e.pointerId = id; e.clientX = 300; e.clientY = 700; return e; };

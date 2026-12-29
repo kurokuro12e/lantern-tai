@@ -997,8 +997,8 @@ class BossAI extends EnemyAI {
     }
     if (p === 'flameWave') { // crimson fire fans out in waves
       a.faceTo(t.pos); a.anim.setLoop('windup'); const w = 0.7 * sp, waves = this.phase >= 2 ? 3 : 2, ev = [];
-      for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos);
-        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 0.6, color: 0xff4a2a, size: 0.5, style: 'flame' });
+      for (let k = 0; k < waves; k++) ev.push([w + k * 0.45, () => { a.anim.setLoop(null); a.anim.play('throw'); a.faceTo(t.pos); const hit = new Set(); // one wave burns a hero once: up close all nine flames used to land together and could fell a hero from full health
+        for (let i = -4; i <= 4; i++) g.projectile({ owner: a, pos: a.pos.clone().setY(1.6), ang: a.facing + i * 0.17 + (k % 2) * 0.085, speed: 11, radius: 0.6, range: 22, mult: 1.0, hit, color: 0xff4a2a, size: 0.5, style: 'flame' });
         g.sfx('enemyShot'); }]);
       a.act(null, w + waves * 0.45 + 0.3, ev);
     }
