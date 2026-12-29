@@ -11166,7 +11166,7 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     a.anim.play('pray'); g.banner(v.def.name + 'が紫の檻に捕まった！\n連打で救出！', 'warn'); g.sfx('roar');
     v.trapped = 9; v.rescue = 0; v.cancelAction(); v.vx = v.vz = 0;
     g.world.fx.pillar({ x: v.pos.x, z: v.pos.z }, 0xb46aff, 7, 1.6, 0.9);
-    g.world.fx.ring(v.pos, 0xffc83a, 0.5, 2.2, 0.7); g.shake(0.35);
+    g.world.fx.ring(v.pos, 0xb46aff, 0.5, 3.2, 0.8); g.world.fx.burst(v.pos.clone().setY(1.6), 0xb46aff, 36, 7, 4, 0.9, true); g.floatText(v, '捕まった！連打！', 'hurt'); g.shake(0.5);
     a.act(null, 1.2, []);
   }
   if (p === 'checker') { // the ground lights up like a board, then the other colour: keep moving to the dark squares
@@ -12716,7 +12716,7 @@ Object.assign(HeroKit, {
 
 // ---------- hero AI (allies, and autopilot) ----------
 class HeroAI {
-  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; }
+  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; this.foes = []; }
   forceTarget() {}
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
@@ -12749,8 +12749,9 @@ class HeroAI {
       else if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
       return;
     }
-    const foes = g.actors.filter(o => o.team !== 0 && o.active);
-    const boss = foes.find(o => o.def.boss);
+    const foes = this.foes; foes.length = 0; // reuse the list: no new array for every ally every frame
+    let boss = null;
+    for (const o of g.actors) if (o.team !== 0 && o.active) { foes.push(o); if (!boss && o.def.boss) boss = o; }
     if (g.gatherSpot && dist(g.gatherSpot, a.pos) > 2.4) { this.moveTo(g.gatherSpot, 0.9); return; }
     if (g.breakOrb && g.breakOrb.alive) { const o = g.breakOrb;
       if (dist(o.pos, a.pos) > (a.def.rangeAI || 2.2)) this.moveTo(o.pos, 0.9);
@@ -13598,7 +13599,11 @@ class Game {
     // light cage: mash to escape before it burns
     if (this.state === 'play') for (const h of this.heroes) if (h.trapped > 0) {
       h.trapped -= dt; h.vx = h.vz = 0;
-      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.5; this.world.fx.ring(h.pos, h.frozen ? 0xa8dcff : 0xb46aff, 1.4, 1.7, 0.5); this.floatText(h, (h.frozen ? '氷 ' : '救出 ') + Math.round((h.rescue || 0) * 100) + '%', 'buff'); }
+      if ((h.cageFx = (h.cageFx || 0) - dt) <= 0) { h.cageFx = 0.3; const col = h.frozen ? 0xa8dcff : (h.trapped < 3 ? 0xff3040 : 0xb46aff);
+        this.world.fx.pillar({ x: h.pos.x, z: h.pos.z }, col, 6.5, 1.5, 0.35);
+        this.world.fx.ring(h.pos, col, 1.5, 1.9, 0.35);
+        this.world.fx.rise(h.pos, col, 4, 0.9, 0.7);
+        this.floatText(h, (h.frozen ? '氷 ' : '救出 ') + Math.round((h.rescue || 0) * 100) + '% あと' + Math.ceil(h.trapped) + '秒', h.trapped < 3 && !h.frozen ? 'hurt' : 'buff'); }
       if (h.trapped <= 0 && h.rescue < 1 && h.frozen) { h.rescue = 0; h.frozen = false; this.floatText(h, '氷がとけた', 'buff'); }
       else if (h.trapped <= 0 && h.rescue < 1) { h.rescue = 0; this.banner(h.def.name + 'は光に焼かれた！', 'warn');
         const keep = h.invuln; h.invuln = 0; this.damage(h, this.boss ? this.boss.atk * 1.5 : 300, this.boss, { knock: 8, from: this.boss ? this.boss.pos : h.pos }); h.invuln = Math.max(h.invuln, keep); }
@@ -14548,7 +14553,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '879d43259a', BUILD_AT = 1798512404355; // filled in by build.mjs
+const BUILD = '039740cc38', BUILD_AT = 1798512666789; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;

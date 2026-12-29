@@ -149,7 +149,7 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     a.anim.play('pray'); g.banner(v.def.name + 'が紫の檻に捕まった！\n連打で救出！', 'warn'); g.sfx('roar');
     v.trapped = 9; v.rescue = 0; v.cancelAction(); v.vx = v.vz = 0;
     g.world.fx.pillar({ x: v.pos.x, z: v.pos.z }, 0xb46aff, 7, 1.6, 0.9);
-    g.world.fx.ring(v.pos, 0xffc83a, 0.5, 2.2, 0.7); g.shake(0.35);
+    g.world.fx.ring(v.pos, 0xb46aff, 0.5, 3.2, 0.8); g.world.fx.burst(v.pos.clone().setY(1.6), 0xb46aff, 36, 7, 4, 0.9, true); g.floatText(v, '捕まった！連打！', 'hurt'); g.shake(0.5);
     a.act(null, 1.2, []);
   }
   if (p === 'checker') { // the ground lights up like a board, then the other colour: keep moving to the dark squares
