@@ -52,7 +52,7 @@
 |---|---|
 | キャラの体力、攻撃、技の名前と説明 | `04_models.js` の `HEROES`。技の動きは `06_actors.js` の `HeroKit` |
 | おばけとボスの強さ | `04_models.js` の `ENEMIES`、`BOSSES`、`BOSS_ORDER`。ガンテツ、ヒサメ、アケボノは `04b_bosses2.js` |
-| ボスの攻撃 | `06_actors.js` の `BossAI`。ガンテツ、ヒサメ、アケボノの専用技は `04b_bosses2.js` の `newBossPattern`、アケボノの第2形態は同じファイルの `akeboForm2` |
+| ボスの攻撃 | `06_actors.js` の `BossAI`。ガンテツ、ヒサメ、アケボノの専用技は `04b_bosses2.js` の `newBossPattern`、アケボノの第2形態は同じファイルの `akeboForm2`。`a.act` の秒数より後の予定は動かないので、後で起きることは `g.later` で書く。しばらく続く効果を足したら `Game.clear` でも消す |
 | おばけの出る順と数 | `07_game.js` の `WAVES` |
 | むずかしさ | `07_game.js` の `DIFFS`。推奨レベルの足し算、鬼が開く条件、クリア印は `08_ui.js` の `recInfo`、`oniUnlocked`、`clearMark` |
 | 必殺技（奥義）のたまる速さ | `07_game.js` の `GAUGE` |
