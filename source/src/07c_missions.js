@@ -90,14 +90,21 @@ class Mission {
   projHit(p) { if (p.team === 0) return false; for (const o of this.objs()) if (dist2(o.pos, p.pos) < (o.radius + p.radius) ** 2) { this.hitObj(o, p.owner.atk * p.mult, p.owner); return true; } return false; }
   // ---- what an AI ally should do instead of fighting, if anything ----
   aiGoal(h, foes) {
-    const near = foes.filter(f => dist(f.pos, h.pos) < 4.5).length;
+    // counted and picked in place: this runs for every ally every frame, so no new arrays (lighter on phones)
+    let near = 0; for (const f of foes) if (dist(f.pos, h.pos) < 4.5) near++;
     if (this.id === 'akari') {
       if (near >= 2) return null;
-      const unlit = this.lamps.filter(l => !l.lit); if (!unlit.length) return null;
-      const order = this.g.heroes.filter(x => x.ai && x.active); const i = order.indexOf(h); if (i < 0) return null;
+      let i = -1, aiCount = 0;
+      for (const x of this.g.heroes) { if (x === h) { if (x.ai && x.active) i = aiCount; break; } if (x.ai && x.active) aiCount++; }
+      if (i < 0) return null;
       if (i === 0 && foes.length > 3) return null; // one ally keeps the ghosts busy when there are many
-      const pick = unlit.slice().sort((a, b) => dist(a.pos, h.pos) - dist(b.pos, h.pos))[Math.min(unlit.length - 1, i % 2)];
-      return pick.pos;
+      // nearest unlit lantern, and the second nearest for every other ally (same picks as sorting them)
+      let best = null, bestD = 1e9, second = null, secondD = 1e9;
+      for (const l of this.lamps) { if (l.lit) continue; const d = dist(l.pos, h.pos);
+        if (d < bestD) { second = best; secondD = bestD; best = l; bestD = d; }
+        else if (d < secondD) { second = l; secondD = d; } }
+      if (!best) return null;
+      return (i % 2 && second ? second : best).pos;
     }
     if (this.id === 'maigo') { const d = dist(this.obj.pos, h.pos); if (d > 4 || (!near && d > 2.2)) return this.obj.pos; return null; }
     if (this.id === 'toro') { const d = dist(this.obj.pos, h.pos); if ((d > 6 && near === 0) || d > 11) return this.obj.pos; return null; }
@@ -105,13 +112,21 @@ class Mission {
   }
   // ---- where the arrow at the screen edge points when the goal is out of sight ----
   focus() {
-    if (this.id === 'akari') { const p = this.g.player, dark = this.lamps.filter(l => !l.lit); if (!dark.length || !p) return null; return dark.reduce((b, l) => dist(l.pos, p.pos) < dist(b.pos, p.pos) ? l : b).pos; }
+    if (this.id === 'akari') { const p = this.g.player; if (!p) return null;
+      let best = null, bestD = 1e9; // nearest dark lantern, found in place (called every frame)
+      for (const l of this.lamps) { if (l.lit) continue; const d = dist(l.pos, p.pos); if (d < bestD) { best = l; bestD = d; } }
+      return best ? best.pos : null; }
     return this.obj && this.obj.active ? this.obj.pos : null;
   }
   // ---- who an AI ally should hit first, if anyone ----
   aiTarget(h, foes) {
-    if (this.id === 'akari') { const y = foes.filter(f => f.kind === 'yabure' && f.target && f.target.isObj && !f.target.idle); if (y.length) return y.reduce((b, f) => dist(f.pos, h.pos) < dist(b.pos, h.pos) ? f : b); }
-    if (this.id !== 'akari' && this.obj && this.obj.active) { const r = foes.filter(f => f.target === this.obj && dist(f.pos, this.obj.pos) < 6); if (r.length && dist(h.pos, this.obj.pos) < 12) return r.reduce((b, f) => dist(f.pos, h.pos) < dist(b.pos, h.pos) ? f : b); }
+    // nearest matching foe, found in place: no new arrays for every ally every frame
+    if (this.id === 'akari') { let best = null, bestD = 1e9;
+      for (const f of foes) if (f.kind === 'yabure' && f.target && f.target.isObj && !f.target.idle) { const d = dist(f.pos, h.pos); if (d < bestD) { best = f; bestD = d; } }
+      if (best) return best; }
+    if (this.id !== 'akari' && this.obj && this.obj.active && dist(h.pos, this.obj.pos) < 12) { let best = null, bestD = 1e9;
+      for (const f of foes) if (f.target === this.obj && dist(f.pos, this.obj.pos) < 6) { const d = dist(f.pos, h.pos); if (d < bestD) { best = f; bestD = d; } }
+      if (best) return best; }
     return null;
   }
   // ---- the bar under the timer ----
