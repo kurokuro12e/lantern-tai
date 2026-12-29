@@ -417,6 +417,7 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 .clr i.on.oni{color:#e8b0ff;border-color:#9a4ac2;background:rgba(154,74,194,.22)}.seg button:disabled{opacity:.45}
 .clr i b{font-size:14px;margin-left:2px}.mv .clr{justify-content:flex-start;display:inline-flex}
 .clr i{white-space:nowrap}.bcard .clr{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap;margin:0 2px}.mv .clr{flex-wrap:wrap}
+.selrow{display:flex;gap:8px}.selrow .bossbtn{flex:1.25 1 0;min-width:0}.selrow .seg{flex:1 1 0;min-width:0}.selrow .seg button{padding:0 4px;font-size:12.5px;min-width:0}
 
 </style>
 </head>
@@ -12714,7 +12715,7 @@ Object.assign(HeroKit, {
 
 // ---------- hero AI (allies, and autopilot) ----------
 class HeroAI {
-  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; }
+  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; this.foes = []; }
   forceTarget() {}
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
@@ -12747,8 +12748,9 @@ class HeroAI {
       else if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
       return;
     }
-    const foes = g.actors.filter(o => o.team !== 0 && o.active);
-    const boss = foes.find(o => o.def.boss);
+    const foes = this.foes; foes.length = 0; // reuse the list: no new array for every ally every frame
+    let boss = null;
+    for (const o of g.actors) if (o.team !== 0 && o.active) { foes.push(o); if (!boss && o.def.boss) boss = o; }
     if (g.gatherSpot && dist(g.gatherSpot, a.pos) > 2.4) { this.moveTo(g.gatherSpot, 0.9); return; }
     if (g.breakOrb && g.breakOrb.alive) { const o = g.breakOrb;
       if (dist(o.pos, a.pos) > (a.def.rangeAI || 2.2)) this.moveTo(o.pos, 0.9);
@@ -14338,7 +14340,7 @@ class Online {
     $('onHostOnly').classList.remove('hide');
     const shownDiff = this.role === 'guest' ? ((this.want && this.want.diff) || (other && other.presence.diff) || 'normal') : this.diff;
     $('onDiff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === shownDiff);
-      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } });
+      if (b.dataset.d === 'oni') { const un = this.app.ui.oniUnlocked(shownMi ? 'm:' + shownMi : shownBoss); b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼'; } });
     const prop = this.proposal();
     $('onAdopt').classList.toggle('hide', !prop);
     const myBuild = this.buildNo(), otherBuild = other && other.presence.build;
@@ -14546,7 +14548,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '1b016a93d3', BUILD_AT = 1798470856572; // filled in by build.mjs
+const BUILD = '69ffd722d3', BUILD_AT = 1798507471089; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15062,7 +15064,7 @@ class UI {
   markDiff(d) { const A = this.app, k = A.mission ? 'm:' + A.mission : A.boss, un = this.oniUnlocked(k);
     if (d === 'oni' && !un) { A.diff = 'hard'; d = 'hard'; }
     $('diff').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.d === d);
-      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼（未解放）'; } }); }
+      if (b.dataset.d === 'oni') { b.disabled = !un; b.textContent = un ? '鬼むずかしい' : '鬼'; } }); }
   show(screen) {
     for (const id of ['title', 'select', 'hud', 'ctl']) $(id).classList.add('hide');
     for (const id of ['pause', 'result']) $(id).classList.add('hide');

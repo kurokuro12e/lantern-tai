@@ -517,7 +517,7 @@ Object.assign(HeroKit, {
 
 // ---------- hero AI (allies, and autopilot) ----------
 class HeroAI {
-  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; }
+  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; this.foes = []; }
   forceTarget() {}
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
@@ -550,8 +550,9 @@ class HeroAI {
       else if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
       return;
     }
-    const foes = g.actors.filter(o => o.team !== 0 && o.active);
-    const boss = foes.find(o => o.def.boss);
+    const foes = this.foes; foes.length = 0; // reuse the list: no new array for every ally every frame
+    let boss = null;
+    for (const o of g.actors) if (o.team !== 0 && o.active) { foes.push(o); if (!boss && o.def.boss) boss = o; }
     if (g.gatherSpot && dist(g.gatherSpot, a.pos) > 2.4) { this.moveTo(g.gatherSpot, 0.9); return; }
     if (g.breakOrb && g.breakOrb.alive) { const o = g.breakOrb;
       if (dist(o.pos, a.pos) > (a.def.rangeAI || 2.2)) this.moveTo(o.pos, 0.9);
