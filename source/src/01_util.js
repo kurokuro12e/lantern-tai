@@ -19,4 +19,8 @@ const pick = arr => arr[Math.floor(rnd() * arr.length)];
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
-function hexToRGB(hex) { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
+// particle bursts emit many particles of one colour: remember each colour's
+// conversion instead of making a new Color and array for every particle.
+// Callers only read the result, so sharing the same array is safe.
+const _hexRGB = new Map();
+function hexToRGB(hex) { let rgb = _hexRGB.get(hex); if (!rgb) { if (_hexRGB.size > 512) _hexRGB.clear(); const c = new THREE.Color(hex); rgb = [c.r, c.g, c.b]; _hexRGB.set(hex, rgb); } return rgb; }

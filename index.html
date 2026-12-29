@@ -8971,7 +8971,11 @@ const pick = arr => arr[Math.floor(rnd() * arr.length)];
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 
-function hexToRGB(hex) { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
+// particle bursts emit many particles of one colour: remember each colour's
+// conversion instead of making a new Color and array for every particle.
+// Callers only read the result, so sharing the same array is safe.
+const _hexRGB = new Map();
+function hexToRGB(hex) { let rgb = _hexRGB.get(hex); if (!rgb) { if (_hexRGB.size > 512) _hexRGB.clear(); const c = new THREE.Color(hex); rgb = [c.r, c.g, c.b]; _hexRGB.set(hex, rgb); } return rgb; }
 
 // ===== audio: everything synthesized, original =====
 const Sound = (() => {
@@ -14577,7 +14581,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '2b74eba7ad', BUILD_AT = 1798521026927; // filled in by build.mjs
+const BUILD = 'e0f1c18ad8', BUILD_AT = 1798530592918; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;

@@ -44,5 +44,14 @@ ok('spinning prop collected once', ghost.spinProps.length === 1 && ghost.spinPro
 const ry = ghost.spinProps[0].rotation.y; ghost.syncModel();
 ok('spinning prop still turns', Math.abs(ghost.spinProps[0].rotation.y - ry - 0.1) < 1e-9);
 ok('heroes without spinning props walk an empty list', app.game.heroes.every(h => Array.isArray(h.spinProps)));
+// particle colours are converted once and remembered: emitting the same colour
+// again (and a different one in between) still gives the exact same base colour
+const want = new THREE_REAL.Color(0xffc83a), slots = [];
+for (const hex of [0xffc83a, 0x123456, 0xffc83a]) { slots.push(pool.i); pool.emit(0, 1, 0, 0, 0, 0, hex, 1); }
+const [s1, s2, s3] = slots, near = (a, b) => Math.abs(a - b) < 1e-6;
+ok('remembered colour is exact', near(pool.base[s1 * 3], want.r) && near(pool.base[s1 * 3 + 1], want.g) && near(pool.base[s1 * 3 + 2], want.b));
+ok('same colour again is identical', pool.base[s3 * 3] === pool.base[s1 * 3] && pool.base[s3 * 3 + 2] === pool.base[s1 * 3 + 2]);
+ok('different colour in between differs', pool.base[s2 * 3] !== pool.base[s1 * 3]);
+pool.update(10);
 console.log(fails ? 'FX FAIL ' + fails : 'FX OK');
 process.exit(fails ? 1 : 0);
