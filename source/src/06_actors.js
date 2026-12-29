@@ -98,15 +98,17 @@ class Actor {
     // no damage while a special move plays out
     if (this.specialGuard) { if (this.lock > 0 && this.state === 'special') this.invuln = Math.max(this.invuln, 0.1); else this.specialGuard = false; }
     // movement (holding dash runs faster when not attacking); running uses stamina, which comes back when not running
-    const wantRun = this.isHero && inp.dash && this.lock <= 0 && Math.hypot(inp.mx, inp.mz) > 0.3;
+    // the input length is worked out once here and reused for the dash check and
+    // for normalising diagonal movement below (it used to be computed 3 times)
+    let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz);
+    const wantRun = this.isHero && inp.dash && this.lock <= 0 && ml > 0.3;
     const dashing = wantRun && !this.tired && this.stamina > 0;
     if (this.isHero) {
       if (dashing) { this.stamina = Math.max(0, this.stamina - STAMINA.drain * dt); this.restT = STAMINA.delay; if (this.stamina <= 0) { this.tired = true; if (this.isPlayer) g.floatText(this, 'へとへと', 'miss'); } }
       else { if (this.restT > 0) this.restT -= dt; else this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.regen * (this.tired ? 0.8 : 1) * dt); if (this.tired && this.stamina >= STAMINA.ready) this.tired = false; }
     }
     const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
-    if (dashing && Math.hypot(inp.mx, inp.mz) > 0.3 && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); }
-    let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz);
+    if (dashing && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); } // dashing already means ml > 0.3
     if (ml > 1) { mx /= ml; mz /= ml; }
     const mm = this.lock > 0 ? this.moveMul : 1;
     if (this.lock <= 0 || this.moveMul > 0) {

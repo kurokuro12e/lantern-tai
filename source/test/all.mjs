@@ -17,7 +17,7 @@ const TESTS = {
   dom3: { say: '2人で遊ぶ（公開用のページ）', retry: 1, ok: t => /guest result true/.test(t) && /rematch: guest mode mirror/.test(t) && /errors host \[\] guest \[\]/.test(t) },
   friends: { say: 'フレンド', retry: 1, ok: t => /closed game offline: offline/.test(t) && /errors A \[\] B \[\]/.test(t) },
   models: { say: 'キャラの形', ok: t => /nan 0/.test(t) && !/nan [1-9]/.test(t) },
-  stamina: { say: 'スタミナ', ok: t => /"tired":true/.test(t) && /"afterRevive":\[100,false\]/.test(t) },
+  stamina: { say: 'スタミナ', ok: t => /"tired":true/.test(t) && /"afterRevive":\[100,false\]/.test(t) && /"diagEqual":true/.test(t) && /"smallInputRuns":false/.test(t) },
   gauge: { say: '必殺技のたまる速さ', ok: t => /fills\/hero\/min/.test(t) },
   sim: { say: '8人それぞれで1戦', ok: t => (t.match(/│ true +│/g) || []).length >= 14 && !/timeout/.test(t) }, // 16 fights
   mission: { say: 'ミッション', ok: t => { const w = wins(t, /wins (\d+)\/3/g); return w.length === 3 && w.every(n => n >= 1) && !/ERR /.test(t); } },

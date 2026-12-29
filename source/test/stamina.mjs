@@ -14,6 +14,15 @@ let f = 0; while (p.stamina < 100 && f < 10 * 60) { g.step(1 / 60); f++; } out.f
 p.input.mx = 1; p.input.dash = true; for (let i = 0; i < 30; i++) g.step(1 / 60); out.runSpeed = Math.hypot(p.vx, p.vz).toFixed(2);
 // revive refills
 p.stamina = 0; p.tired = true; g.kill(p, null); g.reviveHero(p, 0.5, null); out.afterRevive = [p.stamina, p.tired];
+// diagonal dashing is normalised to the same speed as straight dashing, and a
+// small tilt (below the run threshold) does not drain stamina
+p.pos.set(-10, 0, -10); p.vx = p.vz = 0; p.stamina = 100; p.tired = false; p.lock = 0;
+for (let i = 0; i < 60; i++) { p.input.mx = 1; p.input.mz = 1; p.input.dash = true; g.step(1 / 60); }
+out.diagSpeed = Math.hypot(p.vx, p.vz).toFixed(2);
+out.diagEqual = Math.abs(p.vx - p.vz) < 0.3 && Math.abs(Math.hypot(p.vx, p.vz) - p.def.spd * 1.6) < 0.6;
+p.stamina = 50; p.restT = 0;
+for (let i = 0; i < 60; i++) { p.input.mx = 0.2; p.input.mz = 0; p.input.dash = true; g.step(1 / 60); }
+out.smallInputRuns = p.stamina < 50;
 // the friend's hero runs through remote input, and the mirror sees its stamina
 const m = new MirrorGame({}); let now = 0;
 for (let i = 0; i < 120; i++) { g.applyRemoteInput({ mx: 1, mz: 0, a: 0, d: 1, s: 0, p: 0, r: 0, w: 0, v: 0 }); g.step(1 / 60); now += 16; if (i % 5 === 0) m.apply(JSON.parse(JSON.stringify(g.snapshot(1))), now); }
