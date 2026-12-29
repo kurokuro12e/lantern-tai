@@ -418,6 +418,7 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 .clr i b{font-size:14px;margin-left:2px}.mv .clr{justify-content:flex-start;display:inline-flex}
 .clr i{white-space:nowrap}.bcard .clr{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap;margin:0 2px}.mv .clr{flex-wrap:wrap}
 .selrow{display:flex;gap:8px}.selrow .bossbtn{flex:1.25 1 0;min-width:0}.selrow .seg{flex:1 1 0;min-width:0}.selrow .seg button{padding:0 4px;font-size:12.5px;min-width:0}
+@media (orientation:portrait){.selrow{flex-direction:column;gap:6px}.selrow .bossbtn{flex:none;min-height:44px}.selrow .seg{flex:none}.selrow .seg button{min-height:36px;font-size:13px}.cards .card{height:clamp(58px,9vh,84px)}}
 
 </style>
 </head>
@@ -12715,7 +12716,7 @@ Object.assign(HeroKit, {
 
 // ---------- hero AI (allies, and autopilot) ----------
 class HeroAI {
-  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; this.foes = []; }
+  constructor(a) { this.a = a; this.t = 0; this.wander = rnd() * TAU; this.dodgeT = 0; this.decide = 0; this.skill = 0.72; this.goal = null; this.mode = 'fight'; }
   forceTarget() {}
   think(dt) {
     const a = this.a, g = a.game, inp = a.input;
@@ -12748,9 +12749,8 @@ class HeroAI {
       else if (a.cd.roll <= 0 && (danger.remaining === undefined || danger.remaining < 0.45) && rnd() < 0.08) inp.roll = true;
       return;
     }
-    const foes = this.foes; foes.length = 0; // reuse the list: no new array for every ally every frame
-    let boss = null;
-    for (const o of g.actors) if (o.team !== 0 && o.active) { foes.push(o); if (!boss && o.def.boss) boss = o; }
+    const foes = g.actors.filter(o => o.team !== 0 && o.active);
+    const boss = foes.find(o => o.def.boss);
     if (g.gatherSpot && dist(g.gatherSpot, a.pos) > 2.4) { this.moveTo(g.gatherSpot, 0.9); return; }
     if (g.breakOrb && g.breakOrb.alive) { const o = g.breakOrb;
       if (dist(o.pos, a.pos) > (a.def.rangeAI || 2.2)) this.moveTo(o.pos, 0.9);
@@ -14548,7 +14548,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '69ffd722d3', BUILD_AT = 1798507471089; // filled in by build.mjs
+const BUILD = '879d43259a', BUILD_AT = 1798512404355; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
