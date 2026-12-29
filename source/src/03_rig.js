@@ -619,6 +619,9 @@ const ANIMS = {
 // fixed lists the per-frame pose code walks: made once, not rebuilt for every character every frame
 const LR_SIDES = [['L', 1], ['R', -1]], FLOAT_SIDES = [['L', 1, 0], ['R', -1, 1.7]], IDLE_ARMS = ['armR', 'foreR', 'armL', 'foreL'];
 const SPIN_BONES = ['handR', 'handL', 'head', 'hips']; // props that spin (flames etc.) hang off these
+// collect a model's spinning props once when it is built: per frame, walk only those,
+// not every child of four bones for every character (props never change after build)
+function spinPropsOf(model) { const out = []; for (const k of SPIN_BONES) { const b = model.bones[k]; if (b) for (const c of b.children) if (c.userData.spin) out.push(c); } return out; }
 const ANIM_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail', 'tailTip', 'earL', 'earR', 'toeL', 'toeR'];
 
 function samplePose(anim, t, out, w) {

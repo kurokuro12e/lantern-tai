@@ -9738,6 +9738,9 @@ const ANIMS = {
 // fixed lists the per-frame pose code walks: made once, not rebuilt for every character every frame
 const LR_SIDES = [['L', 1], ['R', -1]], FLOAT_SIDES = [['L', 1, 0], ['R', -1, 1.7]], IDLE_ARMS = ['armR', 'foreR', 'armL', 'foreL'];
 const SPIN_BONES = ['handR', 'handL', 'head', 'hips']; // props that spin (flames etc.) hang off these
+// collect a model's spinning props once when it is built: per frame, walk only those,
+// not every child of four bones for every character (props never change after build)
+function spinPropsOf(model) { const out = []; for (const k of SPIN_BONES) { const b = model.bones[k]; if (b) for (const c of b.children) if (c.userData.spin) out.push(c); } return out; }
 const ANIM_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail', 'tailTip', 'earL', 'earR', 'toeL', 'toeR'];
 
 function samplePose(anim, t, out, w) {
@@ -12214,7 +12217,7 @@ class Actor {
     const isHero = team === 0;
     this.def = isHero ? HEROES[kind] : ENEMIES[kind];
     const mdef = isHero ? heroModelDef(kind, game.gear && game.gear[kind]) : MODELS[kind];
-    this.model = buildModel(mdef);
+    this.model = buildModel(mdef); this.spinProps = spinPropsOf(this.model);
     this.anim = new Animator(this.model, mdef.style);
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
     const diff = game.diff;
@@ -12360,7 +12363,7 @@ class Actor {
     else if (this.enraged) e.setRGB(0.18 + 0.06 * Math.sin(this.game.time * 5), 0.0, 0.12);
     else e.setRGB(0, 0, 0);
     // spin flame props
-    for (const k of SPIN_BONES) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
+    for (const c of this.spinProps) c.rotation.y += 0.1;
   }
   dispose() {
     const s = this.game.world.scene;
@@ -14574,7 +14577,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '1ea41d91a5', BUILD_AT = 1798516372148; // filled in by build.mjs
+const BUILD = '2b74eba7ad', BUILD_AT = 1798521026927; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15531,7 +15534,7 @@ class Preview {
   show(k, ids) {
     if (this.model) { this.scene.remove(this.model.group); if (!this.model.mesh.geometry.userData.shared) this.model.mesh.geometry.dispose(); }
     const def = HEROES[k] ? heroModelDef(k, ids) : MODELS[k]; if (!def) return;
-    this.kind = k; this.model = buildModel(def); this.anim = new Animator(this.model, def.style);
+    this.kind = k; this.model = buildModel(def); this.spinProps = spinPropsOf(this.model); this.anim = new Animator(this.model, def.style);
     if (HEROES[k]) { this.anim.setLoop('wave'); this.anim.play('victory'); } else { this.anim.setLoop('windup'); this.anim.play('roar'); }
     this.scene.add(this.model.group);
     const H = this.model.height || 1.6;
@@ -15562,7 +15565,7 @@ class Preview {
     this.t += dt;
     this.anim.update(dt, 0);
     if (!HEROES[this.kind] && this.anim.loopName && this.t % 6 > 3.5) this.anim.setLoop(null); else if (!HEROES[this.kind] && !this.anim.loopName && this.t % 6 < 0.1) { this.anim.setLoop('windup'); }
-    for (const k of SPIN_BONES) for (const c of this.model.bones[k].children) if (c.userData.spin) c.rotation.y += dt * 3;
+    for (const c of this.spinProps || []) c.rotation.y += dt * 3;
     this.model.group.rotation.y = HEROES[this.kind] ? Math.sin(this.t * 0.55) * 0.5 : this.t * 0.8; // heroes sway and keep their face to you
     // fit the whole figure: its height vertically, its width (arms, props) horizontally
     const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));

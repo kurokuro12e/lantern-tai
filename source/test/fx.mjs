@@ -37,5 +37,12 @@ for (let i = 0; i < pool.n + 50; i++) pool.emit(0, 1, 0, 0, 1, 0, 0xffffff, 1);
 ok('reuse keeps the count at the pool size', pool.alive === pool.n, 'alive=' + pool.alive + ' n=' + pool.n);
 pool.update(10);
 ok('all reused particles finish', pool.alive === 0, 'alive=' + pool.alive);
+// spinning props are collected once at build: a flame-handed ghost keeps exactly its
+// spinning prop, and syncing the model still turns it (no per-frame bone scan)
+const ghost = app.game.spawnEnemy('hitotsume', 0, 0);
+ok('spinning prop collected once', ghost.spinProps.length === 1 && ghost.spinProps[0].userData.spin, 'n=' + ghost.spinProps.length);
+const ry = ghost.spinProps[0].rotation.y; ghost.syncModel();
+ok('spinning prop still turns', Math.abs(ghost.spinProps[0].rotation.y - ry - 0.1) < 1e-9);
+ok('heroes without spinning props walk an empty list', app.game.heroes.every(h => Array.isArray(h.spinProps)));
 console.log(fails ? 'FX FAIL ' + fails : 'FX OK');
 process.exit(fails ? 1 : 0);

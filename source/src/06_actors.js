@@ -10,7 +10,7 @@ class Actor {
     const isHero = team === 0;
     this.def = isHero ? HEROES[kind] : ENEMIES[kind];
     const mdef = isHero ? heroModelDef(kind, game.gear && game.gear[kind]) : MODELS[kind];
-    this.model = buildModel(mdef);
+    this.model = buildModel(mdef); this.spinProps = spinPropsOf(this.model);
     this.anim = new Animator(this.model, mdef.style);
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
     const diff = game.diff;
@@ -156,7 +156,7 @@ class Actor {
     else if (this.enraged) e.setRGB(0.18 + 0.06 * Math.sin(this.game.time * 5), 0.0, 0.12);
     else e.setRGB(0, 0, 0);
     // spin flame props
-    for (const k of SPIN_BONES) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
+    for (const c of this.spinProps) c.rotation.y += 0.1;
   }
   dispose() {
     const s = this.game.world.scene;
