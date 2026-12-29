@@ -257,7 +257,7 @@ class World {
 // ---------- effects ----------
 class ParticlePool {
   constructor(scene, n, size, additive = true) {
-    this.n = n; this.i = 0;
+    this.n = n; this.i = 0; this.alive = 0; // how many particles are showing: none, no work and no re-upload
     this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 3);
     this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n); this.base = new Float32Array(n * 3); this.grav = new Float32Array(n);
     for (let k = 0; k < n; k++) this.pos[k * 3 + 1] = -100;
@@ -269,6 +269,7 @@ class ParticlePool {
   }
   emit(x, y, z, vx, vy, vz, color, life, grav = 0) {
     const k = this.i; this.i = (this.i + 1) % this.n;
+    if (this.life[k] <= 0) this.alive++; // reusing a showing particle keeps the count
     this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z;
     this.vel[k * 3] = vx; this.vel[k * 3 + 1] = vy; this.vel[k * 3 + 2] = vz;
     const c = typeof color === 'number' ? hexToRGB(color) : color;
@@ -276,6 +277,7 @@ class ParticlePool {
     this.life[k] = life; this.max[k] = life; this.grav[k] = grav;
   }
   update(dt) {
+    if (!this.alive) return; // nothing showing: skip the scan and the re-upload to the graphics side
     for (let k = 0; k < this.n; k++) {
       if (this.life[k] <= 0) continue;
       this.life[k] -= dt;
@@ -283,7 +285,7 @@ class ParticlePool {
       this.vel[k * 3 + 1] -= this.grav[k] * dt;
       this.pos[k * 3] += this.vel[k * 3] * dt; this.pos[k * 3 + 1] += this.vel[k * 3 + 1] * dt; this.pos[k * 3 + 2] += this.vel[k * 3 + 2] * dt;
       this.col[k * 3] = this.base[k * 3] * f; this.col[k * 3 + 1] = this.base[k * 3 + 1] * f; this.col[k * 3 + 2] = this.base[k * 3 + 2] * f;
-      if (this.life[k] <= 0) this.pos[k * 3 + 1] = -100;
+      if (this.life[k] <= 0) { this.pos[k * 3 + 1] = -100; this.alive--; }
     }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true;
   }
