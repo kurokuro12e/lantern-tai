@@ -85,9 +85,15 @@ class Mission {
     if (o.hp <= 0) { o.active = false; this.fail(this.id === 'toro' ? '大灯籠がこわされた…' : '迷子がやられてしまった…'); }
     else if (o.hp < o.maxHp * 0.35 && !this.warned) { this.warned = true; this.g.banner(this.id === 'toro' ? '大灯籠があぶない！' : '迷子があぶない！', 'warn'); }
   }
-  objs() { return this.id === 'akari' ? this.lamps.filter(l => l.lit) : this.obj && this.obj.active ? [this.obj] : []; }
-  teleHit(tl, a, mult) { if (a.team === 0) return; for (const o of this.objs()) if (tl.contains(o)) this.hitObj(o, a.atk * mult, a); }
-  projHit(p) { if (p.team === 0) return false; for (const o of this.objs()) if (dist2(o.pos, p.pos) < (o.radius + p.radius) ** 2) { this.hitObj(o, p.owner.atk * p.mult, p.owner); return true; } return false; }
+  // projHit is asked for every enemy projectile every frame, so walk the
+  // targets in place instead of building a list each time (lighter on phones;
+  // which lantern or objective gets hit, and how often, is unchanged)
+  teleHit(tl, a, mult) { if (a.team === 0) return;
+    if (this.id === 'akari') { for (const o of this.lamps) if (o.lit && tl.contains(o)) this.hitObj(o, a.atk * mult, a); }
+    else if (this.obj && this.obj.active && tl.contains(this.obj)) this.hitObj(this.obj, a.atk * mult, a); }
+  projHit(p) { if (p.team === 0) return false;
+    if (this.id === 'akari') { for (const o of this.lamps) if (o.lit && dist2(o.pos, p.pos) < (o.radius + p.radius) ** 2) { this.hitObj(o, p.owner.atk * p.mult, p.owner); return true; } return false; }
+    const o = this.obj; if (o && o.active && dist2(o.pos, p.pos) < (o.radius + p.radius) ** 2) { this.hitObj(o, p.owner.atk * p.mult, p.owner); return true; } return false; }
   // ---- what an AI ally should do instead of fighting, if anything ----
   aiGoal(h, foes) {
     // counted and picked in place: this runs for every ally every frame, so no new arrays (lighter on phones)

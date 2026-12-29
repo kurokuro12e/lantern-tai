@@ -20,6 +20,29 @@ import { Game, seedRandom } from './core.mjs';
   if (!l1.haunted || l1.prog !== 0) { console.log('FAIL haunted lantern', l1.haunted, l1.prog); process.exit(1); }
   console.log('ok lantern counting (bar, together, haunted)');
 }
+// mission targets are walked in place for projectile/telegraph hits (no
+// per-frame list): only lit lanterns and a live objective can be hit, a
+// lantern still takes two puffs, and heroes' own shots never count
+{
+  seedRandom(11);
+  const g = new Game(); g.start({ leader: 'akari', party: ['akari', 'iwao', 'mint', 'sora'] }, 'normal', { mission: 'akari' });
+  const m = g.mission, foe = { team: 1, atk: 10 };
+  const shot = (o, team = 1) => ({ team, pos: { x: o.pos.x, z: o.pos.z }, radius: 0.3, owner: foe, mult: 1 });
+  m.lamps[2].lit = true; m.lamps[2].fl = 2; m.lamps[3].lit = true; m.lamps[3].fl = 2;
+  if (m.projHit(shot(m.lamps[0]))) { console.log('FAIL unlit lantern hit'); process.exit(1); }
+  if (m.projHit(shot(m.lamps[2], 0)) || m.lamps[2].fl !== 2) { console.log('FAIL hero shot hit lantern'); process.exit(1); }
+  if (!m.projHit(shot(m.lamps[2])) || !m.lamps[2].lit || m.lamps[2].fl !== 1) { console.log('FAIL first puff', m.lamps[2].lit, m.lamps[2].fl); process.exit(1); }
+  if (!m.projHit(shot(m.lamps[2])) || m.lamps[2].lit) { console.log('FAIL second puff blows out', m.lamps[2].lit); process.exit(1); }
+  m.teleHit({ contains: o => o === m.lamps[3] || o === m.lamps[0] }, foe, 1);
+  if (!m.lamps[3].lit || m.lamps[3].fl !== 1) { console.log('FAIL telegraph hits lit lantern only', m.lamps[3].fl); process.exit(1); }
+  const g2 = new Game(); g2.start({ leader: 'akari', party: ['akari', 'iwao', 'mint', 'sora'] }, 'normal', { mission: 'toro' });
+  const m2 = g2.mission, hp0 = m2.obj.hp;
+  if (m2.projHit(shot(m2.obj, 0)) || m2.obj.hp !== hp0) { console.log('FAIL hero shot hit shrine lantern'); process.exit(1); }
+  if (!m2.projHit(shot(m2.obj)) || m2.obj.hp !== hp0 - 10) { console.log('FAIL shrine lantern hit', m2.obj.hp, hp0); process.exit(1); }
+  m2.obj.active = false;
+  if (m2.projHit(shot(m2.obj)) || m2.obj.hp !== hp0 - 10) { console.log('FAIL broken shrine lantern hit again'); process.exit(1); }
+  console.log('ok mission target hits (lit only, two puffs, live objective)');
+}
 const IDS = (process.env.M || 'toro,akari,maigo').split(','), RUNS = +(process.env.RUNS || 3);
 const REC = { toro: 3, akari: 6, maigo: 9 };
 for (const id of IDS) {
