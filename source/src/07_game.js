@@ -163,10 +163,12 @@ class Game {
   }
 
   // ---------- combat ----------
-  foesOf(a) { return this.actors.filter(o => o.team !== a.team && o.active); }
+  // melee/aoe walk this.actors in place instead of building a foes list with
+  // filter() on every swing (lighter on phones; who gets hit is unchanged)
   melee(a, range, arc, mult, o = {}) {
     let n = 0;
-    for (const t of this.foesOf(a)) {
+    for (const t of this.actors) {
+      if (t.team === a.team || !t.active) continue;
       if (o.hitSet && o.hitSet.has(t)) continue;
       const d = dist(a.pos, t.pos) - t.radius;
       if (d > range) continue;
@@ -178,9 +180,11 @@ class Game {
   }
   aoe(a, c, r, mult, o = {}) {
     let n = 0;
-    for (const t of this.foesOf(a)) {
+    const oo = Object.assign({ from: c }, o); // one options object for every target, not one per hit
+    for (const t of this.actors) {
+      if (t.team === a.team || !t.active) continue;
       if (dist(c, t.pos) - t.radius > r) continue;
-      this.damage(t, a.atk * mult, a, Object.assign({ from: c }, o)); n++;
+      this.damage(t, a.atk * mult, a, oo); n++;
     }
     return n;
   }

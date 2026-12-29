@@ -396,8 +396,10 @@ Object.assign(HeroKit, {
       a.gauge = 0; a.game.onSpecial(a);
       a.invuln = 2.0; const ev = [];
       for (let k = 0; k < 9; k++) ev.push([0.1 + k * 0.19, () => {
-        const foes = a.game.foesOf(a).filter(f => dist(f.pos, a.pos) < 14);
-        const t = foes.length ? foes[k % foes.length] : null;
+        // count the nearby foes, then pick the k-th one, without building a list each strike
+        let foeN = 0; for (const f of a.game.actors) if (f.team !== a.team && f.active && dist(f.pos, a.pos) < 14) foeN++;
+        let t = null;
+        if (foeN) { let want = k % foeN; for (const f of a.game.actors) if (f.team !== a.team && f.active && dist(f.pos, a.pos) < 14 && want-- === 0) { t = f; break; } }
         if (t) { const ang = rnd() * TAU; a.pos.x = t.pos.x + Math.sin(ang) * (t.radius + 0.8); a.pos.z = t.pos.z + Math.cos(ang) * (t.radius + 0.8); a.faceTo(t.pos); }
         a.anim.play(k % 2 ? 'slash1' : 'slash2', 1.6);
         a.game.melee(a, 2.6, TAU, 1.7, { knock: 2, stagger: true, noFace: true });
@@ -438,7 +440,7 @@ Object.assign(HeroKit, {
         a.game.melee(a, 1.9, TAU, 1.8, { knock: 9, stun: 1.0, hitSet, heavy: true, noFace: true });
         a.game.world.fx.burst(a.pos.clone().setY(0.6), 0xffc08a, 4, 2, 1, 0.3);
       }]);
-      ev.push([0.36, () => { a.dashing = false; a.vx *= 0.2; a.vz *= 0.2; for (const e of a.game.foesOf(a)) if (dist(e.pos, a.pos) < 10 && e.ai) e.ai.forceTarget(a, 5); a.game.floatText(a, 'ひきつけ！', 'buff'); }]);
+      ev.push([0.36, () => { a.dashing = false; a.vx *= 0.2; a.vz *= 0.2; for (const e of a.game.actors) if (e.team !== a.team && e.active && dist(e.pos, a.pos) < 10 && e.ai) e.ai.forceTarget(a, 5); a.game.floatText(a, 'ひきつけ！', 'buff'); }]);
       a.act('dash', 0.45, ev, { state: 'skill' });
       a.game.sfx('roar');
     },
@@ -481,7 +483,7 @@ Object.assign(HeroKit, {
     special(a) {
       a.gauge = 0; a.game.onSpecial(a);
       a.act('pray', 1.0, [[0.5, () => {
-        for (const e of a.game.foesOf(a)) if (dist(e.pos, a.pos) < 13) {
+        for (const e of a.game.actors) if (e.team !== a.team && e.active && dist(e.pos, a.pos) < 13) {
           if (e.def.boss) { e.breakVal += e.breakMax * 0.45; a.game.damage(e, a.atk * 2, a, { breakMul: 1 }); }
           else { a.game.damage(e, a.atk * 1.5, a, { stun: 4 }); }
           a.game.world.fx.rise(e.pos, 0xffb8e0, 6, 0.8, 1);
