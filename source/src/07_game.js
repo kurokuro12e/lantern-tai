@@ -6,6 +6,7 @@ const WAVES = [
   { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 4, 1.5], ['yabure', 2, 4], ['hitotsume', 3, 6], ['yabure', 2, 10], ['dossun', 1, 12]] },
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
+const wavesFor = boss => boss === 'akebo' ? WAVES.filter(w => w.boss) : WAVES; // the final boss: straight into the boss fight, no waves
 const TIME_LIMIT = 420;
 // how fast the special gauge fills (out of 100): per hit (x the hit's size against the hero's attack), per share of max HP taken or healed, per ghost beaten
 const GAUGE = { hit: 0.36, hurt: 26, heal: 17, kill: 0.7, share: 0.17, swap: 3 }; // Dec 28: about 2x slower than before (hit 0.75, hurt 45, heal 30, kill 1, share 0.3, swap 4)
@@ -74,6 +75,7 @@ class Game {
     for (const t of this.telegraphs) t.remove();
     for (const z of this.zones) this.world.scene.remove(z.mesh);
     this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
+    this.reverseT = 0; this.freezeT = 0; this.freezeBoss = null; this.gatherSpot = null; this.breakOrb = null; // a boss's lasting tricks must not follow you into the next fight
   }
   start(cfg, diffKey = 'normal', opts = {}) {
     this.clear();
@@ -82,8 +84,7 @@ class Game {
     this.levels = opts.levels || {}; this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
-    this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
-    if (this.bossKind === 'akebo') this.waves = this.waves.filter(w => w.boss); // the final boss: straight into the boss fight, no waves
+    this.waves = wavesFor(this.bossKind).map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
     const mdef = MISSIONS[opts.mission];
     this.world.setStage(mdef ? 'town' : BOSSES[this.bossKind].stage);
     if (mdef) { this.mission = new Mission(this, opts.mission); this.timeLimit = mdef.time + 8; this.waves = []; }
@@ -135,15 +136,15 @@ class Game {
     this.state = 'result';
     const t = Math.round(this.clock);
     const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
-    const downs = party.reduce((s, p) => s + p.downs, 0);
+    const downs = party.reduce((s, p) => s + p.downs, 0), hard = this.diffKey === 'hard' || this.diffKey === 'oni'; // 鬼 pays at least what むずかしい does
     let score = 0;
-    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
+    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (hard ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
     let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0, dawn: 0 };
-    if (this.mission) loot = this.mission.loot(win, rank, this.diffKey === 'hard');
+    if (this.mission) loot = this.mission.loot(win, rank, hard);
     else if (win) {
-      const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
+      const bm = BOSSES[this.bossKind] || BOSSES.kurayami;
       loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
       if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
       loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
@@ -154,9 +155,9 @@ class Game {
       for (const k of MAT_ORDER) { const n = loot[k] | 0; if (n > 0 && (this.mission || (k !== 'cloth' && k !== 'fang'))) this.spawnDrop(k, at, Math.min(n, 4)); }
       this.sfx('heal');
     }
-    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
-    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
-    this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (hard ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
+    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (hard ? 1.5 : 1)) : 0;
+    this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, diff: this.diffKey, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound
     this.ui && this.ui.showResult(this.result);
@@ -269,6 +270,7 @@ class Game {
   kill(t, src) {
     if (t.isHero) {
       t.hp = 0; t.downed = true; t.revive = 0; t.stats.downs++; t.cancelAction(); t.stun = 0; t.taunt = 0; t.shield = 0; t.regenT = 0;
+      t.trapped = 0; t.frozen = false; t.rescue = 0; // the ice or cage goes too: allies can revive at once, and nobody burns right after getting up
       t.anim.setLoop(null); t.anim.play('down'); this.sfx('down');
       this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ そばで蘇生ボタンを連打', 'warn');
       if (this.heroes.every(h => !h.active)) this.later(1.2, [[0, () => this.finish(false)]]);
@@ -361,6 +363,8 @@ class Game {
     for (const a of this.actors) a.update(dt);
     this.separate();
     if (this.reverseT > 0) this.reverseT -= dt;
+    if (this.gatherSpot && this.gatherSpot.tl && this.gatherSpot.tl.done) this.gatherSpot = null; // the attack landed or was broken off: allies stop gathering
+    if (this.breakOrb && !this.breakOrb.alive) { this.breakOrb = null; if (this.state === 'play' && this.boss && this.boss.alive) this.banner('太陽を壊した！', 'big'); }
     // white light: moving burns
     if (this.state === 'play' && this.freezeT > 0) {
       this.freezeT -= dt;

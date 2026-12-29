@@ -613,7 +613,7 @@ class UI {
     // HUD parts are looked up once here, not every frame (lighter on phones)
     this.el = {}; for (const id of ['bSp','bSk','bRoll','bSwap','bRev','bDash','stamW','skSec','timeTx','waveTx','bossbar','bossPc','bossHp','bossBk','bossSpWrap','bossSp','objArrow','banner','cutin','hurt','nums','bossIntro']) this.el[id] = $(id); this.el.bossName = document.querySelector('#bossbar .bn');
     this.revShown = null; this.revLabel = ''; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
-    $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
+    $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission'); $('bossSpWrap').style.display = 'none'; // only アケボノ has this bar: it stayed on in a mission played after that fight
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
     this.nums.forEach(n => { n.op = 0; n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
@@ -663,7 +663,7 @@ class UI {
     }
     const left = Math.max(0, (game.mission ? game.mission.def.time : TIME_LIMIT) - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { this.el.timeTx.textContent = ts; this.lastTime = ts; this.el.timeTx.style.color = left < 60 ? '#ff8a7a' : ''; }
-    const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
+    const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : ((game.waves || WAVES)[game.waveIdx] || WAVES[WAVES.length - 1]).title;
     const bn = game.boss ? game.boss.def.name : ''; if (!game.mission && bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; this.el.bossName.textContent = bn; }
     if (wv !== this.lastWave) { this.el.waveTx.textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
@@ -790,7 +790,7 @@ class UI {
       $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功' : 'ミッション失敗') : r.win ? 'おばけ退治 成功' : (r.time >= TIME_LIMIT ? '時間切れ' : '全滅してしまった');
       $('resRank').textContent = r.win ? r.rank : '残念';
       const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
-      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
+      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (wavesFor(r.boss)[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
       $('resBars').innerHTML = r.party.map(p => { const u = ups[p.kind], h = HEROES[p.kind], src = h && this.thumbImg(p.kind) ? this.app.pv.thumb(p.kind) : '';
         return `<div class="bar" style="--c:${h ? h.color : p.color}">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
@@ -806,12 +806,13 @@ class UI {
     if (!already && r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
     if (!already && r.rid) store.set('claimed', [...(Array.isArray(claimed) ? claimed : []), r.rid].slice(-50));
     if (r.win) {
+      // what was really fought and how hard, as the host's result says: in a room neither has to match what this phone has picked for playing alone
+      const df = ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : guest ? ((this.app.online.hostPeer() && this.app.online.hostPeer().presence.diff) || 'normal') : on ? this.app.online.diff : this.app.diff;
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
-      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (this.app.diff === 'hard' ? '+' : this.app.diff === 'oni' ? '++' : '');
+      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (df === 'hard' ? '+' : df === 'oni' ? '++' : '');
       const old = best[k]; const score = s => s ? order.indexOf(s[0]) + (s.length - 1) * 4 : -1;
       if (score(tag) > score(old)) { best[k] = tag; store.set('best', best); this.buildCards(); }
-      const ck = r.mission ? 'm:' + r.mission : (on ? this.app.online.boss : this.app.boss);
-      const df = on && this.app.online.role === 'guest' ? ((this.app.online.hostPeer() && this.app.online.hostPeer().presence.diff) || 'normal') : this.app.diff;
+      const ck = r.mission ? 'm:' + r.mission : r.boss || (on ? this.app.online.boss : this.app.boss);
       if (ck && (BOSSES[ck] || r.mission)) { const cleared = store.get('cleared', {}) || {}; cleared[ck] = cleared[ck] || {};
         if (score(r.rank) > score(cleared[ck][df])) { cleared[ck][df] = r.rank; store.set('cleared', cleared); } }
     }
@@ -823,7 +824,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null };
+  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null, boss: BOSS_ORDER.includes(r.boss) ? r.boss : null, diff: ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear

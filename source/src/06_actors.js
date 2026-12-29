@@ -83,7 +83,9 @@ class Actor {
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
     if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else { const t = g.nearTrapped(this); if (t) g.rescueTap(this, t); else g.reviveTap(this); } } }
     if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
-    if (g.reverseT > 0 && this.isHero && !this.ai) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
+    // reversed controls: turned round for this step only and put back below. One reading of the stick can last several steps
+    // (a slow phone takes two per picture), and turning it round each time made the hero stand still
+    const flip = g.reverseT > 0 && this.isHero && !this.ai; if (flip) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
     for (const k of BUF_KEYS) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
@@ -117,6 +119,7 @@ class Actor {
       this.vx = lerp(this.vx, tx, acc); this.vz = lerp(this.vz, tz, acc);
       if (ml > 0.15 && (this.lock <= 0 || this.state === 'special')) this.facing = angLerp(this.facing, Math.atan2(mx, mz), Math.min(1, dt * 16));
     } else if (!this.dashing) { this.vx *= Math.max(0, 1 - dt * 12); this.vz *= Math.max(0, 1 - dt * 12); }
+    if (flip) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
     this.integrate(dt);
     this.anim.update(dt, Math.hypot(this.vx, this.vz) * (this.def.boss ? 0.8 : 1));
     this.syncModel();

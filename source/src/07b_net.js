@@ -38,7 +38,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mi: this.mission ? this.mission.id : undefined, ms: this.mission ? this.mission.snap() : undefined, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
-      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0) | (a.trapped > 0 ? 512 : 0);
+      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0) | (a.trapped > 0 ? 512 : 0) | (a.form2 ? 1024 : 0) | (a.frozen ? 2048 : 0);
     const row = [a.id, KINDS.indexOf(a.kind), q10(a.pos.x), q10(a.pos.z), Math.round(a.facing * 100), Math.round(a.hp), a.maxHp, fl,
       a.anim.action ? ANIM_NAMES.indexOf(a.anim.aname) : -1, a.anim.seq || 0, a.anim.loopName ? ANIM_NAMES.indexOf(a.anim.loopName) : -1];
     if (a.isHero) row.push(Math.round(a.gauge), Math.round(a.revive * 100));
@@ -75,7 +75,7 @@ class MirrorGame extends Game {
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
     if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
     if (this.mission && s.ms) this.mission.apply(s.ms);
-    this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
+    this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0; this.waves = wavesFor(s.bk);
     // the friend's phone follows the host: battle music from the start, the boss track when the boss is out
     if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music(s.bk === 'akebo' ? 'final' : 'boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
     // what each hero has equipped, so weapons look the same on both phones
@@ -97,7 +97,8 @@ class MirrorGame extends Game {
       a.tx = x / 10; a.tz = z / 10; a.tf = f / 100;
       const prevHp = a.hp; a.hp = hp; a.maxHp = maxHp;
       a.alive = !!(fl & 1); a.downed = !!(fl & 2); a.stun = fl & 4 ? 1 : 0; a.taunt = fl & 8 ? 1 : 0; a.breakStun = fl & 16 ? 1 : 0; a.enraged = !!(fl & 32);
-      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0; a.trapped = fl & 512 ? 1 : 0;
+      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0; a.trapped = fl & 512 ? 1 : 0; a.frozen = !!(fl & 2048);
+      if (fl & 1024 && !a.form2) akeboForm2(a); // also for a friend who came back after the change, or whose phone missed the event
       if (a.isHero) { a.gauge = gauge || 0; a.revive = (rev || 0) / 100; }
       if (a.def.boss) { a.breakVal = (row[11] || 0) / 100; a.spGauge = row[12] || 0; }
       if (sq !== a.lastSeq) { a.lastSeq = sq; if (an >= 0) a.anim.play(ANIM_NAMES[an]); }
@@ -163,12 +164,13 @@ class MirrorGame extends Game {
     if (t === 'n') ui && ui.banner(String(e[2]).slice(0, 60), e[3]);
     if (t === 'c') { const a = [...this.byId.values()].find(x => x.netId === e[2]); if (a && ui) ui.cutIn(a); if (a) fx.ring(a.pos, new THREE.Color(a.def.color).getHex(), 0.5, 4, 0.5); }
     if (t === 's' && e[2] !== 'win') Sound.play(String(e[2])); // an older host still sends the win sound; the victory music takes its place
-    if (t === 'k') this.shakeV = Math.max(this.shakeV, (e[2] | 0) / 10);
+    // 'k' is two things: a shake (one number) and a thrown rock (seven). Read as a shake, a rock shook the friend's screen for seconds
+    if (t === 'k' && e.length < 5) this.shakeV = Math.max(this.shakeV, (e[2] | 0) / 10);
     if (t === 'r') fx.ring({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10, e[8] / 10);
     if (t === 'l') fx.slash({ x: e[2] / 10, z: e[3] / 10 }, e[4] / 100, e[5], e[6] / 10, false, e[7] / 10);
     if (t === 'p') fx.pillar({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10);
     if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, Shots.styleAt(e[4] ?? 2), false, e[5] ? { life: e[5] / 100, height: e[6] / 10, scale: e[7] / 100 } : {});
-    if (t === 'k') Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
+    if (t === 'k' && e.length >= 5) Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
     if (t === 'm') this.safeMark(e[2] / 10, e[3] / 10, e[4] / 10, e[5] / 10, e[6] / 100, false);
     if (t === 'v') this.spawnDrop(MAT_ORDER[e[2]] || 'cloth', { x: e[3] / 10, z: e[4] / 10 });
     if (t === '2' && this.boss) akeboForm2(this.boss);

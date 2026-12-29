@@ -209,12 +209,13 @@ function newBossPattern(ai, p, t, sp, circleAt) {
   }
   if (p === 'gather') { // one small pool of shadow: everyone must be inside it together
     a.anim.setLoop('windup'); const x = rr(-8, 8), z = rr(-8, 8), w = 2.6 * sp;
-    g.banner('緑の影に全員集まれ！', 'warn'); g.gatherSpot = { x, z, t: w };
+    g.banner('緑の影に全員集まれ！', 'warn'); const spot = g.gatherSpot = { x, z };
     g.safeMark && g.safeMark(x, z, 0, 3.6, w);
     a.tele = [g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0x3a7aff,
       onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.gatherSpot = null;
         for (const h of alive()) if (Math.hypot(h.pos.x - x, h.pos.z - z) > 3.6) g.damage(h, a.atk * 1.2, a, { knock: 6, from: { x: a.pos.x, z: a.pos.z } });
         g.world.fx.ring(a.pos, 0x6aa8ff, 2, 18, 0.8); g.shake(0.5); g.sfx('stomp'); } })];
+    spot.tl = a.tele[0]; // when the attack is broken off, the call to gather ends with it (Game.step)
     a.act(null, w + 0.9, [[w + 0.5, () => a.tele = null]]);
   }
   if (p === 'breakorb') { // a second small sun charges up: break it by attacking before it bursts
@@ -223,12 +224,14 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     orb.hp = orb.maxHp = Math.round(a.maxHp * 0.035); orb.atk = 0; orb.isOrb = true; orb.ai = null; orb.lock = 99;
     g.breakOrb = orb;
     g.world.fx.pillar({ x: orb.pos.x, z: orb.pos.z }, 0xffc83a, 9, 2.0, 0.9);
-    a.act(null, 1.2, [[6.5, () => {
-      if (orb.alive) { g.banner('太陽が爆発した！', 'warn'); orb.hp = 0; orb.alive = false;
-        for (const h of alive()) g.damage(h, a.atk * 1.35, a, { knock: 10, from: orb.pos });
-        g.world.fx.ring(orb.pos, 0xffc83a, 1, 15, 0.9); g.shake(0.7); g.sfx('stomp');
-      } else g.banner('太陽を壊した！', 'big');
+    a.act(null, 1.2, []);
+    // on the game's own clock: the god moves on after 1.2 s, and an event of that action would never come round
+    g.later(6.5, [[0, () => {
+      if (!orb.alive || !a.alive || g.state !== 'play') return; // broken in time (Game.step says so), or the fight is over
       if (g.breakOrb === orb) g.breakOrb = null;
+      g.banner('太陽が爆発した！', 'warn'); orb.hp = 0; orb.alive = false;
+      for (const h of alive()) g.damage(h, a.atk * 1.35, a, { knock: 10, from: orb.pos });
+      g.world.fx.ring(orb.pos, 0xffc83a, 1, 15, 0.9); g.shake(0.7); g.sfx('stomp');
     }]]);
   }
   if (p === 'spinbeam') { // four beams turn around the god: run in a circle with them

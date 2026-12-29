@@ -45,6 +45,7 @@ const A = makeClient('host', 844, 390), B = makeClient('guest', 390, 844);
 const tick = async (n = 1) => { for (let i = 0; i < n; i++) { A.frame(); B.frame(); if (i % 10 === 0) await new Promise(r => setTimeout(r, 0)); } };
 await tick(5);
 A.w.localStorage.setItem('lantern_howto', '1'); B.w.localStorage.setItem('lantern_howto', '1');
+for (const c of [A, B]) c.app.diff = 'hard'; B.app.boss = B.app.online.boss = 'raigou'; // what each picked for playing alone must not end up in the record of a fight together
 A.$('goOnline').click(); await tick(2); A.$('onHost').click(); await tick(10);
 const code = A.$('onCodeShow').textContent; console.log('host code', code, 'lobby', A.vis('onLobby'));
 B.$('goOnline').click(); await tick(2); B.$('onCode').value = code; B.$('onJoin').click(); await tick(10);
@@ -77,6 +78,7 @@ await tick(20); await new Promise(r => setTimeout(r, 2600)); await tick(5);
 console.log('host result', A.vis('result'), A.$('resTitle').textContent, '| guest result', B.vis('result'), B.$('resTitle').textContent, 'guest wait msg', B.vis('resWait'), 'guest again hidden', !B.vis('again'));
 console.log('guest levels', B.$('resBars').textContent.slice(0, 60), '| xp', B.w.localStorage.getItem('lantern_u1_xp'));
 console.log('guest loot stored', B.w.localStorage.getItem('lantern_u1_mats'));
+{ const r = A.app.game.result, want = r.win ? JSON.stringify({ [r.boss]: { normal: r.rank } }) : null, got = [A, B].map(c => c.w.localStorage.getItem('lantern_u1_cleared')); console.log('clear marks', got.every(x => x === want), got.join(' ')); }
 A.$('again').click(); await tick(40);
 console.log('rematch: guest mode', B.app.mode, 'guest result hidden', !B.vis('result'), 'guest state', B.app.game.state, 'host state', A.app.game.state);
 A.$('pauseBtn').click(); await tick(5); console.log('host menu shown', A.vis('pause'), 'game still running', !A.app.paused);

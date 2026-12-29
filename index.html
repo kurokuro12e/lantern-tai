@@ -11236,12 +11236,13 @@ function newBossPattern(ai, p, t, sp, circleAt) {
   }
   if (p === 'gather') { // one small pool of shadow: everyone must be inside it together
     a.anim.setLoop('windup'); const x = rr(-8, 8), z = rr(-8, 8), w = 2.6 * sp;
-    g.banner('緑の影に全員集まれ！', 'warn'); g.gatherSpot = { x, z, t: w };
+    g.banner('緑の影に全員集まれ！', 'warn'); const spot = g.gatherSpot = { x, z };
     g.safeMark && g.safeMark(x, z, 0, 3.6, w);
     a.tele = [g.telegraph({ owner: a, shape: 'circle', x: 0, z: 0, r: 18, delay: w, hurts: 0, color: 0x3a7aff,
       onFire: tl => { a.anim.setLoop(null); a.anim.play('roar'); g.gatherSpot = null;
         for (const h of alive()) if (Math.hypot(h.pos.x - x, h.pos.z - z) > 3.6) g.damage(h, a.atk * 1.2, a, { knock: 6, from: { x: a.pos.x, z: a.pos.z } });
         g.world.fx.ring(a.pos, 0x6aa8ff, 2, 18, 0.8); g.shake(0.5); g.sfx('stomp'); } })];
+    spot.tl = a.tele[0]; // when the attack is broken off, the call to gather ends with it (Game.step)
     a.act(null, w + 0.9, [[w + 0.5, () => a.tele = null]]);
   }
   if (p === 'breakorb') { // a second small sun charges up: break it by attacking before it bursts
@@ -11250,12 +11251,14 @@ function newBossPattern(ai, p, t, sp, circleAt) {
     orb.hp = orb.maxHp = Math.round(a.maxHp * 0.035); orb.atk = 0; orb.isOrb = true; orb.ai = null; orb.lock = 99;
     g.breakOrb = orb;
     g.world.fx.pillar({ x: orb.pos.x, z: orb.pos.z }, 0xffc83a, 9, 2.0, 0.9);
-    a.act(null, 1.2, [[6.5, () => {
-      if (orb.alive) { g.banner('太陽が爆発した！', 'warn'); orb.hp = 0; orb.alive = false;
-        for (const h of alive()) g.damage(h, a.atk * 1.35, a, { knock: 10, from: orb.pos });
-        g.world.fx.ring(orb.pos, 0xffc83a, 1, 15, 0.9); g.shake(0.7); g.sfx('stomp');
-      } else g.banner('太陽を壊した！', 'big');
+    a.act(null, 1.2, []);
+    // on the game's own clock: the god moves on after 1.2 s, and an event of that action would never come round
+    g.later(6.5, [[0, () => {
+      if (!orb.alive || !a.alive || g.state !== 'play') return; // broken in time (Game.step says so), or the fight is over
       if (g.breakOrb === orb) g.breakOrb = null;
+      g.banner('太陽が爆発した！', 'warn'); orb.hp = 0; orb.alive = false;
+      for (const h of alive()) g.damage(h, a.atk * 1.35, a, { knock: 10, from: orb.pos });
+      g.world.fx.ring(orb.pos, 0xffc83a, 1, 15, 0.9); g.shake(0.7); g.sfx('stomp');
     }]]);
   }
   if (p === 'spinbeam') { // four beams turn around the god: run in a circle with them
@@ -12294,7 +12297,9 @@ class Actor {
     const inp = this.input, buf = this.buf || (this.buf = { roll: 0, skill: 0, special: 0 });
     if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else { const t = g.nearTrapped(this); if (t) g.rescueTap(this, t); else g.reviveTap(this); } } }
     if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
-    if (g.reverseT > 0 && this.isHero && !this.ai) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
+    // reversed controls: turned round for this step only and put back below. One reading of the stick can last several steps
+    // (a slow phone takes two per picture), and turning it round each time made the hero stand still
+    const flip = g.reverseT > 0 && this.isHero && !this.ai; if (flip) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
     for (const k of BUF_KEYS) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
@@ -12328,6 +12333,7 @@ class Actor {
       this.vx = lerp(this.vx, tx, acc); this.vz = lerp(this.vz, tz, acc);
       if (ml > 0.15 && (this.lock <= 0 || this.state === 'special')) this.facing = angLerp(this.facing, Math.atan2(mx, mz), Math.min(1, dt * 16));
     } else if (!this.dashing) { this.vx *= Math.max(0, 1 - dt * 12); this.vz *= Math.max(0, 1 - dt * 12); }
+    if (flip) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
     this.integrate(dt);
     this.anim.update(dt, Math.hypot(this.vx, this.vz) * (this.def.boss ? 0.8 : 1));
     this.syncModel();
@@ -13253,6 +13259,7 @@ const WAVES = [
   { title: 'WAVE 3', sub: '大物ドンガラ出現', spawns: [['dossun', 1], ['kemurin', 4, 1.5], ['yabure', 2, 4], ['hitotsume', 3, 6], ['yabure', 2, 10], ['dossun', 1, 12]] },
   { title: 'BOSS', sub: 'クラヤミ大王', spawns: [['kurayami', 1]], boss: true },
 ];
+const wavesFor = boss => boss === 'akebo' ? WAVES.filter(w => w.boss) : WAVES; // the final boss: straight into the boss fight, no waves
 const TIME_LIMIT = 420;
 // how fast the special gauge fills (out of 100): per hit (x the hit's size against the hero's attack), per share of max HP taken or healed, per ghost beaten
 const GAUGE = { hit: 0.36, hurt: 26, heal: 17, kill: 0.7, share: 0.17, swap: 3 }; // Dec 28: about 2x slower than before (hit 0.75, hurt 45, heal 30, kill 1, share 0.3, swap 4)
@@ -13321,6 +13328,7 @@ class Game {
     for (const t of this.telegraphs) t.remove();
     for (const z of this.zones) this.world.scene.remove(z.mesh);
     this.actors = []; this.heroes = []; this.projectiles = []; this.telegraphs = []; this.zones = []; this.timers = [];
+    this.reverseT = 0; this.freezeT = 0; this.freezeBoss = null; this.gatherSpot = null; this.breakOrb = null; // a boss's lasting tricks must not follow you into the next fight
   }
   start(cfg, diffKey = 'normal', opts = {}) {
     this.clear();
@@ -13329,8 +13337,7 @@ class Game {
     this.levels = opts.levels || {}; this.gear = opts.gear || {}; this.loot = { cloth: 0, fang: 0 }; this.swapCds = [0, 0]; this.players = [];
     this.diff = DIFFS[diffKey] || DIFFS.normal; this.diffKey = diffKey;
     this.bossKind = BOSSES[opts.boss] ? opts.boss : 'kurayami';
-    this.waves = WAVES.map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
-    if (this.bossKind === 'akebo') this.waves = this.waves.filter(w => w.boss); // the final boss: straight into the boss fight, no waves
+    this.waves = wavesFor(this.bossKind).map(w => w.boss ? Object.assign({}, w, { sub: ENEMIES[this.bossKind].name, spawns: [[this.bossKind, 1]] }) : w);
     const mdef = MISSIONS[opts.mission];
     this.world.setStage(mdef ? 'town' : BOSSES[this.bossKind].stage);
     if (mdef) { this.mission = new Mission(this, opts.mission); this.timeLimit = mdef.time + 8; this.waves = []; }
@@ -13382,15 +13389,15 @@ class Game {
     this.state = 'result';
     const t = Math.round(this.clock);
     const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
-    const downs = party.reduce((s, p) => s + p.downs, 0);
+    const downs = party.reduce((s, p) => s + p.downs, 0), hard = this.diffKey === 'hard' || this.diffKey === 'oni'; // 鬼 pays at least what むずかしい does
     let score = 0;
-    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (this.diffKey === 'hard' ? 10 : 0);
+    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (hard ? 10 : 0);
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
     let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0, dawn: 0 };
-    if (this.mission) loot = this.mission.loot(win, rank, this.diffKey === 'hard');
+    if (this.mission) loot = this.mission.loot(win, rank, hard);
     else if (win) {
-      const hard = this.diffKey === 'hard', bm = BOSSES[this.bossKind] || BOSSES.kurayami;
+      const bm = BOSSES[this.bossKind] || BOSSES.kurayami;
       loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
       if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
       loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
@@ -13401,9 +13408,9 @@ class Game {
       for (const k of MAT_ORDER) { const n = loot[k] | 0; if (n > 0 && (this.mission || (k !== 'cloth' && k !== 'fang'))) this.spawnDrop(k, at, Math.min(n, 4)); }
       this.sfx('heal');
     }
-    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (this.diffKey === 'hard' ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
-    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (this.diffKey === 'hard' ? 1.5 : 1)) : 0;
-    this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
+    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (hard ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
+    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (hard ? 1.5 : 1)) : 0;
+    this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, diff: this.diffKey, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound
     this.ui && this.ui.showResult(this.result);
@@ -13516,6 +13523,7 @@ class Game {
   kill(t, src) {
     if (t.isHero) {
       t.hp = 0; t.downed = true; t.revive = 0; t.stats.downs++; t.cancelAction(); t.stun = 0; t.taunt = 0; t.shield = 0; t.regenT = 0;
+      t.trapped = 0; t.frozen = false; t.rescue = 0; // the ice or cage goes too: allies can revive at once, and nobody burns right after getting up
       t.anim.setLoop(null); t.anim.play('down'); this.sfx('down');
       this.banner(t.isPlayer && this.heroes.some(h => h.active) ? t.def.name + ' がやられた！\n交代して仲間で助けに行こう' : t.def.name + ' がやられた！ そばで蘇生ボタンを連打', 'warn');
       if (this.heroes.every(h => !h.active)) this.later(1.2, [[0, () => this.finish(false)]]);
@@ -13608,6 +13616,8 @@ class Game {
     for (const a of this.actors) a.update(dt);
     this.separate();
     if (this.reverseT > 0) this.reverseT -= dt;
+    if (this.gatherSpot && this.gatherSpot.tl && this.gatherSpot.tl.done) this.gatherSpot = null; // the attack landed or was broken off: allies stop gathering
+    if (this.breakOrb && !this.breakOrb.alive) { this.breakOrb = null; if (this.state === 'play' && this.boss && this.boss.alive) this.banner('太陽を壊した！', 'big'); }
     // white light: moving burns
     if (this.state === 'play' && this.freezeT > 0) {
       this.freezeT -= dt;
@@ -13750,7 +13760,7 @@ Game.prototype.snapshot = function (gid, budget = 3700) {
     pt: this.heroes.map(h => KINDS.indexOf(h.kind)), gv: this.heroes.map(h => ((this.gear && this.gear[h.kind]) || []).join(',')), nm: this.names || null, sg: this.world.stage, bk: this.bossKind, mi: this.mission ? this.mission.id : undefined, ms: this.mission ? this.mission.snap() : undefined, mu: this.boss && this.boss.alive ? 1 : 0, a: [], t: [], p: [], z: [], e: [] };
   for (const a of this.actors) {
     let fl = (a.alive ? 1 : 0) | (a.downed ? 2 : 0) | (a.stun > 0 ? 4 : 0) | (a.taunt > 0 ? 8 : 0) | (a.breakStun > 0 ? 16 : 0) | (a.enraged ? 32 : 0) |
-      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0) | (a.trapped > 0 ? 512 : 0);
+      (a.model.group.visible ? 0 : 64) | (a.flash > 0 ? 128 : 0) | (a.shield > 0 ? 256 : 0) | (a.trapped > 0 ? 512 : 0) | (a.form2 ? 1024 : 0) | (a.frozen ? 2048 : 0);
     const row = [a.id, KINDS.indexOf(a.kind), q10(a.pos.x), q10(a.pos.z), Math.round(a.facing * 100), Math.round(a.hp), a.maxHp, fl,
       a.anim.action ? ANIM_NAMES.indexOf(a.anim.aname) : -1, a.anim.seq || 0, a.anim.loopName ? ANIM_NAMES.indexOf(a.anim.loopName) : -1];
     if (a.isHero) row.push(Math.round(a.gauge), Math.round(a.revive * 100));
@@ -13787,7 +13797,7 @@ class MirrorGame extends Game {
     if (s.g !== this.gid) { this.reset(); this.gid = s.g; this.state = 'play'; this.startClock = s.c; }
     if (s.mi && MISSIONS[s.mi] && (!this.mission || this.mission.id !== s.mi)) { if (this.mission) this.mission.dispose(); this.mission = new Mission(this, s.mi, true); this.timeLimit = MISSIONS[s.mi].time + 8; }
     if (this.mission && s.ms) this.mission.apply(s.ms);
-    this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0;
+    this.clock = (s.c || 0) / 10; this.waveIdx = s.w | 0; this.waves = wavesFor(s.bk);
     // the friend's phone follows the host: battle music from the start, the boss track when the boss is out
     if (s.mu && this.musicMode !== 1) { this.musicMode = 1; Sound.music(s.bk === 'akebo' ? 'final' : 'boss'); } else if (this.musicMode == null) { this.musicMode = 0; Sound.music('battle', true); }
     // what each hero has equipped, so weapons look the same on both phones
@@ -13809,7 +13819,8 @@ class MirrorGame extends Game {
       a.tx = x / 10; a.tz = z / 10; a.tf = f / 100;
       const prevHp = a.hp; a.hp = hp; a.maxHp = maxHp;
       a.alive = !!(fl & 1); a.downed = !!(fl & 2); a.stun = fl & 4 ? 1 : 0; a.taunt = fl & 8 ? 1 : 0; a.breakStun = fl & 16 ? 1 : 0; a.enraged = !!(fl & 32);
-      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0; a.trapped = fl & 512 ? 1 : 0;
+      a.model.group.visible = !(fl & 64); if (fl & 128) a.flash = 0.08; a.shield = fl & 256 ? 1 : 0; a.trapped = fl & 512 ? 1 : 0; a.frozen = !!(fl & 2048);
+      if (fl & 1024 && !a.form2) akeboForm2(a); // also for a friend who came back after the change, or whose phone missed the event
       if (a.isHero) { a.gauge = gauge || 0; a.revive = (rev || 0) / 100; }
       if (a.def.boss) { a.breakVal = (row[11] || 0) / 100; a.spGauge = row[12] || 0; }
       if (sq !== a.lastSeq) { a.lastSeq = sq; if (an >= 0) a.anim.play(ANIM_NAMES[an]); }
@@ -13875,12 +13886,13 @@ class MirrorGame extends Game {
     if (t === 'n') ui && ui.banner(String(e[2]).slice(0, 60), e[3]);
     if (t === 'c') { const a = [...this.byId.values()].find(x => x.netId === e[2]); if (a && ui) ui.cutIn(a); if (a) fx.ring(a.pos, new THREE.Color(a.def.color).getHex(), 0.5, 4, 0.5); }
     if (t === 's' && e[2] !== 'win') Sound.play(String(e[2])); // an older host still sends the win sound; the victory music takes its place
-    if (t === 'k') this.shakeV = Math.max(this.shakeV, (e[2] | 0) / 10);
+    // 'k' is two things: a shake (one number) and a thrown rock (seven). Read as a shake, a rock shook the friend's screen for seconds
+    if (t === 'k' && e.length < 5) this.shakeV = Math.max(this.shakeV, (e[2] | 0) / 10);
     if (t === 'r') fx.ring({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10, e[8] / 10);
     if (t === 'l') fx.slash({ x: e[2] / 10, z: e[3] / 10 }, e[4] / 100, e[5], e[6] / 10, false, e[7] / 10);
     if (t === 'p') fx.pillar({ x: e[2] / 10, z: e[3] / 10 }, e[4], e[5] / 10, e[6] / 10, e[7] / 10);
     if (t === 'f') Shots.fall(this, { x: e[2] / 10, z: e[3] / 10 }, Shots.styleAt(e[4] ?? 2), false, e[5] ? { life: e[5] / 100, height: e[6] / 10, scale: e[7] / 100 } : {});
-    if (t === 'k') Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
+    if (t === 'k' && e.length >= 5) Shots.lob(this, { x: e[2] / 10, y: 3.2, z: e[3] / 10 }, { x: e[4] / 10, z: e[5] / 10 }, e[6] / 100, Shots.styleAt(e[7]), e[8] / 100, false);
     if (t === 'm') this.safeMark(e[2] / 10, e[3] / 10, e[4] / 10, e[5] / 10, e[6] / 100, false);
     if (t === 'v') this.spawnDrop(MAT_ORDER[e[2]] || 'cloth', { x: e[3] / 10, z: e[4] / 10 });
     if (t === '2' && this.boss) akeboForm2(this.boss);
@@ -14591,7 +14603,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '91de0d919f', BUILD_AT = 1798549478087; // filled in by build.mjs
+const BUILD = '521bd5e2c6', BUILD_AT = 1798563025746; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15302,7 +15314,7 @@ class UI {
     // HUD parts are looked up once here, not every frame (lighter on phones)
     this.el = {}; for (const id of ['bSp','bSk','bRoll','bSwap','bRev','bDash','stamW','skSec','timeTx','waveTx','bossbar','bossPc','bossHp','bossBk','bossSpWrap','bossSp','objArrow','banner','cutin','hurt','nums','bossIntro']) this.el[id] = $(id); this.el.bossName = document.querySelector('#bossbar .bn');
     this.revShown = null; this.revLabel = ''; this.stQ = -1; this.stPos = ''; this.oaPos = ''; this.oaAng = null; this.stTired = null; this.stShown = null; this.stFull = 0; $('stamW').classList.add('hide'); $('objArrow').classList.add('hide'); this.oaShown = false; this.skSec = -1; this.spReady = null; $('bossIntro').classList.add('hide'); this.lastBossName = '';
-    $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission');
+    $('bossbar').classList.add('hide'); $('bossbar').classList.remove('mission'); $('bossSpWrap').style.display = 'none'; // only アケボノ has this bar: it stayed on in a mission played after that fight
     this.lastBoss = -1; this.lastTime = ''; this.lastWave = ''; this.hudQ = {}; this.bossBkQ = -1; this.bossSpQ = -1; this.bossSpKind = null;
     for (const k in this.tags) { this.tags[k].remove(); } this.tags = {};
     this.nums.forEach(n => { n.op = 0; n.el.style.opacity = 0; this.numPool.push(n); }); this.nums = [];
@@ -15352,7 +15364,7 @@ class UI {
     }
     const left = Math.max(0, (game.mission ? game.mission.def.time : TIME_LIMIT) - game.clock), ts = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
     if (ts !== this.lastTime) { this.el.timeTx.textContent = ts; this.lastTime = ts; this.el.timeTx.style.color = left < 60 ? '#ff8a7a' : ''; }
-    const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : (WAVES[game.waveIdx] || WAVES[WAVES.length - 1]).title;
+    const wv = game.mission ? game.mission.def.name : game.waveIdx < 0 ? 'じゅんび' : ((game.waves || WAVES)[game.waveIdx] || WAVES[WAVES.length - 1]).title;
     const bn = game.boss ? game.boss.def.name : ''; if (!game.mission && bn !== this.lastBossName) { if (bn && game.state === 'play') this.bossIntro(game.boss); this.lastBossName = bn; this.el.bossName.textContent = bn; }
     if (wv !== this.lastWave) { this.el.waveTx.textContent = wv; this.lastWave = wv; }
     const b = game.boss && game.boss.alive ? game.boss : null;
@@ -15479,7 +15491,7 @@ class UI {
       $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功' : 'ミッション失敗') : r.win ? 'おばけ退治 成功' : (r.time >= TIME_LIMIT ? '時間切れ' : '全滅してしまった');
       $('resRank').textContent = r.win ? r.rank : '残念';
       const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
-      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (WAVES[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
+      $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (wavesFor(r.boss)[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
       $('resBars').innerHTML = r.party.map(p => { const u = ups[p.kind], h = HEROES[p.kind], src = h && this.thumbImg(p.kind) ? this.app.pv.thumb(p.kind) : '';
         return `<div class="bar" style="--c:${h ? h.color : p.color}">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
@@ -15495,12 +15507,13 @@ class UI {
     if (!already && r.loot) { const mats = store.get('mats', {}); for (const m in r.loot) mats[m] = (mats[m] || 0) + r.loot[m]; store.set('mats', mats); }
     if (!already && r.rid) store.set('claimed', [...(Array.isArray(claimed) ? claimed : []), r.rid].slice(-50));
     if (r.win) {
+      // what was really fought and how hard, as the host's result says: in a room neither has to match what this phone has picked for playing alone
+      const df = ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : guest ? ((this.app.online.hostPeer() && this.app.online.hostPeer().presence.diff) || 'normal') : on ? this.app.online.diff : this.app.diff;
       const best = store.get('best', {}); const order = ['C', 'B', 'A', 'S'];
-      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (this.app.diff === 'hard' ? '+' : this.app.diff === 'oni' ? '++' : '');
+      const k = on ? this.app.online.hero : this.app.party[0]; const tag = r.rank + (df === 'hard' ? '+' : df === 'oni' ? '++' : '');
       const old = best[k]; const score = s => s ? order.indexOf(s[0]) + (s.length - 1) * 4 : -1;
       if (score(tag) > score(old)) { best[k] = tag; store.set('best', best); this.buildCards(); }
-      const ck = r.mission ? 'm:' + r.mission : (on ? this.app.online.boss : this.app.boss);
-      const df = on && this.app.online.role === 'guest' ? ((this.app.online.hostPeer() && this.app.online.hostPeer().presence.diff) || 'normal') : this.app.diff;
+      const ck = r.mission ? 'm:' + r.mission : r.boss || (on ? this.app.online.boss : this.app.boss);
       if (ck && (BOSSES[ck] || r.mission)) { const cleared = store.get('cleared', {}) || {}; cleared[ck] = cleared[ck] || {};
         if (score(r.rank) > score(cleared[ck][df])) { cleared[ck][df] = r.rank; store.set('cleared', cleared); } }
     }
@@ -15512,7 +15525,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null };
+  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null, boss: BOSS_ORDER.includes(r.boss) ? r.boss : null, diff: ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear
