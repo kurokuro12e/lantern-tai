@@ -1,6 +1,7 @@
 // ===== actors: heroes, ghosts, boss =====
 let ACTOR_ID = 0;
 // running: about 2.6 s of dash from full, back to full in about 3.5 s after a short rest; once empty, you walk until a third is back
+const BUF_KEYS = ['roll', 'skill', 'special']; // buttons remembered for a moment (input buffer), walked every frame
 const STAMINA = { max: 100, drain: 38, regen: 30, delay: 0.45, ready: 33 }; // Dec 28: drain 32 → 38 (about 3.1 s → 2.6 s of running)
 class Actor {
   constructor(game, kind, team, x, z) {
@@ -83,7 +84,7 @@ class Actor {
     if (inp.taps > 0) { const n = Math.min(4, inp.taps); inp.taps = 0; if (this.isHero) for (let i = 0; i < n; i++) { if (this.trapped > 0) g.rescueTap(this, this); else { const t = g.nearTrapped(this); if (t) g.rescueTap(this, t); else g.reviveTap(this); } } }
     if (this.trapped > 0) { inp.mx = inp.mz = 0; inp.attack = false; buf.roll = buf.skill = buf.special = 0; }
     if (g.reverseT > 0 && this.isHero && !this.ai) { inp.mx = -inp.mx; inp.mz = -inp.mz; }
-    for (const k of ['roll', 'skill', 'special']) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
+    for (const k of BUF_KEYS) { if (inp[k]) buf[k] = 0.3; else if (buf[k] > 0) buf[k] -= dt; inp[k] = false; }
     if (this.isHero) {
       // a roll may cancel the recovery of a basic attack
       if (buf.roll > 0 && this.cd.roll <= 0 && this.lock > 0 && this.state === 'attack' && this.actT > 0.12) { this.cancelAction(); }
@@ -155,7 +156,7 @@ class Actor {
     else if (this.enraged) e.setRGB(0.18 + 0.06 * Math.sin(this.game.time * 5), 0.0, 0.12);
     else e.setRGB(0, 0, 0);
     // spin flame props
-    for (const k of ['handR', 'handL', 'head', 'hips']) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
+    for (const k of SPIN_BONES) { const b = this.model.bones[k]; for (const c of b.children) if (c.userData.spin) c.rotation.y += 0.1; }
   }
   dispose() {
     const s = this.game.world.scene;

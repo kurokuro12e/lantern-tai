@@ -616,6 +616,9 @@ const ANIMS = {
   victory: { dur: 1.2, loop: true, keys: [[0, { armR: [-3.0, 0, -0.3], armL: [-0.3, 0, 0.4], rootY: 0 }], [0.5, { armR: [-3.1, 0, -0.5], armL: [-0.3, 0, 0.6], rootY: 0.18, head: [-0.2, 0, 0] }], [1, { armR: [-3.0, 0, -0.3], armL: [-0.3, 0, 0.4], rootY: 0 }]] },
   wave: { dur: 1.0, loop: true, keys: [[0, { armR: [-2.6, 0, -0.6], foreR: [-0.6, 0, 0] }], [0.5, { armR: [-2.6, 0, -0.9], foreR: [-0.2, 0, 0], head: [0, 0, 0.15] }], [1, { armR: [-2.6, 0, -0.6], foreR: [-0.6, 0, 0] }]] },
 };
+// fixed lists the per-frame pose code walks: made once, not rebuilt for every character every frame
+const LR_SIDES = [['L', 1], ['R', -1]], FLOAT_SIDES = [['L', 1, 0], ['R', -1, 1.7]], IDLE_ARMS = ['armR', 'foreR', 'armL', 'foreL'];
+const SPIN_BONES = ['handR', 'handL', 'head', 'hips']; // props that spin (flames etc.) hang off these
 const ANIM_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'tail', 'tailTip', 'earL', 'earR', 'toeL', 'toeR'];
 
 function samplePose(anim, t, out, w) {
@@ -714,7 +717,7 @@ class Animator {
       const roll = 0.075 * w * q, kn = (I.knees || 0) * q, wide = (I.wide || 0) * q;
       P.hips[2] += roll; P.hipX += 0.032 * Lm * w * q;
       P.spine[2] -= roll * 0.8; P.chest[2] -= roll * 0.5;
-      for (const [s, sg] of [['L', 1], ['R', -1]]) {
+      for (const [s, sg] of LR_SIDES) {
         const free = w !== 0 && (w > 0 ? s === 'R' : s === 'L'), fk = free ? (I.knee || 0) * q : 0;
         const th = P['thigh' + s], sh = P['shin' + s], ft = P['foot' + s];
         th[2] += -roll - 0.032 * w * q + sg * (wide - (I.narrow ? 0.03 * q : 0)); ft[2] -= sg * wide * 0.8;
@@ -724,14 +727,14 @@ class Animator {
       if (I.head) for (let k = 0; k < 3; k++) P.head[k] += I.head[k] * q;
       if (I.chest) for (let k = 0; k < 3; k++) P.chest[k] += I.chest[k] * q;
       P.chest[0] += br;
-      for (const b of ['armR', 'foreR', 'armL', 'foreL']) if (I[b]) for (let k = 0; k < 3; k++) P[b][k] = lerp(P[b][k], I[b][k] + (b.startsWith('arm') ? br * 0.5 : 0), q);
+      for (const b of IDLE_ARMS) if (I[b]) for (let k = 0; k < 3; k++) P[b][k] = lerp(P[b][k], I[b][k] + (b.startsWith('arm') ? br * 0.5 : 0), q);
     }
   }
   // floating characters: no steps, a slow hover, legs dangling and trailing behind, arms out for balance
   float(dt, P) {
     const t = this.t, v = this.speed, mv = smoothstep(0.1, 3, v), lean = (this.m.lean || 0) + mv * 0.22;
     P.rootY = 0.12 + Math.sin(t * 2.6) * 0.06; P.rootRX = lean; P.rootRZ = Math.sin(t * 1.3) * 0.05 * (1 - mv);
-    for (const [s, sg, o] of [['L', 1, 0], ['R', -1, 1.7]]) {
+    for (const [s, sg, o] of FLOAT_SIDES) {
       const kick = Math.sin(t * 3.2 + o);
       P['thigh' + s] = [0.12 + mv * 0.35 + kick * (0.12 + mv * 0.1), 0, sg * 0.06];
       P['shin' + s] = [0.35 + mv * 0.3 + Math.sin(t * 3.2 + o + 0.9) * 0.18, 0, 0];

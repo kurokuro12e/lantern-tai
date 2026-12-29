@@ -56,7 +56,7 @@ class Preview {
     this.t += dt;
     this.anim.update(dt, 0);
     if (!HEROES[this.kind] && this.anim.loopName && this.t % 6 > 3.5) this.anim.setLoop(null); else if (!HEROES[this.kind] && !this.anim.loopName && this.t % 6 < 0.1) { this.anim.setLoop('windup'); }
-    for (const k of ['handR', 'handL', 'head', 'hips']) for (const c of this.model.bones[k].children) if (c.userData.spin) c.rotation.y += dt * 3;
+    for (const k of SPIN_BONES) for (const c of this.model.bones[k].children) if (c.userData.spin) c.rotation.y += dt * 3;
     this.model.group.rotation.y = HEROES[this.kind] ? Math.sin(this.t * 0.55) * 0.5 : this.t * 0.8; // heroes sway and keep their face to you
     // fit the whole figure: its height vertically, its width (arms, props) horizontally
     const H = this.model.height || 1.6, tn = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
