@@ -22,3 +22,13 @@ sizes.sort((a, b) => a - b);
 console.log('host', host.state, host.result.win, 'time', host.result.time, 'guest hero dmg', Math.round(host.players[1] ? host.players[1].stats.dmg : -1), 'guest now', host.players[1] && host.players[1].kind);
 console.log('snapshot bytes median', sizes[sizes.length >> 1], 'p95', sizes[Math.floor(sizes.length * 0.95)], 'max', sizes[sizes.length - 1], 'max actors', maxActors);
 console.log('mirror state', mirror.state, 'actors', mirror.actors.length, 'heroes', mirror.heroes.map(h => h.kind).join(','), 'player', mirror.player && mirror.player.kind, 'teles', mirror.teleById.size, 'errors', errors);
+// the wire format must not change with the lightening above: party order,
+// event time order with each sound once, projectile cap
+{
+  const s = host.snapshot(1);
+  const seqs = s.e.map(e => e[0]), sfx = s.e.filter(e => e[1] === 's').map(e => e[2]);
+  const ok = s.pt.length === host.heroes.length && s.a.every(r => r.length >= 11)
+    && seqs.every((v, i) => i === 0 || v > seqs[i - 1]) && new Set(sfx).size === sfx.length && s.p.length <= 28;
+  console.log('wire format', ok ? 'ok' : 'BROKEN', 'events', s.e.length, 'projs', s.p.length);
+  if (!ok || errors) process.exit(1);
+}
