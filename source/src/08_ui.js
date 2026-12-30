@@ -794,9 +794,13 @@ class UI {
       $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (wavesFor(r.boss)[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
       $('resBars').innerHTML = r.party.map(p => { const u = ups[p.kind], h = HEROES[p.kind], src = h && this.thumbImg(p.kind) ? this.app.pv.thumb(p.kind) : '';
+        const sub = [u && u.from ? `体力+${u.hp} 攻撃+${u.atk}` : '', p.heal ? '回復 ' + p.heal.toLocaleString() : ''].filter(Boolean).join('　');
         return `<div class="bar" style="--c:${h ? h.color : p.color}">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
-          <div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><div class="x">${u && u.from ? `体力+${u.hp} 攻撃+${u.atk}` : p.heal ? '回復 ' + p.heal.toLocaleString() : u ? `経験 +${u.add}` : ''}</div></div>`; }).join('');
-      $('resLoot').innerHTML = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => matChip(m, '+' + r.loot[m])).join('');
+          <div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><div class="x">${sub}</div></div>`; }).join('');
+      // rewards in one place: experience first, then the materials, under one heading
+      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => matChip(m, '+' + r.loot[m])).join('');
+      const xpChip = r.xp > 0 ? `<span class="mat xp" style="--mc:#ffc866">経験値<b>+${Math.min(XP_CAP, r.xp | 0).toLocaleString()}</b></span>` : '';
+      $('resLoot').innerHTML = xpChip || lootChips ? `<div class="rloot-h">ごほうび</div>${xpChip}${lootChips}` : '';
       // the best of the four stands in front of the lantern
       const best = HEROES[r.mvp] ? r.mvp : (r.party.find(p => HEROES[p.kind]) || {}).kind;
       $('resMvp').innerHTML = best && r.win ? `<b>MVP</b>${HEROES[best].name}` : best ? 'あきらめずに、もう一度' : '';
