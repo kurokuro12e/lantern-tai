@@ -800,16 +800,16 @@ class UI {
         const sub = [u && u.from ? `体力+${u.hp} 攻撃+${u.atk}` : '', p.heal ? '回復 ' + p.heal.toLocaleString() : ''].filter(Boolean).join('　');
         return `<div class="bar" style="--c:${h ? h.color : p.color};animation-delay:${(1.45 + i * 0.18).toFixed(2)}s">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
           <div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><div class="x">${sub}</div></div>`; }).join('');
-      // rewards in one place: experience first, then the materials, under one heading
-      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map((m, i) => matChip(m, '+' + r.loot[m]).replace('style="', `style="animation-delay:${(1.1 + i * 0.12).toFixed(2)}s;`)).join('');
-      const xpChip = r.xp > 0 ? `<span class="mat xp" style="--mc:#ffc866">経験値<b>+${Math.min(XP_CAP, r.xp | 0).toLocaleString()}</b></span>` : '';
-      $('resLoot').innerHTML = xpChip || lootChips ? `<div class="rloot-h">ごほうび</div>${xpChip}${lootChips}` : '';
+      // experience is its own line under the summary; the ごほうび box holds materials only
+      $('resXp').innerHTML = r.xp > 0 ? `<span>経験値</span><b>+${Math.min(XP_CAP, r.xp | 0).toLocaleString()}</b>` : '';
+      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map((m, i) => matChip(m, '+' + r.loot[m]).replace('style="', `style="animation-delay:${(1.22 + i * 0.12).toFixed(2)}s;`)).join('');
+      $('resLoot').innerHTML = lootChips ? `<div class="rloot-h">ごほうび</div>${lootChips}` : '';
       // the best of the four stands in front of the lantern
       const best = HEROES[r.mvp] ? r.mvp : (r.party.find(p => HEROES[p.kind]) || {}).kind;
       $('resMvp').innerHTML = best && r.win ? `<b>MVP</b>${HEROES[best].name}` : best ? 'あきらめずに、もう一度' : '';
       $('result').classList.remove('hide', 'skip');
       // tempo: title and rank pop, then rewards count up, then the party one by one; a tap shows everything at once
-      const xpEl = $('resLoot').querySelector('.mat.xp b'), xpFull = Math.min(XP_CAP, r.xp | 0);
+      const xpEl = $('resXp').querySelector('b'), xpFull = Math.min(XP_CAP, r.xp | 0);
       let counted = false;
       const finishCount = () => { if (xpEl && !counted) { counted = true; xpEl.textContent = '+' + xpFull.toLocaleString(); } };
       if (xpEl && xpFull > 0) { const t0 = performance.now() + 1000;

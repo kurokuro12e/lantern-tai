@@ -341,11 +341,15 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 .bar .v{font:600 18px/1.25 var(--num);letter-spacing:.02em;text-align:right;font-variant-numeric:tabular-nums}
 .bar .t{align-self:start;margin-top:6px;height:7px;border-radius:3px;background:rgba(255,235,200,.13);overflow:hidden}.bar .t i{display:block;height:100%;border-radius:3px;background:var(--c)}
 .bar .x{font:500 13px/1.45 var(--num);letter-spacing:.02em;text-align:right;color:#e6d3ab;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* experience stands on its own line, apart from the material rewards */
+#resXp{display:flex;justify-content:space-between;align-items:baseline;padding:1px 6px 0}
+#resXp:empty{display:none}
+#resXp span{font:700 11.5px/1.4 var(--body);color:var(--gold);letter-spacing:.24em}
+#resXp b{font:600 23px/1.2 var(--num);letter-spacing:.03em;color:#ffc866;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,176,74,.45)}
 #resLoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 11px 9px;border-radius:13px;background:rgba(33,24,41,.72);box-shadow:inset 0 0 0 1px var(--line)}
 #resLoot:empty{display:none}#resLv:empty{display:none}
 .rloot-h{flex:1 0 100%;font:700 11.5px/1.3 var(--body);color:var(--gold);letter-spacing:.24em;margin-bottom:-2px}
 #resLoot .mat{font-family:var(--num);font-size:14px;letter-spacing:.02em;padding:4px 11px 4px 9px;border-radius:10px}
-#resLoot .mat.xp{background:rgba(255,200,102,.16);box-shadow:inset 0 0 0 1px var(--gold);font-size:16.5px;font-weight:600}
 #result .rfoot{width:100%;max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px calc(16px + var(--sar)) calc(11px + var(--sab)) calc(16px + var(--sal))}
 #result .rfoot .big{grid-column:1/-1}#result .rfoot .ghost{min-height:48px}#result .rfoot .note{grid-column:1/-1}
 #resWho{font:800 14.5px/1.4 var(--disp);letter-spacing:.06em;color:var(--cream);text-shadow:0 1px 6px #000}
@@ -357,9 +361,9 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 #result:not(.skip) #resRank{animation:pop .5s var(--ease) .38s backwards}
 #result:not(.skip) .mvpn{animation:rise .4s var(--ease) .72s backwards}
 #result:not(.skip) #resSum{animation:rise .45s var(--ease) .85s backwards}
-#result:not(.skip) #resLoot{animation:rise .45s var(--ease) .98s backwards}
+#result:not(.skip) #resXp{animation:rise .45s var(--ease) .95s backwards}
+#result:not(.skip) #resLoot{animation:rise .45s var(--ease) 1.12s backwards}
 #result:not(.skip) #resLoot .mat{animation:pop .35s var(--ease) backwards}
-#result:not(.skip) #resLoot .mat.xp{animation-delay:1s}
 #result:not(.skip) .rhead{animation:rise .4s var(--ease) 1.38s backwards}
 #result:not(.skip) .bar{animation:rise .45s var(--ease) backwards}
 #result:not(.skip) .bar .t i{transform-origin:left;animation:grow .6s var(--ease) backwards;animation-delay:inherit}

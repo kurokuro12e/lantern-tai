@@ -360,11 +360,15 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 .bar .v{font:600 18px/1.25 var(--num);letter-spacing:.02em;text-align:right;font-variant-numeric:tabular-nums}
 .bar .t{align-self:start;margin-top:6px;height:7px;border-radius:3px;background:rgba(255,235,200,.13);overflow:hidden}.bar .t i{display:block;height:100%;border-radius:3px;background:var(--c)}
 .bar .x{font:500 13px/1.45 var(--num);letter-spacing:.02em;text-align:right;color:#e6d3ab;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* experience stands on its own line, apart from the material rewards */
+#resXp{display:flex;justify-content:space-between;align-items:baseline;padding:1px 6px 0}
+#resXp:empty{display:none}
+#resXp span{font:700 11.5px/1.4 var(--body);color:var(--gold);letter-spacing:.24em}
+#resXp b{font:600 23px/1.2 var(--num);letter-spacing:.03em;color:#ffc866;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,176,74,.45)}
 #resLoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 11px 9px;border-radius:13px;background:rgba(33,24,41,.72);box-shadow:inset 0 0 0 1px var(--line)}
 #resLoot:empty{display:none}#resLv:empty{display:none}
 .rloot-h{flex:1 0 100%;font:700 11.5px/1.3 var(--body);color:var(--gold);letter-spacing:.24em;margin-bottom:-2px}
 #resLoot .mat{font-family:var(--num);font-size:14px;letter-spacing:.02em;padding:4px 11px 4px 9px;border-radius:10px}
-#resLoot .mat.xp{background:rgba(255,200,102,.16);box-shadow:inset 0 0 0 1px var(--gold);font-size:16.5px;font-weight:600}
 #result .rfoot{width:100%;max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px calc(16px + var(--sar)) calc(11px + var(--sab)) calc(16px + var(--sal))}
 #result .rfoot .big{grid-column:1/-1}#result .rfoot .ghost{min-height:48px}#result .rfoot .note{grid-column:1/-1}
 #resWho{font:800 14.5px/1.4 var(--disp);letter-spacing:.06em;color:var(--cream);text-shadow:0 1px 6px #000}
@@ -376,9 +380,9 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
 #result:not(.skip) #resRank{animation:pop .5s var(--ease) .38s backwards}
 #result:not(.skip) .mvpn{animation:rise .4s var(--ease) .72s backwards}
 #result:not(.skip) #resSum{animation:rise .45s var(--ease) .85s backwards}
-#result:not(.skip) #resLoot{animation:rise .45s var(--ease) .98s backwards}
+#result:not(.skip) #resXp{animation:rise .45s var(--ease) .95s backwards}
+#result:not(.skip) #resLoot{animation:rise .45s var(--ease) 1.12s backwards}
 #result:not(.skip) #resLoot .mat{animation:pop .35s var(--ease) backwards}
-#result:not(.skip) #resLoot .mat.xp{animation-delay:1s}
 #result:not(.skip) .rhead{animation:rise .4s var(--ease) 1.38s backwards}
 #result:not(.skip) .bar{animation:rise .45s var(--ease) backwards}
 #result:not(.skip) .bar .t i{transform-origin:left;animation:grow .6s var(--ease) backwards;animation-delay:inherit}
@@ -662,6 +666,7 @@ background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(150,74,14,.2)
   <div class="rin">
     <div class="rtop"><div class="stage" id="resStage"></div><div class="rt"><h2 id="resTitle">おばけ退治 成功</h2><div id="resWho"></div><div class="rank" id="resRank">S</div><div class="mvpn" id="resMvp"></div></div></div>
     <div class="rmid"><div class="sum" id="resSum"></div>
+    <div id="resXp"></div>
     <div class="rhead"><span>隊の成績</span><span>ダメージ</span></div>
     <div class="bars" id="resBars"></div>
     <div class="loot" id="resLoot"></div></div>
@@ -14640,7 +14645,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '7850f8d899', BUILD_AT = 1798602280133; // filled in by build.mjs
+const BUILD = '2689bf7ab0', BUILD_AT = 1798603342556; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -15538,16 +15543,16 @@ class UI {
         const sub = [u && u.from ? `体力+${u.hp} 攻撃+${u.atk}` : '', p.heal ? '回復 ' + p.heal.toLocaleString() : ''].filter(Boolean).join('　');
         return `<div class="bar" style="--c:${h ? h.color : p.color};animation-delay:${(1.45 + i * 0.18).toFixed(2)}s">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
           <div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><div class="x">${sub}</div></div>`; }).join('');
-      // rewards in one place: experience first, then the materials, under one heading
-      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map((m, i) => matChip(m, '+' + r.loot[m]).replace('style="', `style="animation-delay:${(1.1 + i * 0.12).toFixed(2)}s;`)).join('');
-      const xpChip = r.xp > 0 ? `<span class="mat xp" style="--mc:#ffc866">経験値<b>+${Math.min(XP_CAP, r.xp | 0).toLocaleString()}</b></span>` : '';
-      $('resLoot').innerHTML = xpChip || lootChips ? `<div class="rloot-h">ごほうび</div>${xpChip}${lootChips}` : '';
+      // experience is its own line under the summary; the ごほうび box holds materials only
+      $('resXp').innerHTML = r.xp > 0 ? `<span>経験値</span><b>+${Math.min(XP_CAP, r.xp | 0).toLocaleString()}</b>` : '';
+      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map((m, i) => matChip(m, '+' + r.loot[m]).replace('style="', `style="animation-delay:${(1.22 + i * 0.12).toFixed(2)}s;`)).join('');
+      $('resLoot').innerHTML = lootChips ? `<div class="rloot-h">ごほうび</div>${lootChips}` : '';
       // the best of the four stands in front of the lantern
       const best = HEROES[r.mvp] ? r.mvp : (r.party.find(p => HEROES[p.kind]) || {}).kind;
       $('resMvp').innerHTML = best && r.win ? `<b>MVP</b>${HEROES[best].name}` : best ? 'あきらめずに、もう一度' : '';
       $('result').classList.remove('hide', 'skip');
       // tempo: title and rank pop, then rewards count up, then the party one by one; a tap shows everything at once
-      const xpEl = $('resLoot').querySelector('.mat.xp b'), xpFull = Math.min(XP_CAP, r.xp | 0);
+      const xpEl = $('resXp').querySelector('b'), xpFull = Math.min(XP_CAP, r.xp | 0);
       let counted = false;
       const finishCount = () => { if (xpEl && !counted) { counted = true; xpEl.textContent = '+' + xpFull.toLocaleString(); } };
       if (xpEl && xpFull > 0) { const t0 = performance.now() + 1000;
