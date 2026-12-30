@@ -42,6 +42,12 @@ for (const o of [{}, { mission: 'toro' }]) { const pay = d => { const g = start(
   check('the second form starts', !!b.form2 && Math.abs(b.spd - base * 1.4) < 1e-9, `spd ${base} -> ${b.spd}`);
   b.ai.think = () => {}; b.lock = 0; b.vx = b.vz = 0; for (let i = 0; i < 60; i++) { b.input.mx = 1; b.input.mz = 0; g.step(DT); }
   check('and it walks at the faster speed', b.vx > base * 1.3, `vx ${b.vx.toFixed(2)} vs base ${base}`); }
+// 6c. oni is truly hard: pain, walk speed and warning pace, not just hp (Dec 30: beaten at Lv14-15 with no downs at hp/atk x2)
+{ const bossAt = d => { const g = start('hisame', d); while (!g.boss) g.step(DT); return g.boss; };
+  const n = bossAt('normal'), x = bossAt('oni');
+  check('oni boss hits much harder and walks faster', x.atk > n.atk * 2.5 && x.spd > n.spd * 1.15 && x.maxHp > n.maxHp * 2.3,
+    `atk ${n.atk}->${x.atk} spd ${n.spd}->${x.spd.toFixed(2)} hp ${n.maxHp}->${x.maxHp}`);
+  check('oni warnings come sooner', x.ai.speed() < n.ai.speed() * 0.85, `${n.ai.speed()} -> ${x.ai.speed().toFixed(2)}`); }
 // 7. the friend's phone: a thrown rock is not a shake, and a friend who comes back sees the second form and the ice
 { const g = quiet('gantetsu', { guestHero: 'iwao' }), m = new MirrorGame({}); g.enableNet(); g.boss.pos.set(10, 0, 0); g.boss.ai.run('rocks'); let host = 0, friend = 0, bad = 0, rocks = 0;
   const pe = m.playEvent.bind(m); m.playEvent = e => { if (e[1] === 'k' && e.length > 5) rocks++; pe(e); };

@@ -1,5 +1,7 @@
 // ===== game core (simulation; runs without a DOM too) =====
-const DIFFS = { normal: { hp: 1, atk: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, label: 'むずかしい' }, oni: { hp: 2.0, atk: 2.0, label: '鬼むずかしい' } };
+// spd: how fast enemies walk; pace: how fast their warnings and next attacks come (smaller = sooner)
+// oni (Dec 30): hp/atk x2 was beaten at Lv14-15 with no downs, so oni is now pain + speed + pace, not a hp sponge
+const DIFFS = { normal: { hp: 1, atk: 1, spd: 1, pace: 1, label: 'ふつう' }, hard: { hp: 1.45, atk: 1.4, spd: 1.08, pace: 0.92, label: 'むずかしい' }, oni: { hp: 2.4, atk: 2.6, spd: 1.18, pace: 0.8, label: '鬼むずかしい' } };
 const WAVES = [
   { title: 'WAVE 1', sub: 'ボンボリの群れ', spawns: [['kemurin', 4], ['kemurin', 4, 5]] },
   { title: 'WAVE 2', sub: 'ヒトツガサとヤブレ灯に注意', spawns: [['kemurin', 4], ['hitotsume', 3, 1.5], ['yabure', 2, 4], ['kemurin', 3, 8]] },

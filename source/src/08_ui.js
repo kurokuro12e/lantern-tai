@@ -286,7 +286,7 @@ class UI {
     if (this.bossFrom === 'online' && on) { if (on.role === 'guest') return (on.want && on.want.diff) || (on.hostPeer() && on.hostPeer().presence.diff) || 'normal'; return on.diff; }
     return this.app.diff; }
   recInfo(k, diff) { const b = (String(k).startsWith('m:') && MISSIONS[k.slice(2)]) || BOSSES[k] || BOSSES.kurayami, t = this.teamLv();
-    const dd = diff || this.curDiff(), rec = b.rec + (dd === 'hard' ? 10 : dd === 'oni' ? 20 : 0), gap = rec - t;
+    const dd = diff || this.curDiff(), rec = Math.min(MAX_LV, b.rec + (dd === 'hard' ? 10 : dd === 'oni' ? 12 : 0)), gap = rec - t;
     return { rec, cls: gap <= 0 ? 'ok' : gap <= 5 ? 'near' : 'far', text: gap <= 0 ? 'ちょうどいい' : gap <= 5 ? '少しきびしい' : 'かなりきびしい' }; }
   oniUnlocked(k) { const c = (store.get('cleared', {}) || {})[k] || {}; return !!c.hard; }
   clearMark(k) { const c = (store.get('cleared', {}) || {})[k] || {};
@@ -789,22 +789,36 @@ class UI {
       $('result').classList.toggle('win', !!r.win);
       $('cutin').classList.remove('on'); $('banner').classList.remove('on'); this.cutT = this.bannerT = 0;
       $('resTitle').textContent = r.mission ? (r.win ? 'ミッション成功' : 'ミッション失敗') : r.win ? 'おばけ退治 成功' : (r.time >= TIME_LIMIT ? '時間切れ' : '全滅してしまった');
+      const df0 = ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : guest ? ((this.app.online.hostPeer() && this.app.online.hostPeer().presence.diff) || 'normal') : on ? this.app.online.diff : this.app.diff;
+      const who = r.mission ? (MISSIONS[r.mission] || {}).name : (ENEMIES[r.boss] || {}).name;
+      $('resWho').innerHTML = who ? `${who}<span class="rdiff ${df0}">${DIFFS[df0].label}</span>` : '';
       $('resRank').textContent = r.win ? r.rank : '残念';
       const mm = Math.floor(r.time / 60) + '分' + String(r.time % 60).padStart(2, '0') + '秒';
       $('resSum').innerHTML = `<div><span>タイム</span>${mm}</div><div><span>ダウン</span>${r.downs}回</div><div><span>${r.mission ? 'ミッション' : '到達'}</span>${r.mission ? MISSIONS[r.mission].name : r.win ? 'ボス撃破' : (wavesFor(r.boss)[Math.min(r.waveReached, WAVES.length) - 1] || WAVES[0]).title}</div>`;
       const mx = Math.max(...r.party.map(p => p.dmg + p.heal)) || 1;
-      $('resBars').innerHTML = r.party.map(p => { const u = ups[p.kind], h = HEROES[p.kind], src = h && this.thumbImg(p.kind) ? this.app.pv.thumb(p.kind) : '';
+      $('resBars').innerHTML = r.party.map((p, i) => { const u = ups[p.kind], h = HEROES[p.kind], src = h && this.thumbImg(p.kind) ? this.app.pv.thumb(p.kind) : '';
         const sub = [u && u.from ? `体力+${u.hp} 攻撃+${u.atk}` : '', p.heal ? '回復 ' + p.heal.toLocaleString() : ''].filter(Boolean).join('　');
-        return `<div class="bar" style="--c:${h ? h.color : p.color}">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
+        return `<div class="bar" style="--c:${h ? h.color : p.color};animation-delay:${(1.45 + i * 0.18).toFixed(2)}s">${src ? `<img class="face" alt="" src="${src}">` : '<span class="face"></span>'}<div class="n">${p.name}${u ? (u.from ? `<span class="up">Lv${u.from}→${u.lv}</span>` : `<small>Lv${u.lv}</small>`) : ''}</div><div class="v">${p.dmg.toLocaleString()}</div>
           <div class="t"><i style="width:${((p.dmg + p.heal) / mx * 100).toFixed(1)}%"></i></div><div class="x">${sub}</div></div>`; }).join('');
       // rewards in one place: experience first, then the materials, under one heading
-      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map(m => matChip(m, '+' + r.loot[m])).join('');
+      const lootChips = MAT_ORDER.filter(m => r.loot && r.loot[m]).map((m, i) => matChip(m, '+' + r.loot[m]).replace('style="', `style="animation-delay:${(1.1 + i * 0.12).toFixed(2)}s;`)).join('');
       const xpChip = r.xp > 0 ? `<span class="mat xp" style="--mc:#ffc866">経験値<b>+${Math.min(XP_CAP, r.xp | 0).toLocaleString()}</b></span>` : '';
       $('resLoot').innerHTML = xpChip || lootChips ? `<div class="rloot-h">ごほうび</div>${xpChip}${lootChips}` : '';
       // the best of the four stands in front of the lantern
       const best = HEROES[r.mvp] ? r.mvp : (r.party.find(p => HEROES[p.kind]) || {}).kind;
       $('resMvp').innerHTML = best && r.win ? `<b>MVP</b>${HEROES[best].name}` : best ? 'あきらめずに、もう一度' : '';
-      $('result').classList.remove('hide');
+      $('result').classList.remove('hide', 'skip');
+      // tempo: title and rank pop, then rewards count up, then the party one by one; a tap shows everything at once
+      const xpEl = $('resLoot').querySelector('.mat.xp b'), xpFull = Math.min(XP_CAP, r.xp | 0);
+      let counted = false;
+      const finishCount = () => { if (xpEl && !counted) { counted = true; xpEl.textContent = '+' + xpFull.toLocaleString(); } };
+      if (xpEl && xpFull > 0) { const t0 = performance.now() + 1000;
+        const tick = now => { if (counted || this.app.game.state !== 'result') return;
+          const k = Math.min(1, Math.max(0, (now - t0) / 650));
+          xpEl.textContent = '+' + Math.round(xpFull * k).toLocaleString();
+          if (k < 1) requestAnimationFrame(tick); else counted = true; };
+        requestAnimationFrame(tick); setTimeout(finishCount, 2000); }
+      $('result').onclick = e => { if (e.target.closest('button')) return; $('result').classList.add('skip'); finishCount(); };
       if (best) { this.resOn = true; this.resBest = [best, !!r.win]; this.resFigure(); }
       $('hud').classList.add('hide'); $('ctl').classList.add('hide');
     }, r.win ? 2200 : 1400);

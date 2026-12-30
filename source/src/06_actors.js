@@ -13,14 +13,14 @@ class Actor {
     this.model = buildModel(mdef); this.spinProps = spinPropsOf(this.model);
     this.anim = new Animator(this.model, mdef.style);
     this.pos = new THREE.Vector3(x, 0, z); this.vx = 0; this.vz = 0; this.facing = isHero ? Math.PI : 0;
-    const diff = game.diff;
+    const diff = game.diff, dHalf = kind === 'akebo' ? 0.5 : 1, dMul = v => 1 + ((v || 1) - 1) * dHalf;
     this.mods = gearMods(isHero && game.gear ? game.gear[kind] : null);
     this.lv = isHero ? clamp((game.levels && game.levels[kind]) | 0 || 1, 1, MAX_LV) : 1;
-    this.maxHp = isHero ? Math.round(this.def.hp * this.mods.hp * levelHp(this.lv)) : Math.round(this.def.hp * diff.hp);
+    this.maxHp = isHero ? Math.round(this.def.hp * this.mods.hp * levelHp(this.lv)) : Math.round(this.def.hp * dMul(diff.hp));
     this.hp = this.maxHp;
-    this.atk = isHero ? this.def.atk * this.mods.atk * levelAtk(this.lv) : this.def.atk * diff.atk;
+    this.atk = isHero ? this.def.atk * this.mods.atk * levelAtk(this.lv) : this.def.atk * dMul(diff.atk);
     this.skillCd = isHero ? this.def.skillCd * this.mods.cd : 0;
-    this.spd = this.def.spd; // own copy: the final boss's second form walks 1.4x faster (a.spd *= 1.4)
+    this.spd = this.def.spd * (isHero ? 1 : dMul(diff.spd)); // own copy: the final boss's second form walks 1.4x faster (a.spd *= 1.4); harder difficulties walk faster too
     this.slowT = 0;
     this.radius = this.def.radius * (mdef.scale && !isHero ? Math.min(mdef.scale, 1.2) : 1);
     if (this.def.boss) this.radius = this.def.radius;
@@ -682,7 +682,7 @@ class EnemyAI {
   }
   attack(t) {
     const a = this.a, g = a.game, d = a.def;
-    a.faceTo(t.pos); a.cd.atk = d.cd * (0.85 + rnd() * 0.3);
+    a.faceTo(t.pos); a.cd.atk = d.cd * (0.85 + rnd() * 0.3) * (this.a.game.diff.pace || 1);
     if (a.kind === 'kemurin') {
       a.anim.setLoop('windup');
       const tl = g.telegraph({ owner: a, shape: 'cone', x: a.pos.x, z: a.pos.z, facing: a.facing, r: 2.4, ang: 1.6, delay: d.windup, hurts: 0,
@@ -754,7 +754,7 @@ class BossAI extends EnemyAI {
     if (d > 4.5) { const dx = t.pos.x - a.pos.x, dz = t.pos.z - a.pos.z; inp.mx = dx / d; inp.mz = dz / d; }
     a.facing = angLerp(a.facing, angTo(a.pos, t.pos), Math.min(1, dt * 3));
   }
-  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.62 : 1); }
+  speed() { return (this.phase === 3 ? 0.72 : this.phase === 2 ? 0.85 : 1) * (this.a.kind === 'yasha' ? 0.9 : 1) * (this.a.form2 ? 0.62 : 1) * (this.a.kind === 'akebo' ? 1 - (1 - (this.a.game.diff.pace || 1)) / 2 : this.a.game.diff.pace || 1); }
   roar() {
     const a = this.a, g = a.game;
     a.cancelAction();
@@ -813,7 +813,7 @@ class BossAI extends EnemyAI {
   pattern() {
     const a = this.a, list = (this.meta.patterns || BOSS_PATTERNS)[this.phase].filter(p => !this.last.includes(p));
     const p = pick(list); this.last.push(p); if (this.last.length > 3) this.last.shift();
-    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.12 : 0.3) : 1);
+    this.patternCd = ((this.phase === 3 ? 2.0 : this.phase === 2 ? 2.6 : 3.3) + rnd()) * (this.a.kind === 'yasha' ? 0.82 : this.a.kind === 'akebo' ? (this.a.form2 ? 0.12 : 0.3) : 1) * (a.kind === 'akebo' ? 1 - (1 - (a.game.diff.pace || 1)) / 2 : a.game.diff.pace || 1);
     this.run(p);
   }
   run(p) {
