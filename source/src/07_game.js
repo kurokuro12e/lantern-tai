@@ -136,27 +136,30 @@ class Game {
     this.state = 'result';
     const t = Math.round(this.clock);
     const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
-    const downs = party.reduce((s, p) => s + p.downs, 0), hard = this.diffKey === 'hard' || this.diffKey === 'oni'; // 鬼 pays at least what むずかしい does
+    const downs = party.reduce((s, p) => s + p.downs, 0), oni = this.diffKey === 'oni', hard = oni || this.diffKey === 'hard';
+    const tier = oni ? 2 : hard ? 1 : 0, xpMul = oni ? 2 : hard ? 1.5 : 1; // 鬼 pays more than むずかしい: xp x2 (vs x1.5) and more materials below
     let score = 0;
-    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (hard ? 10 : 0);
+    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + tier * 10;
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
     let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0, dawn: 0 };
-    if (this.mission) loot = this.mission.loot(win, rank, hard);
+    if (this.mission) loot = this.mission.loot(win, rank, tier);
     else if (win) {
       const bm = BOSSES[this.bossKind] || BOSSES.kurayami;
-      loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
-      if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
-      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
-      loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
+      loot[bm.mat] += (oni ? 6 : hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
+      if (bm.mat !== 'crystal') loot.crystal += (oni ? 2 : 1) + Math.floor(rnd() * 2);
+      loot.horn = tier + (rnd() < (oni ? 0.75 : hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
+      loot.gold = rank === 'S' ? 1 + tier : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
     if (win) { // the prize materials burst out where the boss fell (or around the party, for a mission)
       const at = this.boss && !this.mission ? this.boss.pos : (this.player ? this.player.pos : { x: 0, z: 0 });
       for (const k of MAT_ORDER) { const n = loot[k] | 0; if (n > 0 && (this.mission || (k !== 'cloth' && k !== 'fang'))) this.spawnDrop(k, at, Math.min(n, 4)); }
       this.sfx('heal');
     }
-    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (hard ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
-    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (hard ? 1.5 : 1)) : 0;
+    // the final boss has no waves before him, so a win counts double the base: 600 xp on ふつう (900 むずかしい, 1200 鬼)
+    const xpBase = win && this.bossKind === 'akebo' ? 300 : (win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4));
+    const xp = Math.round(xpBase * xpMul * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
+    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * xpMul) : 0;
     this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, diff: this.diffKey, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound

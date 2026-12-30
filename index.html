@@ -12234,6 +12234,7 @@ class Actor {
     this.hp = this.maxHp;
     this.atk = isHero ? this.def.atk * this.mods.atk * levelAtk(this.lv) : this.def.atk * diff.atk;
     this.skillCd = isHero ? this.def.skillCd * this.mods.cd : 0;
+    this.spd = this.def.spd; // own copy: the final boss's second form walks 1.4x faster (a.spd *= 1.4)
     this.slowT = 0;
     this.radius = this.def.radius * (mdef.scale && !isHero ? Math.min(mdef.scale, 1.2) : 1);
     if (this.def.boss) this.radius = this.def.radius;
@@ -12323,7 +12324,7 @@ class Actor {
       if (dashing) { this.stamina = Math.max(0, this.stamina - STAMINA.drain * dt); this.restT = STAMINA.delay; if (this.stamina <= 0) { this.tired = true; if (this.isPlayer) g.floatText(this, 'へとへと', 'miss'); } }
       else { if (this.restT > 0) this.restT -= dt; else this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.regen * (this.tired ? 0.8 : 1) * dt); if (this.tired && this.stamina >= STAMINA.ready) this.tired = false; }
     }
-    const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
+    const spd = this.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
     if (dashing && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); } // dashing already means ml > 0.3
     if (ml > 1) { mx /= ml; mz /= ml; }
     const mm = this.lock > 0 ? this.moveMul : 1;
@@ -13389,27 +13390,30 @@ class Game {
     this.state = 'result';
     const t = Math.round(this.clock);
     const party = this.heroes.map(h => ({ kind: h.kind, name: h.def.name, color: h.def.color, dmg: Math.round(h.stats.dmg), heal: Math.round(h.stats.heal), downs: h.stats.downs, revives: h.stats.revives, player: h.isPlayer }));
-    const downs = party.reduce((s, p) => s + p.downs, 0), hard = this.diffKey === 'hard' || this.diffKey === 'oni'; // 鬼 pays at least what むずかしい does
+    const downs = party.reduce((s, p) => s + p.downs, 0), oni = this.diffKey === 'oni', hard = oni || this.diffKey === 'hard';
+    const tier = oni ? 2 : hard ? 1 : 0, xpMul = oni ? 2 : hard ? 1.5 : 1; // 鬼 pays more than むずかしい: xp x2 (vs x1.5) and more materials below
     let score = 0;
-    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + (hard ? 10 : 0);
+    if (win) score = (this.mission ? this.mission.score(win) : 100 - Math.max(0, (t - 180) / 4)) - downs * 6 + tier * 10;
     const rank = !win ? '-' : score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 50 ? 'B' : 'C';
     const mvp = party.reduce((b, p) => (p.dmg + p.heal * 1.2 + p.revives * 300) > (b.dmg + b.heal * 1.2 + b.revives * 300) ? p : b, party[0]);
     let loot = { cloth: this.loot.cloth, fang: this.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0, dawn: 0 };
-    if (this.mission) loot = this.mission.loot(win, rank, hard);
+    if (this.mission) loot = this.mission.loot(win, rank, tier);
     else if (win) {
       const bm = BOSSES[this.bossKind] || BOSSES.kurayami;
-      loot[bm.mat] += (hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
-      if (bm.mat !== 'crystal') loot.crystal += 1 + Math.floor(rnd() * 2);
-      loot.horn = (hard ? 1 : 0) + (rnd() < (hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
-      loot.gold = rank === 'S' ? (hard ? 2 : 1) : 0;
+      loot[bm.mat] += (oni ? 6 : hard ? 4 : 2) + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0) + Math.floor(rnd() * 2);
+      if (bm.mat !== 'crystal') loot.crystal += (oni ? 2 : 1) + Math.floor(rnd() * 2);
+      loot.horn = tier + (rnd() < (oni ? 0.75 : hard ? 0.6 : 0.45) + (bm.stars - 2) * 0.15 ? 1 : 0);
+      loot.gold = rank === 'S' ? 1 + tier : 0;
     } else { loot.cloth = Math.floor(loot.cloth / 2); loot.fang = Math.floor(loot.fang / 2); }
     if (win) { // the prize materials burst out where the boss fell (or around the party, for a mission)
       const at = this.boss && !this.mission ? this.boss.pos : (this.player ? this.player.pos : { x: 0, z: 0 });
       for (const k of MAT_ORDER) { const n = loot[k] | 0; if (n > 0 && (this.mission || (k !== 'cloth' && k !== 'fang'))) this.spawnDrop(k, at, Math.min(n, 4)); }
       this.sfx('heal');
     }
-    const xp = Math.round(((win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4))) * (hard ? 1.5 : 1) * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
-    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * (hard ? 1.5 : 1)) : 0;
+    // the final boss has no waves before him, so a win counts double the base: 600 xp on ふつう (900 むずかしい, 1200 鬼)
+    const xpBase = win && this.bossKind === 'akebo' ? 300 : (win ? 150 : 50) + 30 * Math.max(0, Math.min(this.waveIdx, 4));
+    const xp = Math.round(xpBase * xpMul * (1 + ((BOSSES[this.bossKind] || {}).stars - 2 || 0) * 0.25));
+    const mxp = this.mission ? Math.round(this.mission.def.xp * (win ? 1 : 0.35) * xpMul) : 0;
     this.result = { rid: Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36), xp: this.mission ? mxp : xp, loot, win, boss: this.bossKind, diff: this.diffKey, mission: this.mission ? this.mission.id : null, time: t, party, downs, rank, mvp: mvp.kind, waveReached: this.waveIdx + 1, bossHp: this.boss ? this.boss.hp / this.boss.maxHp : 1 };
     for (const h of this.heroes) if (h.active) { h.cancelAction(); h.anim.setLoop(win ? 'victory' : null); }
     if (win) Sound.music('win'); else { this.sfx('lose'); Sound.music('calm'); } // the victory music has its own fanfare, so no extra sound
@@ -14135,9 +14139,9 @@ class Mission {
     else { this.obj.hp = s[0] / 1000 * this.obj.maxHp; this.obj.active = this.obj.hp > 0; }
   }
   // ---- what the result gives ----
-  loot(win, rank, hard) {
+  loot(win, rank, tier) { // tier: 0 ふつう, 1 むずかしい, 2 鬼 (鬼 pays more than むずかしい)
     const l = { cloth: this.g.loot.cloth, fang: this.g.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
-    if (win) { for (const m in this.def.reward) l[m] += this.def.reward[m] * (hard ? 2 : 1); if (rank === 'S') { l.gold += 1; l.horn += hard ? 1 : 0; } }
+    if (win) { for (const m in this.def.reward) l[m] += this.def.reward[m] * (tier + 1); if (rank === 'S') { l.gold += tier === 2 ? 2 : 1; l.horn += tier; } }
     else { l.cloth = Math.floor(l.cloth / 2); l.fang = Math.floor(l.fang / 2); }
     return l;
   }
@@ -14609,7 +14613,7 @@ class Friends {
 
 // ===== home-screen app: how to add it, moving the records into it, and staying up to date =====
 // Only the self-hosted build can be added to a home screen; everything here stays off in the one-file page.
-const BUILD = '14cbde4f47', BUILD_AT = 1798570691730; // filled in by build.mjs
+const BUILD = 'f0f306476f', BUILD_AT = 1798591645017; // filled in by build.mjs
 class HomeApp {
   constructor(app) {
     this.app = app; this.on = STANDALONE; this.newer = null; this.lastCheck = 0; this.hiddenAt = 0;
@@ -14711,6 +14715,7 @@ const $ = id => document.getElementById(id);
 // so several people can share one phone; each phone in two-player keeps its own.
 const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed', 'lastmate', 'cleared'];
 const SAVE_VER = 3;
+const XP_CAP = 1200; // most one result can pay: beating the final boss on 鬼 (600 ふつう / 900 むずかしい / 1200 鬼)
 const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
@@ -15485,7 +15490,7 @@ class UI {
     // experience first, so each row can show the level it ended on
     const ups = {};
     if (!already && r.xp > 0 && Array.isArray(r.party)) {
-      const xp = store.get('xp', {}), eqAll = store.get('equip', {}), add = Math.min(400, r.xp | 0);
+      const xp = store.get('xp', {}), eqAll = store.get('equip', {}), add = Math.min(XP_CAP, r.xp | 0);
       for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + add; const after = levelFromXp(xp[p.kind]).lv, u = ups[p.kind] = { add, lv: after };
         if (after > before) { const e = eqAll[p.kind] || {}, s0 = heroStats(p.kind, before, [e.w, e.c]), s1 = heroStats(p.kind, after, [e.w, e.c]); u.from = before; u.hp = s1.hp - s0.hp; u.atk = s1.atk - s0.atk; } }
       store.set('xp', xp); this.buildCards();
@@ -15531,7 +15536,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null, boss: BOSS_ORDER.includes(r.boss) ? r.boss : null, diff: ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : null };
+  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(XP_CAP, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null, boss: BOSS_ORDER.includes(r.boss) ? r.boss : null, diff: ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear

@@ -20,6 +20,7 @@ class Actor {
     this.hp = this.maxHp;
     this.atk = isHero ? this.def.atk * this.mods.atk * levelAtk(this.lv) : this.def.atk * diff.atk;
     this.skillCd = isHero ? this.def.skillCd * this.mods.cd : 0;
+    this.spd = this.def.spd; // own copy: the final boss's second form walks 1.4x faster (a.spd *= 1.4)
     this.slowT = 0;
     this.radius = this.def.radius * (mdef.scale && !isHero ? Math.min(mdef.scale, 1.2) : 1);
     if (this.def.boss) this.radius = this.def.radius;
@@ -109,7 +110,7 @@ class Actor {
       if (dashing) { this.stamina = Math.max(0, this.stamina - STAMINA.drain * dt); this.restT = STAMINA.delay; if (this.stamina <= 0) { this.tired = true; if (this.isPlayer) g.floatText(this, 'へとへと', 'miss'); } }
       else { if (this.restT > 0) this.restT -= dt; else this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.regen * (this.tired ? 0.8 : 1) * dt); if (this.tired && this.stamina >= STAMINA.ready) this.tired = false; }
     }
-    const spd = this.def.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
+    const spd = this.spd * (this.slowMul || 1) * (dashing ? 1.6 : 1);
     if (dashing && (this.dashFx = (this.dashFx || 0) - dt) <= 0) { this.dashFx = 0.12; g.world.fx.burst(new THREE.Vector3(this.pos.x, 0.15, this.pos.z), 0xd8d0c0, 2, 1.2, 0.5, 0.35); } // dashing already means ml > 0.3
     if (ml > 1) { mx /= ml; mz /= ml; }
     const mm = this.lock > 0 ? this.moveMul : 1;

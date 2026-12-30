@@ -209,9 +209,9 @@ class Mission {
     else { this.obj.hp = s[0] / 1000 * this.obj.maxHp; this.obj.active = this.obj.hp > 0; }
   }
   // ---- what the result gives ----
-  loot(win, rank, hard) {
+  loot(win, rank, tier) { // tier: 0 ふつう, 1 むずかしい, 2 鬼 (鬼 pays more than むずかしい)
     const l = { cloth: this.g.loot.cloth, fang: this.g.loot.fang, crystal: 0, horn: 0, gold: 0, bolt: 0, blade: 0 };
-    if (win) { for (const m in this.def.reward) l[m] += this.def.reward[m] * (hard ? 2 : 1); if (rank === 'S') { l.gold += 1; l.horn += hard ? 1 : 0; } }
+    if (win) { for (const m in this.def.reward) l[m] += this.def.reward[m] * (tier + 1); if (rank === 'S') { l.gold += tier === 2 ? 2 : 1; l.horn += tier; } }
     else { l.cloth = Math.floor(l.cloth / 2); l.fang = Math.floor(l.fang / 2); }
     return l;
   }

@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 // so several people can share one phone; each phone in two-player keeps its own.
 const ACCT_KEYS = ['mats', 'items', 'equip', 'party', 'xp', 'best', 'boss', 'fcode', 'friends', 'mission', 'claimed', 'lastmate', 'cleared'];
 const SAVE_VER = 3;
+const XP_CAP = 1200; // most one result can pay: beating the final boss on 鬼 (600 ふつう / 900 むずかしい / 1200 鬼)
 const MOVE_SET = ['ctl', 'howto', 'muted']; // settings that go along when the records move to the home-screen app
 // merge two saves without losing progress: the higher experience and best rank win, items are combined
 function mergeSave(a, b) {
@@ -778,7 +779,7 @@ class UI {
     // experience first, so each row can show the level it ended on
     const ups = {};
     if (!already && r.xp > 0 && Array.isArray(r.party)) {
-      const xp = store.get('xp', {}), eqAll = store.get('equip', {}), add = Math.min(400, r.xp | 0);
+      const xp = store.get('xp', {}), eqAll = store.get('equip', {}), add = Math.min(XP_CAP, r.xp | 0);
       for (const p of r.party) { if (!HEROES[p.kind]) continue; const before = levelFromXp(xp[p.kind] || 0).lv; xp[p.kind] = (xp[p.kind] || 0) + add; const after = levelFromXp(xp[p.kind]).lv, u = ups[p.kind] = { add, lv: after };
         if (after > before) { const e = eqAll[p.kind] || {}, s0 = heroStats(p.kind, before, [e.w, e.c]), s1 = heroStats(p.kind, after, [e.w, e.c]); u.from = before; u.hp = s1.hp - s0.hp; u.atk = s1.atk - s0.atk; } }
       store.set('xp', xp); this.buildCards();
@@ -824,7 +825,7 @@ function sanitizeResult(r) {
   const party = (Array.isArray(r.party) ? r.party : []).filter(p => p && HEROES[p.kind]).slice(0, 4)
     .map(p => ({ kind: p.kind, name: HEROES[p.kind].name, color: HEROES[p.kind].color, dmg: n(p.dmg), heal: n(p.heal), downs: n(p.downs), revives: n(p.revives) }));
   const loot = {}; for (const m of MAT_ORDER) loot[m] = Math.min(20, n(r.loot && r.loot[m]));
-  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(400, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null, boss: BOSS_ORDER.includes(r.boss) ? r.boss : null, diff: ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : null };
+  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(r.rid) ? r.rid : '', xp: Math.min(XP_CAP, n(r.xp)), win: !!r.win, time: n(r.time), party, downs: n(r.downs), rank: ['S', 'A', 'B', 'C', '-'].includes(r.rank) ? r.rank : '-', mvp: HEROES[r.mvp] ? r.mvp : '', waveReached: Math.min(5, n(r.waveReached)), loot, mission: MISSIONS[r.mission] ? r.mission : null, boss: BOSS_ORDER.includes(r.boss) ? r.boss : null, diff: ['normal', 'hard', 'oni'].includes(r.diff) ? r.diff : null };
 }
 
 // the numbers a hero really fights with: base stats grown by level, then by gear

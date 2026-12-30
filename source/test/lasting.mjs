@@ -30,10 +30,18 @@ for (const sub of [1, 2]) {
 // 5. a hero who falls while frozen or caged is free of it
 { const g = quiet('akebo'), h = g.heroes[1]; h.trapped = 9; h.rescue = 0.4; g.damage(h, 1e6, null); check('falling ends the cage', h.downed && !h.trapped && !h.rescue);
   g.reviveHero(h, 0.4, g.player); const hp = h.hp; run(g, 10); check('no burn after getting up', h.active && h.hp >= hp); }
-// 6. 鬼 pays at least what むずかしい does
+// 6. 鬼 pays more than むずかしい, and beating the final boss pays 600 xp on ふつう
 for (const o of [{}, { mission: 'toro' }]) { const pay = d => { const g = start('raigou', d, o); g.clock = 200; g.waveIdx = 3; g.finish(true); return g.result; };
   const n = pay('normal'), h = pay('hard'), x = pay('oni'), sum = r => Object.values(r.loot).reduce((a, b) => a + b, 0);
-  check('鬼 pays no less than むずかしい' + (o.mission ? ' (mission)' : ''), x.xp === h.xp && x.xp > n.xp && sum(x) === sum(h) && sum(x) > sum(n) && x.diff === 'oni', `xp ${n.xp}/${h.xp}/${x.xp}`); }
+  check('鬼 pays more than むずかしい' + (o.mission ? ' (mission)' : ''), x.xp > h.xp && h.xp > n.xp && sum(x) > sum(h) && sum(h) > sum(n) && x.diff === 'oni', `xp ${n.xp}/${h.xp}/${x.xp} loot ${sum(n)}/${sum(h)}/${sum(x)}`); }
+{ const pay = d => { const g = start('akebo', d); g.clock = 200; g.waveIdx = 0; g.finish(true); return g.result.xp; };
+  check('the final boss pays 600/900/1200 xp', pay('normal') === 600 && pay('hard') === 900 && pay('oni') === 1200, `${pay('normal')}/${pay('hard')}/${pay('oni')}`); }
+// 6b. the second form really walks 1.4x faster (a.spd used to be unset and movement read def.spd)
+{ const g = start('akebo'); while (!g.boss) g.step(DT); const b = g.boss, base = b.def.spd;
+  for (const h of g.heroes) { h.ai = null; h.pos.set(14, 0, 14); } b.pos.set(0, 0, 0); b.lock = 0; b.ai.phase = 2; b.hp = b.maxHp * 0.3; g.step(DT);
+  check('the second form starts', !!b.form2 && Math.abs(b.spd - base * 1.4) < 1e-9, `spd ${base} -> ${b.spd}`);
+  b.ai.think = () => {}; b.lock = 0; b.vx = b.vz = 0; for (let i = 0; i < 60; i++) { b.input.mx = 1; b.input.mz = 0; g.step(DT); }
+  check('and it walks at the faster speed', b.vx > base * 1.3, `vx ${b.vx.toFixed(2)} vs base ${base}`); }
 // 7. the friend's phone: a thrown rock is not a shake, and a friend who comes back sees the second form and the ice
 { const g = quiet('gantetsu', { guestHero: 'iwao' }), m = new MirrorGame({}); g.enableNet(); g.boss.pos.set(10, 0, 0); g.boss.ai.run('rocks'); let host = 0, friend = 0, bad = 0, rocks = 0;
   const pe = m.playEvent.bind(m); m.playEvent = e => { if (e[1] === 'k' && e.length > 5) rocks++; pe(e); };
